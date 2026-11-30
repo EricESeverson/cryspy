@@ -1,10 +1,79 @@
 """Number theory primitives."""
 
 
-def gcd(a: int, b: int) -> int:
-    """TODO"""
+def _gcd(a: int, b: int) -> int:
+    """gcd of two integers (the class's Euclidean algorithm)."""
     if b == 0: return a
-    return gcd(b, a % b)
+    return _gcd(b, a % b)
+
+
+# 2.1.A: Group 2's code, Group 1's docstrings. gcd() = 0 and lcm() = 1 (Day 23).
+def gcd(*args: int) -> int:
+    """Returns the gcd of all arguments.
+
+    Args:
+        *args: integers to take gcd of
+
+    Returns:
+        An integer which is the gcd of all args.
+    """
+    g = 0
+    for x in args:
+        g = _gcd(g, abs(x))
+    return g
+
+
+def lcm(*args: int) -> int:
+    """Returns the lcm of all arguments.
+
+    Args:
+        *args: integers to take lcm of
+
+    Returns:
+        An integer which is the lcm of all args.
+    """
+    l = 1
+    for x in args:
+        l = (abs(x) * l) // gcd(abs(x), l)
+    return l
+
+
+# 2.1.A: Group 3's crt for relatively prime moduli. Takes pairs, returns one pair.
+# Underscore = helper (class vote, Nov 30). The public name is crt, below.
+# Q4 (class vote): moduli that share a factor raise ValueError (from mult_inverse).
+def _crt(*args: tuple[int, int]) -> tuple[int, int]:
+    """Does crt on input. Only works if mods are relatively prime
+
+    Args:
+        *args: a bunch of tuples (x_i, m_i)
+
+    Returns:
+        a tuple (x, m) that satisfies given conditions
+        raises ValueError if two mods share a factor
+    """
+    if len(args) >= 2:
+        x1 = args[0][0]
+        m1 = args[0][1]
+        x2 = args[1][0]
+        m2 = args[1][1]
+
+        inv = mult_inverse(m1, m2)
+        j = ((x2 - x1) * inv) % m2
+        x = (m1 * j + x1) % (m1 * m2)
+
+        k = ((x, m1 * m2), *args[2:])
+        if len(k) == 1:
+            return k[0]
+        return _crt(*k)
+    if len(args) == 1:
+        return args[0]
+    return None
+
+
+# Public crt. For now it is _crt (relatively prime mods only).
+# OPEN: the general version for mods that share a factor
+# (2.1.A/crt_shared_factors.py) replaces this once it works.
+crt = _crt
 
 
 def vgcd(u: tuple[int, int], v: tuple[int, int]) -> tuple[int, int]:
