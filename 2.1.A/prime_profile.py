@@ -317,9 +317,10 @@ def test_primes(*fs, numbers=None, time_limit=1.0, cases=None,
     return results, cols
 
 
-def line_profile(f, case, extra=(), markdown=False, out=None,
+def line_profile(f, n, extra=(), markdown=False, out=None,
                  time_limit=30.0):
-    """Hit counts, line by line, for one call f(n) on one case.
+    """Hit counts, line by line, for one call f(n), any n you like:
+        line_profile(is_prime, 2**61 - 1)
     Also profiles every function defined next to f (helpers like modexp)
     and the cryspy number theory functions; shows only lines that ran."""
     from line_profiler import LineProfiler
@@ -330,13 +331,14 @@ def line_profile(f, case, extra=(), markdown=False, out=None,
                    if m.__module__ == f.__module__ and m is not f]
     funcs += [m for _, m in inspect.getmembers(nt, inspect.isfunction)
               if m.__module__ == nt.__name__] + list(extra)
+    funcs = list(dict.fromkeys(funcs))       # each function once
     lp = LineProfiler()
     for m in funcs:
         lp.add_function(m)
-    n, _ = CASES[case - 1]
     status, x, seconds = run(lp(f), (n,), time_limit)
-    title = (f"{f.__name__} on case #{case} ({n.bit_length()} bits): "
-             f"{status}, {fmt_time(seconds)} with the profiler on")
+    said = f" = {x}" if status == "ok" else f": {status}"
+    title = (f"{f.__name__}({short(n)}){said}   [{n.bit_length()} bits, "
+             f"{fmt_time(seconds)} with the profiler on]")
     print(f"\n<details><summary><b>{title}</b></summary>\n" if markdown
           else f"\n{title}", file=out)
     stats = lp.get_stats()
@@ -415,6 +417,6 @@ if __name__ == "__main__":
                      if i and CASES[i - 1][1] and s == "ok"
                      and sec < a.time_limit / 10]
             if quick:
-                line_profile(f, max(quick)[1], markdown=md)
+                line_profile(f, CASES[max(quick)[1] - 1][0], markdown=md)
     print(f"\n_Total {time.time() - t0:.0f} s._" if md
           else f"\nTotal {time.time() - t0:.0f} s")
