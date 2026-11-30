@@ -105,14 +105,60 @@ def _column(j, which, time_limit):
     return col
 
 
+def _stream(fs, which, time_limit, out, give_up):
+    """One row per case, printed as soon as every function has run on it.
+    A function that runs out of time give_up times in a row skips the rest."""
+    names = [f.__name__ for f in fs]
+    w = [3, 5, 34, 6] + [max(len(n), 18) for n in names]
+    head = ["#", *DESCRIBE_HEAD] + names
+
+    def show(cells):
+        print("  " + "  ".join(x.rjust(k) for x, k in zip(cells, w)),
+              file=out, flush=True)
+
+    show(head)
+    mark = {"ok": "✓", "slow": "·", "skip": "·", "wrong": "✗", "error": "✗"}
+    cols = [[] for _ in fs]
+    streak = [0] * len(fs)
+    for i in which:
+        cells = []
+        for j, f in enumerate(fs):
+            if streak[j] >= give_up:
+                status, text, sec = "skip", "skipped", 0.0
+            elif i == 0:
+                status, text = _small(f, time_limit)
+                sec = 0.0
+            else:
+                n, answer = CASES[i - 1]
+                status, text, sec = check_cell(f, n, answer, time_limit)
+            streak[j] = streak[j] + 1 if status in ("slow", "skip") else 0
+            bits = 8 if i == 0 else CASES[i - 1][0].bit_length()
+            cols[j].append((i, bits, status, text, sec))
+            cells.append(f"{mark[status]} {text}")
+        show([str(i), *_describe(i)] + cells)
+    results = {n: [(i, b, s) for i, b, s, *_ in c] for n, c in zip(names, cols)}
+    print(f"\n{'function':>18}  right  wrong  errors  too slow  "
+          f"{SUMMARY_BIGGEST}", file=out)
+    for n in names:
+        st = [s for _, _, s in results[n]]
+        print(f"{n:>18}  {st.count('ok'):>5}  {st.count('wrong'):>5}  "
+              f"{st.count('error'):>6}  {st.count('slow') + st.count('skip'):>8}  "
+              f"{_biggest(results[n])}", file=out, flush=True)
+    return results, cols
+
+
 def test_primes(*fs, time_limit=1.0, cases=None, markdown=False, out=None,
-              parallel=False):
+              parallel=False, give_up=3):
     """Run every function on every case. Returns {name: [(i, bits,
-    status), ...]}. parallel=True gives each function its own process."""
+    status), ...]}. parallel=True gives each function its own process.
+    In a notebook (no markdown, no parallel) rows print as they finish, and
+    a function that runs out of time give_up times in a row skips the rest."""
     out = out or sys.stdout
     fs = _named(fs)
     names = [f.__name__ for f in fs]
     which = list(cases or range(0, len(CASES) + 1))
+    if not markdown and not parallel:
+        return _stream(fs, which, time_limit, out, give_up)
     _FS[:] = fs
     if parallel and len(fs) > 1:
         import multiprocessing as mp
