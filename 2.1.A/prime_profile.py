@@ -105,60 +105,150 @@ def _column(j, which, time_limit):
     return col
 
 
-def _stream(fs, which, time_limit, out, give_up):
-    """One row per case, printed as soon as every function has run on it.
-    A function that runs out of time give_up times in a row skips the rest."""
+def _stream(fs, rows, time_limit, out, give_up):
+    """rows: (i, n, answer); i = 0 is every n below 200, answer None = unknown.
+    One row per case, printed as soon as every function has run on it.
+    A function that runs out of time give_up times in a row skips the rest.
+    With no known answer, a cell shows what the function said, and the row
+    is flagged when the functions disagree."""
     names = [f.__name__ for f in fs]
     w = [3, 5, 34, 6] + [max(len(n), 18) for n in names]
     head = ["#", *DESCRIBE_HEAD] + names
 
-    def show(cells):
-        print("  " + "  ".join(x.rjust(k) for x, k in zip(cells, w)),
+    def show(cells, flag=""):
+        print("  " + "  ".join(x.rjust(k) for x, k in zip(cells, w)) + flag,
               file=out, flush=True)
 
     show(head)
-    mark = {"ok": "✓", "slow": "·", "skip": "·", "wrong": "✗", "error": "✗"}
+    mark = {"ok": "✓", "slow": "·", "skip": "·", "wrong": "✗", "error": "✗",
+            "said": ""}
     cols = [[] for _ in fs]
+    table = []
     streak = [0] * len(fs)
-    for i in which:
-        cells = []
+    for i, n, answer in rows:
+        cells, said = [], set()
         for j, f in enumerate(fs):
             if streak[j] >= give_up:
                 status, text, sec = "skip", "skipped", 0.0
-            elif i == 0:
+            elif n is None:
                 status, text = _small(f, time_limit)
                 sec = 0.0
+            elif answer is None:
+                status, x, sec = run(f, (n,), time_limit)
+                if status == "ok":
+                    said.add(x)
+                    status, text = "said", f"{short(x)} {fmt_time(sec)}"
+                else:
+                    text = f"over {time_limit:g} s" if status == "slow" else x
             else:
-                n, answer = CASES[i - 1]
                 status, text, sec = check_cell(f, n, answer, time_limit)
             streak[j] = streak[j] + 1 if status in ("slow", "skip") else 0
-            bits = 8 if i == 0 else CASES[i - 1][0].bit_length()
+            bits = 8 if n is None else n.bit_length()
             cols[j].append((i, bits, status, text, sec))
-            cells.append(f"{mark[status]} {text}")
-        show([str(i), *_describe(i)] + cells)
+            cells.append(f"{mark[status]} {text}".strip())
+        desc = (_describe(0) if n is None else
+                [str(n.bit_length()), short(n),
+                 "?" if answer is None else "yes" if answer else "no"])
+        show([str(i), *desc] + cells,
+             "   <- they disagree" if len(said) > 1 else "")
+        table.append((i, n, desc, [c[-1][2] for c in cols], cells, len(said) > 1))
     results = {n: [(i, b, s) for i, b, s, *_ in c] for n, c in zip(names, cols)}
-    print(f"\n{'function':>18}  right  wrong  errors  too slow  "
-          f"{SUMMARY_BIGGEST}", file=out)
-    for n in names:
-        st = [s for _, _, s in results[n]]
-        print(f"{n:>18}  {st.count('ok'):>5}  {st.count('wrong'):>5}  "
-              f"{st.count('error'):>6}  {st.count('slow') + st.count('skip'):>8}  "
-              f"{_biggest(results[n])}", file=out, flush=True)
-    return results, cols
+    summary = []
+    for nm in names:
+        st = [s for _, _, s in results[nm]]
+        summary.append([nm, st.count("ok"), st.count("wrong"), st.count("said"),
+                        st.count("error"), st.count("slow") + st.count("skip"),
+                        _biggest_known(results[nm], rows)])
+    sh = ["function", "right", "wrong", "answered", "errors", "too slow",
+          SUMMARY_BIGGEST]
+    keep = [k for k in range(len(sh)) if k in (0, 1, 2, 5, 6)
+            or any(r[k] for r in summary)]
+    print("\n" + "  ".join(f"{sh[k]:>{18 if k == 0 else len(sh[k])}}"
+                           for k in keep), file=out)
+    for r in summary:
+        print("  ".join(f"{str(r[k]):>{18 if k == 0 else len(sh[k])}}"
+                        for k in keep), file=out, flush=True)
+    if out is sys.stdout:
+        _show_html(names, [sh[k] for k in keep],
+                   [[r[k] for k in keep] for r in summary], table, time_limit)
 
 
-def test_primes(*fs, time_limit=1.0, cases=None, markdown=False, out=None,
-              parallel=False, give_up=3):
+def _biggest_known(res, rows):
+    known = {i: (n, a) for i, n, a in rows if n is not None}
+    bits = [known[i][0].bit_length() for i, _, s in res
+            if s == "ok" and known.get(i, (0, False))[1]]
+    return f"{max(bits)} bits" if bits else "none"
+
+
+_CSS = """<style>
+.pp{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;margin:10px 0}
+.pp table{border-collapse:collapse;margin:6px 0 14px}
+.pp th,.pp td{padding:3px 10px;text-align:right;white-space:nowrap}
+.pp th{border-bottom:2px solid rgba(128,128,128,.5);position:sticky;top:0;
+  background:var(--colab-primary-surface-color,#fff)}
+.pp tr:nth-child(even) td{background:rgba(128,128,128,.06)}
+.pp td.ok{color:#1a7f37}.pp td.wrong,.pp td.error{background:rgba(220,40,40,.16)!important;
+  color:#c62828;font-weight:600}
+.pp td.slow,.pp td.skip{color:rgba(128,128,128,.85)}
+.pp tr.dis td{background:rgba(240,170,0,.18)!important}
+.pp .cap{font-weight:600;margin-top:8px}
+.pp .scroll{max-height:520px;overflow:auto;display:inline-block}
+</style>"""
+
+
+def _show_html(names, shead, srows, table, time_limit):
+    """The same results as one colored table, under the printed lines."""
+    try:
+        from IPython import get_ipython
+        from IPython.display import HTML, display
+        if get_ipython() is None:
+            return
+    except ImportError:
+        return
+    import html
+    e = lambda x: html.escape(str(x))
+    h = [_CSS, '<div class="pp"><div class="cap">Summary</div><table><tr>']
+    h += [f"<th>{e(x)}</th>" for x in shead] + ["</tr>"]
+    for r in srows:
+        h.append("<tr>" + "".join(f"<td>{e(x)}</td>" for x in r) + "</tr>")
+    h.append(f'</table><div class="cap">Every case (✓ right, ✗ wrong, '
+             f'· over {time_limit:g} s or skipped; hover a number to see all '
+             f'of it)</div><div class="scroll"><table><tr>')
+    h += [f"<th>{e(x)}</th>" for x in ["#", *DESCRIBE_HEAD, *names]] + ["</tr>"]
+    for i, n, desc, sts, cells, dis in table:
+        tip = f' title="{n}"' if n is not None else ""
+        row = [f"<td>{i}</td>", f"<td>{e(desc[0])}</td>",
+               f"<td{tip}>{e(desc[1])}</td>", f"<td>{e(desc[2])}</td>"]
+        row += [f'<td class="{st}">{e(c)}</td>' for st, c in zip(sts, cells)]
+        h.append(f'<tr{" class=dis" if dis else ""}>' + "".join(row) + "</tr>")
+    h.append("</table></div></div>")
+    display(HTML("".join(h)))
+
+
+def test_primes(*fs, numbers=None, time_limit=1.0, cases=None,
+                markdown=False, out=None, parallel=False, give_up=3):
     """Run every function on every case. Returns {name: [(i, bits,
     status), ...]}. parallel=True gives each function its own process.
     In a notebook (no markdown, no parallel) rows print as they finish, and
-    a function that runs out of time give_up times in a row skips the rest."""
+    a function that runs out of time give_up times in a row skips the rest.
+
+    Your own numbers instead of the built-in list:
+        test_primes(f, g, numbers=[91, 703, 1891])          # compare answers
+        test_primes(f, g, numbers=[(561, False), (2**127 - 1, True)])
+        test_primes(f, g, numbers=range(10**12, 10**12 + 50))"""
     out = out or sys.stdout
     fs = _named(fs)
     names = [f.__name__ for f in fs]
     which = list(cases or range(0, len(CASES) + 1))
+    if numbers is not None:
+        rows = [(k + 1, *(x if isinstance(x, tuple) else (x, None)))
+                for k, x in enumerate(numbers)]
+        _stream(fs, rows, time_limit, out, give_up)
+        return
     if not markdown and not parallel:
-        return _stream(fs, which, time_limit, out, give_up)
+        rows = [(i, None, None) if i == 0 else (i, *CASES[i - 1]) for i in which]
+        _stream(fs, rows, time_limit, out, give_up)
+        return
     _FS[:] = fs
     if parallel and len(fs) > 1:
         import multiprocessing as mp
