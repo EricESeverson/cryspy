@@ -39,8 +39,9 @@ def lcm(*args: int) -> int:
 
 
 # 2.1.A: Group 3's crt for relatively prime moduli. Takes pairs, returns one pair.
-# OPEN: moduli that share a factor (see 2.1.A/crt_shared_factors.py).
-def crt(*args: tuple[int, int]) -> tuple[int, int]:
+# Underscore = helper (class vote, Nov 30). The public name is crt, below.
+# Q4 (class vote): moduli that share a factor raise ValueError (from mult_inverse).
+def _crt(*args: tuple[int, int]) -> tuple[int, int]:
     """Does crt on input. Only works if mods are relatively prime
 
     Args:
@@ -48,7 +49,7 @@ def crt(*args: tuple[int, int]) -> tuple[int, int]:
 
     Returns:
         a tuple (x, m) that satisfies given conditions
-        None if no solution
+        raises ValueError if two mods share a factor
     """
     if len(args) >= 2:
         x1 = args[0][0]
@@ -63,10 +64,16 @@ def crt(*args: tuple[int, int]) -> tuple[int, int]:
         k = ((x, m1 * m2), *args[2:])
         if len(k) == 1:
             return k[0]
-        return crt(*k)
+        return _crt(*k)
     if len(args) == 1:
         return args[0]
     return None
+
+
+# Public crt. For now it is _crt (relatively prime mods only).
+# OPEN: the general version for mods that share a factor
+# (2.1.A/crt_shared_factors.py) replaces this once it works.
+crt = _crt
 
 
 def vgcd(u: tuple[int, int], v: tuple[int, int]) -> tuple[int, int]:

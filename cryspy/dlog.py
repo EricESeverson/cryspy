@@ -4,7 +4,7 @@
 comment above each one says whose. There is no plain `dlog`: which method
 it should be is still open.
 
-    from cryspy.dlog import dlog_slow, dlog_split
+    from cryspy.dlog import dlog_slow, dlog_window, dlog_split
 """
 import math
 
@@ -36,21 +36,12 @@ def dlog_slowest(g: int, h: int, p: int) -> int:
 
 # ---------------------------------------------------------------------------
 # Window search (baby-step giant-step, "jump into window").
-#
-# VOTE Q1 (which code): two versions, one survives. Comment on the
-#   "Q1 option" line of the one you pick, and say which line decided it.
-#   Review hint: one of these cannot run at all on P2 (1410 bits). Which line?
-#
-# VOTE Q2 (name): comment on one of these lines. After the vote, the
-#   winning code gets the winning name.
-#   Q2 option A: dlog_window
-#   Q2 option B: dlog_bsgs
-#   Q2 option C: dlog_baby_giant
-#   Q2 option D: something else (write it in your comment)
+# Class votes, Nov 30: Q1 Group 2's version (isqrt works at any size;
+# Group 3's math.sqrt overflows on P2), Q2 name dlog_window.
 # ---------------------------------------------------------------------------
 
-# Q1 option A: Group 2's window search (variables renamed to g, h, p).
-def dlog_window_A(g: int, h: int, p: int) -> int:
+# Group 2's window search (variables renamed to g, h, p).
+def dlog_window(g: int, h: int, p: int) -> int:
     """Finds x such that g^x = h mod p, by baby-step giant-step.
 
     Args:
@@ -74,26 +65,6 @@ def dlog_window_A(g: int, h: int, p: int) -> int:
     for i in range(sqrt + 1):
         if cur in hginv:
             return i * sqrt + hginv[cur]
-        cur = (cur * step) % p
-
-
-# Q1 option B: Group 3's window search.
-def dlog_window_B(g: int, h: int, p: int) -> int:
-    """returns log_g(h) mod p
-    uses window alg (Babystep-Giantstep)"""
-    window_size = math.floor(math.sqrt(p))
-    window = {}
-    prod = 1
-    for i in range(window_size):
-        window[prod] = i
-        prod = (prod * g) % p
-
-    cur = h
-    step = pow(g, window_size, p)
-    for j in range(math.ceil(p / window_size)):
-        if cur in window:
-            index = window[cur]
-            return (index - window_size * j) % (p - 1)
         cur = (cur * step) % p
 
 
@@ -137,12 +108,13 @@ def dlog_split(g: int, h: int, p: int) -> int:
             if pow(b, i, p) == a:
                 pieces.append((i, order))
                 break
+        else:
+            return None  # Q3: h is not a power of g
 
     return crt(*pieces)[0]
 
 
 # ---------------------------------------------------------------------------
-# VOTE Q3: what should every dlog here do when h is not a power of g?
-#   Q3 option A: return None (what all three groups' code does now)
-#   Q3 option B: raise an error (like crt will for pairs with no solution)
+# Q3 (class vote, Nov 30): every dlog here returns None when h is not a
+# power of g.
 # ---------------------------------------------------------------------------
