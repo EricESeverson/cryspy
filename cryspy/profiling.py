@@ -1,6 +1,4 @@
-"""Unit tests and timing for 1.3.A.
-
-From the Nov 9 board, plus isqrt:
+"""Unit tests and timing for is_prime, next_prime, is_gen and isqrt:
 
     is_prime(n: int) -> bool
     next_prime(n: int) -> int
@@ -24,21 +22,21 @@ that function skips the rest of that list, since the later inputs are bigger.
 
 Head to head: put two (or more) functions in one call.
 
-    test_is_prime(group1.is_prime, group2.is_prime)
+    test_is_prime(slow.is_prime, fast.is_prime)
 
 Every example list and the timing table then show one column per function,
 case by case. Functions with the same
-name are labeled by module (group1.is_prime, group2.is_prime). To choose the
+name are labeled by module (slow.is_prime, fast.is_prime). To choose the
 column names yourself, pass a dict:
 
-    test_is_prime({"Group 1": group1.is_prime, "Group 2": group2.is_prime})
+    test_is_prime({"slow": slow.is_prime, "fast": fast.is_prime})
 
 A list works too: test_is_prime([f, g, h]). Give a slow function more time
 with time_limit=5.
 
 compare_functions(fs, inputs) does step 3 for any functions you like:
 
-    compare_functions([group1.totient, group2.totient], [10**k for k in range(2, 20)])
+    compare_functions([slow.totient, fast.totient], [10**k for k in range(2, 20)])
 """
 
 import signal
@@ -166,7 +164,7 @@ TIMING_PRIMES = [
 
 
 class _Named:
-    """A function with a display name, so group1.is_prime and group2.is_prime
+    """A function with a display name, so slow.is_prime and fast.is_prime
     get different columns."""
 
     def __init__(self, f, name):
@@ -178,7 +176,7 @@ class _Named:
 
 def _named(fs):
     """Accept f, g, ... or a list [f, g] or a dict {"label": f}. Repeated
-    names get their module in front: group1.is_prime, group2.is_prime."""
+    names get their module in front: slow.is_prime, fast.is_prime."""
     flat = []
     for f in fs:
         if isinstance(f, dict):
@@ -202,10 +200,11 @@ def _named(fs):
 
 
 class TooSlow(Exception):
-    pass
+    """Raised inside a call that runs past its time limit."""
 
 
 def _alarm(signum, frame):
+    """Signal handler: stops a call that runs past its time limit."""
     raise TooSlow
 
 
@@ -316,6 +315,8 @@ def compare_functions(fs, inputs, time_limit=1.0, labels=None, expected=None):
 
 
 class Score:
+    """Counts of right, wrong and skipped cases for one function."""
+
     def __init__(self):
         self.right = self.wrong = self.skipped = 0
 
@@ -350,6 +351,7 @@ def check(f, cases, score, time_limit=1.0, only_mistakes=False):
 
 
 def _header(test, fs):
+    """Prints the title line of a test."""
     print(f"\n======== {test}: {', '.join(f.__name__ for f in fs)} ========")
 
 
@@ -391,6 +393,7 @@ def _table(fs, cases, scores, time_limit, only_mistakes=False):
 
 
 def _section(fs, scores, title, cases, time_limit, only_mistakes=False):
+    """Runs one list of examples: one line per case, or a table for several functions."""
     print("\n" + title)
     before = [sc.right for sc in scores]
     if len(fs) == 1:
@@ -403,6 +406,7 @@ def _section(fs, scores, title, cases, time_limit, only_mistakes=False):
 
 
 def _summary(test, fs, scores, finished, bits):
+    """Prints, and returns, each function's score and how far its timing got."""
     print(f"\n{test} summary (largest timing input finished, in bits):")
     for f, score, k in zip(fs, scores, finished):
         top = bits[k - 1] if k else 0
@@ -457,7 +461,7 @@ def test_next_prime(*fs, time_limit=1.0):
              [((n,), p) for n, p in SMALL_NEXT_PRIME], t)
     _section(fs, scores, "Examples 2: n = 10^d",
              [((10**d,), 10**d + k, f"10^{d}") for d, k in POWERS_OF_TEN_NEXT_PRIME], t)
-    print("\nNot checked, since the class hasn't decided: n already prime")
+    print("\nNot checked: n already prime")
     for n in (7, 13):
         for f in fs:
             status, got, seconds = run(f, (n,), time_limit)

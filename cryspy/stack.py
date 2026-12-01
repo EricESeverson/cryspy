@@ -130,7 +130,15 @@ class Blocker:
 
 
 def to_text(data: bytes, text_format: str) -> str:
-    """TODO"""
+    """Writes bytes as text that can be pasted anywhere.
+
+    Args:
+        data: the bytes.
+        text_format: "hex" or "base64".
+
+    Returns:
+        The text. Inverse of from_text.
+    """
     if text_format == "hex":
         return data.hex()
     if text_format == "base64":
@@ -139,7 +147,15 @@ def to_text(data: bytes, text_format: str) -> str:
 
 
 def from_text(text: str, text_format: str) -> bytes:
-    """TODO"""
+    """Reads text made by to_text back into bytes.
+
+    Args:
+        text: the text.
+        text_format: "hex" or "base64", as given to to_text.
+
+    Returns:
+        The bytes.
+    """
     if text_format == "hex":
         return bytes.fromhex(text)
     if text_format == "base64":
@@ -173,26 +189,34 @@ class CryptoStack:
         self.bytes_per_block = ((cipher.mod - 1).bit_length() + 7) // 8
 
     def encrypt(self, message: str, key) -> list[int]:
-        """TODO"""
+        """Encodes and blocks message, then encrypts every block.
+
+        Returns:
+            The padding count (not encrypted), then the encrypted blocks.
+        """
         padding_len, *blocks = self.blocker.block(self.encoder.encode(message))
         # the padding count goes out unencrypted: it is one of only
         # block_size values, so encrypting it gives away a plaintext block
         return [padding_len] + [self.cipher.encrypt(num, key) for num in blocks]
 
     def decrypt(self, ints: list[int], key) -> str:
-        """TODO"""
+        """Decrypts every block, then deblocks and decodes. Inverse of encrypt."""
         padding_len, *blocks = ints
         decrypted = [self.cipher.decrypt(num, key) for num in blocks]
         return self.encoder.decode(self.blocker.deblock([padding_len] + decrypted))
 
     def send(self, message: str, key) -> str:
-        """TODO"""
+        """Encrypts message and writes the blocks as text (hex or base64).
+
+        Every block takes the same number of bytes, so receive can cut the
+        text back into blocks.
+        """
         ints = self.encrypt(message, key)
         data = b"".join(num.to_bytes(self.bytes_per_block, "big") for num in ints)
         return to_text(data, self.text_format)
 
     def receive(self, text: str, key) -> str:
-        """TODO"""
+        """Reads text made by send and decrypts it. Inverse of send."""
         data = from_text(text, self.text_format)
         n = self.bytes_per_block
         ints = [int.from_bytes(data[k:k + n], "big") for k in range(0, len(data), n)]

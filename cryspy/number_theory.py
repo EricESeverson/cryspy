@@ -2,12 +2,12 @@
 
 
 def _gcd(a: int, b: int) -> int:
-    """gcd of two integers (the class's Euclidean algorithm)."""
+    """gcd of two integers, by the Euclidean algorithm."""
     if b == 0: return a
     return _gcd(b, a % b)
 
 
-# 2.1.A: Group 2's code, Group 1's docstrings. gcd() = 0 and lcm() = 1 (Day 23).
+# gcd() = 0 and lcm() = 1.
 def gcd(*args: int) -> int:
     """Returns the gcd of all arguments.
 
@@ -34,50 +34,52 @@ def lcm(*args: int) -> int:
     """
     l = 1
     for x in args:
-        l = (abs(x) * l) // gcd(abs(x), l)
+        l = (abs(x) * l) // _gcd(abs(x), l)
     return l
 
 
-# 2.1.A: Group 3's crt for relatively prime moduli. Takes pairs, returns one pair.
-# Underscore = helper (class vote, Nov 30). The public name is crt, below.
-# Q4 (class vote): moduli that share a factor raise ValueError (from mult_inverse).
-def _crt(*args: tuple[int, int]) -> tuple[int, int]:
-    """Does crt on input. Only works if mods are relatively prime
+def crt(*args: tuple[int, int]) -> tuple[int, int]:
+    """Solves x = a_i mod m_i for every pair (a_i, m_i) at once.
+
+    The mods do not need to be relatively prime.
 
     Args:
-        *args: a bunch of tuples (x_i, m_i)
+        *args: pairs (a_i, m_i)
 
     Returns:
-        a tuple (x, m) that satisfies given conditions
-        raises ValueError if two mods share a factor
+        a pair (x, m): the solutions are exactly the numbers that are x mod m,
+        where m is the lcm of the m_i
+
+    Raises:
+        ValueError: if there is no solution
     """
-    if len(args) >= 2:
-        x1 = args[0][0]
-        m1 = args[0][1]
-        x2 = args[1][0]
-        m2 = args[1][1]
-
-        inv = mult_inverse(m1, m2)
-        j = ((x2 - x1) * inv) % m2
-        x = (m1 * j + x1) % (m1 * m2)
-
-        k = ((x, m1 * m2), *args[2:])
-        if len(k) == 1:
-            return k[0]
-        return _crt(*k)
-    if len(args) == 1:
-        return args[0]
-    return None
-
-
-# Public crt. For now it is _crt (relatively prime mods only).
-# OPEN: the general version for mods that share a factor
-# (2.1.A/crt_shared_factors.py) replaces this once it works.
-crt = _crt
+    x, m = 0, 1
+    for a, n in args:
+        # Now works when m and n share a factor g: x + m*t = a mod n has a
+        # solution t exactly when g divides a - x, and then dividing through
+        # by g leaves m // g, which is invertible mod n // g.
+        g = gcd(m, n)
+        if (a - x) % g != 0:
+            raise ValueError(f"no solution: x = {x} mod {m} and x = {a} mod {n}")
+        t = (a - x) // g * mult_inverse(m // g, n // g) % (n // g)
+        x, m = x + m * t, m // g * n
+    return x % m, m
 
 
 def vgcd(u: tuple[int, int], v: tuple[int, int]) -> tuple[int, int]:
-    """TODO"""
+    """The Euclidean algorithm on pairs, keeping track of a coefficient.
+
+    Each step does w = u - q v on whole pairs, where q is the quotient of the
+    second entries. So if every pair (c, r) has r = c * a mod n to start
+    with, every pair along the way does too.
+
+    Args:
+        u, v: pairs (c, r).
+
+    Returns:
+        The last pair whose second entry is not 0. Its second entry is the
+        gcd of the starting second entries.
+    """
     if v[1] == 0: return u
     q, r = divmod(u[1], v[1])
     w = (u[0] - q*v[0], r)    # w = u - q v
@@ -85,7 +87,11 @@ def vgcd(u: tuple[int, int], v: tuple[int, int]) -> tuple[int, int]:
 
 
 def mult_inverse(a: int, n: int) -> int:
-    """TODO"""
+    """Returns the inverse of a mod n: the x in 0, ..., n - 1 with a * x = 1 mod n.
+
+    Raises:
+        ValueError: if a and n are not relatively prime.
+    """
     gx, gy = vgcd((0, n), (1, a))
     if gy != 1: raise ValueError(f"gcd(n, a) = {gy} != 1")
     return gx % n
@@ -93,8 +99,8 @@ def mult_inverse(a: int, n: int) -> int:
 
 # Binary search. Each step of the loop halves the interval and squares a number half the
 # size of n, so about (bits of n) / 2 squarings in all.
-# OPEN: Newton's method takes far fewer steps (each one a big division),
-# a possible improvement for huge n.
+# Possible improvement for huge n: Newton's method takes far fewer steps
+# (each one a big division).
 def isqrt(n: int) -> int:
     """
     returns floor(n ** 0.5), but without float artifacts
@@ -174,11 +180,11 @@ def totient(n: int) -> int:
     returns totient value of n
     """
     factorization = factorize(n)
-    # n * (1 - 1/p_1) * ... * (1 - 1/p_k) proved in class
+    # n * (1 - 1/p_1) * ... * (1 - 1/p_k)
     # substitute n = p_1^(e_1) * ... * p_k^(e_k)
     # = p_1^(e_1 - 1)(p_1 - 1) * ... * p_k^(e_k - 1)(p_k - 1)
-    # TODO: the formula as proved, n // p * (p - 1) for each prime p, might
-    # be faster; worth timing.
+    # Possible improvement: the formula as proved, n // p * (p - 1) for each
+    # prime p, might be faster; worth timing.
     product = 1
     for prime, exp in factorization.items():
         product *= (prime ** (exp-1)) * (prime-1)
@@ -223,8 +229,8 @@ def find_gen(p: int) -> int | None:
 
 
 # Building the whole list takes about p steps, too slow to ever run for a
-# big p. OPEN: an iterator (yield) would let us loop through the primitive
-# roots and stop at one we like.
+# big p. Possible improvement: an iterator (yield) would let us loop through
+# the primitive roots and stop at one we like.
 def find_gens(p: int) -> list[int]:
     """
     Returns a list of multiplicative generators
@@ -248,8 +254,8 @@ def find_gens(p: int) -> list[int]:
 
 
 # Sieve of Eratosthenes.
-# OPEN: the list takes n entries of memory. A segmented sieve (n numbers at
-# a time), as an iterator, would not.
+# Possible improvement: the list takes n entries of memory. A segmented sieve
+# (n numbers at a time), as an iterator, would not.
 def primes_under(n: int) -> list[int]:
     """
     returns all primes less than or equal to n
@@ -271,14 +277,14 @@ def primes_under(n: int) -> list[int]:
 
 
 # Built every time cryspy is imported.
-# OPEN: how many small primes to keep.
+# Possible improvement: tune how many small primes to keep.
 SMALL_PRIMES: list[int] = primes_under(10000)
 
 
 # Small primes first, then prove n prime by finding a generator.
 # If the Fermat test fails for any g, n is not prime.
-# OPEN: factorize(n - 1) runs before the first Fermat test. For a composite
-# n with no small factor, one Fermat test would say "not prime" at once,
+# Possible improvement: factorize(n - 1) runs before the first Fermat test.
+# For a composite n with no small factor, one Fermat test would say "not prime" at once,
 # but we first spend as long as factoring n - 1 takes. Testing first, then
 # factoring, would fix this.
 def is_prime(n: int) -> bool:
@@ -302,7 +308,7 @@ def is_prime(n: int) -> bool:
     return False
 
 
-# TODO: a faster version (for example, skip even numbers).
+# Possible improvement: a faster version (for example, skip even numbers).
 def next_prime(n: int) -> int:
     """
     Returns the next prime larger than n

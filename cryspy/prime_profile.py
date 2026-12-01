@@ -1,4 +1,4 @@
-"""Primality profiler (prototype, same shape as dlog_profile.py).
+"""Primality profiler: checks and times is_prime functions side by side.
 
     is_prime(n) -> True or False
 
@@ -13,7 +13,7 @@ In Colab (after the usual cryspy setup cell):
     line_profile(is_prime, 2**61 - 1)
 
 From the command line:
-    python -m cryspy.prime_profile group1.py --markdown
+    python -m cryspy.prime_profile my_primes.py --markdown
 which tests every function in that file whose name starts with "is_prime".
 """
 
@@ -50,6 +50,7 @@ PRIMES_BELOW_200 = {n for n in range(2, 200)
 def _small(f, time_limit):
     """Row 0: every n from 0 to 199, one time limit for the whole row."""
     def all_small():
+        """Every n below 200 where f gives the wrong answer."""
         return [n for n in range(200) if f(n) != (n in PRIMES_BELOW_200)]
     status, bad, seconds = run(all_small, (), time_limit)
     if status != "ok":
@@ -61,6 +62,7 @@ def _small(f, time_limit):
 
 
 def check_cell(f, n, answer, time_limit):
+    """Runs f(n) once: returns (status, text for the table, seconds)."""
     status, x, seconds = run(f, (n,), time_limit)
     if status == "slow":
         return "slow", f"over {time_limit:g} s", seconds
@@ -76,6 +78,7 @@ SUMMARY_BIGGEST = "biggest prime it got right"
 
 
 def _describe(i):
+    """The bits, n and prime? cells for case i (case 0 is every n below 200)."""
     if i == 0:
         return ["", "every n from 0 to 199", ""]
     n, answer = CASES[i - 1]
@@ -83,6 +86,7 @@ def _describe(i):
 
 
 def _biggest(res):
+    """The size of the biggest prime a function got right, as text."""
     bits = [CASES[i - 1][0].bit_length() for i, _, s in res
             if s == "ok" and i and CASES[i - 1][1]]
     return f"{max(bits)} bits" if bits else "none"
@@ -92,6 +96,7 @@ _FS = []
 
 
 def _column(j, which, time_limit):
+    """Runs function number j on the chosen cases: one table column."""
     f = _FS[j]
     col = []
     for i in which:
@@ -115,6 +120,7 @@ def _stream(fs, rows, time_limit, out, give_up):
     head = ["#", *DESCRIBE_HEAD] + names
 
     def show(cells, flag=""):
+        """Prints one row of the live table."""
         print("  " + "  ".join(x.rjust(k) for x, k in zip(cells, w)) + flag,
               file=out, flush=True)
 
@@ -173,6 +179,7 @@ def _stream(fs, rows, time_limit, out, give_up):
 
 
 def _biggest_known(res, rows):
+    """Like _biggest, for rows whose answers are known."""
     known = {i: (n, a) for i, n, a in rows if n is not None}
     bits = [known[i][0].bit_length() for i, _, s in res
             if s == "ok" and known.get(i, (0, False))[1]]
@@ -260,6 +267,7 @@ def test_primes(*fs, numbers=None, time_limit=1.0, cases=None,
     results = {n: [(i, b, s) for i, b, s, *_ in c] for n, c in zip(names, cols)}
 
     def row(r):
+        """The cells of row r: case number, description, one cell per function."""
         i = which[r]
         cells = [f"{mark[c[r][2]]} {c[r][3]}" for c in cols]
         return [str(i), *_describe(i)] + cells
@@ -270,6 +278,7 @@ def test_primes(*fs, numbers=None, time_limit=1.0, cases=None,
                if any(c[r][2] != "ok" for c in cols)]
 
     def table(rs):
+        """Prints rows rs as a markdown or plain text table."""
         if markdown:
             print("| " + " | ".join(head) + " |", file=out)
             print("|" + "---:|" * len(DESCRIBE_HEAD) + "---:|"
@@ -372,13 +381,14 @@ def line_profile(f, n, extra=(), markdown=False, out=None,
         print("```\n</details>", file=out)
 
 
-def load_group(path):
+def load_file(path):
+    """Imports the file at path; returns it and its functions whose names start with is_prime."""
     spec = importlib.util.spec_from_file_location(
         os.path.splitext(os.path.basename(path))[0], path)
     mod = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = mod
     import contextlib
-    with contextlib.redirect_stdout(sys.stderr):   # prints in the group file
+    with contextlib.redirect_stdout(sys.stderr):   # prints in the file
         spec.loader.exec_module(mod)               # stay out of the report
     return mod, [m for n, m in inspect.getmembers(mod, inspect.isfunction)
                  if n.startswith("is_prime") and m.__module__ == mod.__name__]
@@ -386,20 +396,20 @@ def load_group(path):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("group_file")
+    ap.add_argument("file")
     ap.add_argument("--time-limit", type=float, default=1.0)
     ap.add_argument("--markdown", action="store_true")
     ap.add_argument("--no-lines", action="store_true")
     a = ap.parse_args()
-    mod, fs = load_group(a.group_file)
+    mod, fs = load_file(a.file)
     fs.sort(key=lambda m: m.__code__.co_firstlineno)   # file order
     md = a.markdown
     if not fs:
         print(f"No functions yet: this tests every function in "
-              f"`{a.group_file}` whose name starts with `is_prime`.")
+              f"`{a.file}` whose name starts with `is_prime`.")
         sys.exit(0)
     if md:
-        print(f"## Primality profile: `{os.path.basename(a.group_file)}`\n")
+        print(f"## Primality profile: `{os.path.basename(a.file)}`\n")
         print(f"Functions found: {', '.join(f'`{f.__name__}`' for f in fs)}. "
               f"Each call is stopped after {a.time_limit:g} s.\n")
     t0 = time.time()

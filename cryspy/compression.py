@@ -164,7 +164,17 @@ def LZ77_encode(message: Sequence, code: dict[Hashable, str]) -> list[LZ77_Entry
 
 
 def match_bits(i: int, d: int, m: int) -> int:
-    """TODO"""
+    """The number of bits LZ77_to_bits uses for a match at position i.
+
+    Args:
+        i: the position of the match in the message.
+        d: how far back the match starts.
+        m: the length of the match.
+
+    Returns:
+        1 flag bit, plus ceil(log2 i) bits for d - 1, plus 2 * (bits of m) - 1
+        bits for m.
+    """
     return 1 + (i - 1).bit_length() + (2 * m.bit_length() - 1)
 
 
@@ -235,7 +245,7 @@ def LZ77_to_bits(LZ77_list: list[LZ77_Entry], code: dict[Hashable, str]) -> str:
 
 
 def _to_binary(n: int, width: int) -> str:
-    """TODO"""
+    """Writes n in binary with leading zeros, width bits in all."""
     n_bitstr = bin(n)[2:]
     return ("0" * (width - len(n_bitstr))) + n_bitstr
 
@@ -309,6 +319,7 @@ def create_huffman_tree(letter_weights: dict[Hashable, float]) -> dict[Hashable,
         raise ValueError("A Huffman code needs at least two letters")
 
     class TreeNode:
+        """A node of the Huffman tree: a letter at a leaf, None inside."""
         def __init__(self, letter, weight: float, left, right):
             self.letter = letter
             self.weight = weight
@@ -331,6 +342,7 @@ def create_huffman_tree(letter_weights: dict[Hashable, float]) -> dict[Hashable,
     encodings = {}
 
     def dfs(node: TreeNode, prefix: str):
+        """Gives every leaf below node its code: prefix, then 0 left, 1 right."""
         if node.left is None:
             encodings[node.letter] = prefix
             return
