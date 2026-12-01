@@ -2,12 +2,12 @@
 
 
 def _gcd(a: int, b: int) -> int:
-    """gcd of two integers (the class's Euclidean algorithm)."""
+    """gcd of two integers, by the Euclidean algorithm."""
     if b == 0: return a
     return _gcd(b, a % b)
 
 
-# 2.1.A: Group 2's code, Group 1's docstrings. gcd() = 0 and lcm() = 1 (Day 23).
+# gcd() = 0 and lcm() = 1.
 def gcd(*args: int) -> int:
     """Returns the gcd of all arguments.
 
@@ -99,8 +99,8 @@ def mult_inverse(a: int, n: int) -> int:
 
 # Binary search. Each step of the loop halves the interval and squares a number half the
 # size of n, so about (bits of n) / 2 squarings in all.
-# OPEN: Newton's method takes far fewer steps (each one a big division),
-# a possible improvement for huge n.
+# Possible improvement for huge n: Newton's method takes far fewer steps
+# (each one a big division).
 def isqrt(n: int) -> int:
     """
     returns floor(n ** 0.5), but without float artifacts
@@ -180,11 +180,11 @@ def totient(n: int) -> int:
     returns totient value of n
     """
     factorization = factorize(n)
-    # n * (1 - 1/p_1) * ... * (1 - 1/p_k) proved in class
+    # n * (1 - 1/p_1) * ... * (1 - 1/p_k)
     # substitute n = p_1^(e_1) * ... * p_k^(e_k)
     # = p_1^(e_1 - 1)(p_1 - 1) * ... * p_k^(e_k - 1)(p_k - 1)
-    # TODO: the formula as proved, n // p * (p - 1) for each prime p, might
-    # be faster; worth timing.
+    # Possible improvement: the formula as proved, n // p * (p - 1) for each
+    # prime p, might be faster; worth timing.
     product = 1
     for prime, exp in factorization.items():
         product *= (prime ** (exp-1)) * (prime-1)
@@ -229,8 +229,8 @@ def find_gen(p: int) -> int | None:
 
 
 # Building the whole list takes about p steps, too slow to ever run for a
-# big p. OPEN: an iterator (yield) would let us loop through the primitive
-# roots and stop at one we like.
+# big p. Possible improvement: an iterator (yield) would let us loop through
+# the primitive roots and stop at one we like.
 def find_gens(p: int) -> list[int]:
     """
     Returns a list of multiplicative generators
@@ -254,8 +254,8 @@ def find_gens(p: int) -> list[int]:
 
 
 # Sieve of Eratosthenes.
-# OPEN: the list takes n entries of memory. A segmented sieve (n numbers at
-# a time), as an iterator, would not.
+# Possible improvement: the list takes n entries of memory. A segmented sieve
+# (n numbers at a time), as an iterator, would not.
 def primes_under(n: int) -> list[int]:
     """
     returns all primes less than or equal to n
@@ -277,14 +277,14 @@ def primes_under(n: int) -> list[int]:
 
 
 # Built every time cryspy is imported.
-# OPEN: how many small primes to keep.
+# Possible improvement: tune how many small primes to keep.
 SMALL_PRIMES: list[int] = primes_under(10000)
 
 
 # Small primes first, then prove n prime by finding a generator.
 # If the Fermat test fails for any g, n is not prime.
-# OPEN: factorize(n - 1) runs before the first Fermat test. For a composite
-# n with no small factor, one Fermat test would say "not prime" at once,
+# Possible improvement: factorize(n - 1) runs before the first Fermat test.
+# For a composite n with no small factor, one Fermat test would say "not prime" at once,
 # but we first spend as long as factoring n - 1 takes. Testing first, then
 # factoring, would fix this.
 def is_prime(n: int) -> bool:
@@ -308,7 +308,7 @@ def is_prime(n: int) -> bool:
     return False
 
 
-# TODO: a faster version (for example, skip even numbers).
+# Possible improvement: a faster version (for example, skip even numbers).
 def next_prime(n: int) -> int:
     """
     Returns the next prime larger than n

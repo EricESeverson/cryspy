@@ -1,13 +1,9 @@
 """Discrete logs mod p: find x with g^x = h (mod p).
 
-2.1.A fold-in. Every function here came from a group's 2.1.A branch; the
-comment above each one says whose. There is no plain `dlog`: which method
-it should be is still open.
+Every dlog here returns None when h is not a power of g.
 
     from cryspy.dlog import dlog_slow, dlog_window, dlog_split
 """
-import math
-
 from .number_theory import crt, factorize, isqrt, mult_inverse
 
 
@@ -15,7 +11,6 @@ from .number_theory import crt, factorize, isqrt, mult_inverse
 # Brute force. Kept for timing comparisons.
 # ---------------------------------------------------------------------------
 
-# Group 3 (Group 2 wrote the same idea).
 def dlog_slow(g: int, h: int, p: int) -> int:
     """returns log_g(h) mod p"""
     product = 1
@@ -26,7 +21,7 @@ def dlog_slow(g: int, h: int, p: int) -> int:
         product %= p
 
 
-# Group 3. Recomputes g^i from scratch each time: slower than dlog_slow.
+# Recomputes g^i from scratch each time: slower than dlog_slow.
 def dlog_slowest(g: int, h: int, p: int) -> int:
     """returns log_g(h) mod p"""
     for i in range(p):
@@ -36,11 +31,8 @@ def dlog_slowest(g: int, h: int, p: int) -> int:
 
 # ---------------------------------------------------------------------------
 # Window search (baby-step giant-step, "jump into window").
-# Class votes, Nov 30: Q1 Group 2's version (isqrt works at any size;
-# Group 3's math.sqrt overflows on P2), Q2 name dlog_window.
 # ---------------------------------------------------------------------------
 
-# Group 2's window search (variables renamed to g, h, p).
 def dlog_window(g: int, h: int, p: int) -> int:
     """Finds x such that g^x = h mod p, by baby-step giant-step.
 
@@ -72,13 +64,6 @@ def dlog_window(g: int, h: int, p: int) -> int:
 # Split p - 1 into prime powers (the first half of Pohlig-Hellman).
 # ---------------------------------------------------------------------------
 
-# Group 1's poh_hell_dlog, fixed:
-#   - the search started at i = 1, so a piece whose answer is 0 was dropped
-#     (now range(order));
-#   - added break, so each piece gives one answer;
-#   - uses the class crt above (Group 1's own crt returned None) and returns x,
-#     not the pair from crt, as the annotation says;
-#   - prime ** exp instead of pow(prime, exp, p).
 # Each piece is brute force: the only search here that works inside a smaller
 # subgroup, because no window search takes the order of g.
 def dlog_split(g: int, h: int, p: int) -> int:
@@ -109,12 +94,6 @@ def dlog_split(g: int, h: int, p: int) -> int:
                 pieces.append((i, order))
                 break
         else:
-            return None  # Q3: h is not a power of g
+            return None  # h is not a power of g
 
     return crt(*pieces)[0]
-
-
-# ---------------------------------------------------------------------------
-# Q3 (class vote, Nov 30): every dlog here returns None when h is not a
-# power of g.
-# ---------------------------------------------------------------------------
