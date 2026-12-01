@@ -52,19 +52,19 @@ def dlog_window(g: int, h: int, p: int) -> int:
     Returns:
         an exponent x with g^x = h mod p
     """
-    sqrt = isqrt(p) + 1
-    # we can write x as sqrt * i + j where i and j are both <= than sqrt
-    # then compare g^(sqrt * i) to h * g^(-j)
+    window_size = isqrt(p) + 1
+    # we can write x as window_size * i + j where i and j are both < window_size
+    # then compare g^(window_size * i) to h * g^(-j)
 
     # generate dict of h * g^(-j)
-    ginv = mult_inverse(g, p)
-    hginv = {h * pow(ginv, j, p) % p: j for j in range(sqrt + 1)}
+    g_inv = mult_inverse(g, p)
+    window = {h * pow(g_inv, j, p) % p: j for j in range(window_size)}
 
     cur = 1
-    step = pow(g, sqrt, p)
-    for i in range(sqrt + 1):
-        if cur in hginv:
-            return i * sqrt + hginv[cur]
+    step = pow(g, window_size, p)
+    for i in range(window_size):
+        if cur in window:
+            return i * window_size + window[cur]
         cur = (cur * step) % p
 
 

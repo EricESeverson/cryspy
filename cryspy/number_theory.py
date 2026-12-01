@@ -34,7 +34,7 @@ def lcm(*args: int) -> int:
     """
     l = 1
     for x in args:
-        l = (abs(x) * l) // gcd(abs(x), l)
+        l = (abs(x) * l) // _gcd(abs(x), l)
     return l
 
 
