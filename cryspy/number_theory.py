@@ -38,42 +38,32 @@ def lcm(*args: int) -> int:
     return l
 
 
-# 2.1.A: Group 3's crt for relatively prime moduli. Takes pairs, returns one pair.
-# Underscore = helper (class vote, Nov 30). The public name is crt, below.
-# Q4 (class vote): moduli that share a factor raise ValueError (from mult_inverse).
-def _crt(*args: tuple[int, int]) -> tuple[int, int]:
-    """Does crt on input. Only works if mods are relatively prime
+def crt(*args: tuple[int, int]) -> tuple[int, int]:
+    """Solves x = a_i mod m_i for every pair (a_i, m_i) at once.
+
+    The mods do not need to be relatively prime.
 
     Args:
-        *args: a bunch of tuples (x_i, m_i)
+        *args: pairs (a_i, m_i)
 
     Returns:
-        a tuple (x, m) that satisfies given conditions
-        raises ValueError if two mods share a factor
+        a pair (x, m): the solutions are exactly the numbers that are x mod m,
+        where m is the lcm of the m_i
+
+    Raises:
+        ValueError: if there is no solution
     """
-    if len(args) >= 2:
-        x1 = args[0][0]
-        m1 = args[0][1]
-        x2 = args[1][0]
-        m2 = args[1][1]
-
-        inv = mult_inverse(m1, m2)
-        j = ((x2 - x1) * inv) % m2
-        x = (m1 * j + x1) % (m1 * m2)
-
-        k = ((x, m1 * m2), *args[2:])
-        if len(k) == 1:
-            return k[0]
-        return _crt(*k)
-    if len(args) == 1:
-        return args[0]
-    return None
-
-
-# Public crt. For now it is _crt (relatively prime mods only).
-# OPEN: the general version for mods that share a factor
-# (2.1.A/crt_shared_factors.py) replaces this once it works.
-crt = _crt
+    x, m = 0, 1
+    for a, n in args:
+        # Now works when m and n share a factor g: x + m*t = a mod n has a
+        # solution t exactly when g divides a - x, and then dividing through
+        # by g leaves m // g, which is invertible mod n // g.
+        g = gcd(m, n)
+        if (a - x) % g != 0:
+            raise ValueError(f"no solution: x = {x} mod {m} and x = {a} mod {n}")
+        t = (a - x) // g * mult_inverse(m // g, n // g) % (n // g)
+        x, m = x + m * t, m // g * n
+    return x % m, m
 
 
 def vgcd(u: tuple[int, int], v: tuple[int, int]) -> tuple[int, int]:
