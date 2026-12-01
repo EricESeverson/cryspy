@@ -4,7 +4,11 @@ from .number_theory import mult_inverse
 
 
 class Cipher(ABC):
-    """TODO"""
+    """A cipher on numbers: encrypt and decrypt one message at a time.
+
+    Each cipher sets self.messages, the range of numbers it can encrypt, and
+    writes encrypt. A cipher that writes no decrypt gets a brute force one.
+    """
     messages: range    # M, the set of messages; each cipher sets it in __init__
 
     @abstractmethod
@@ -59,24 +63,35 @@ class Cipher(ABC):
 
 
 class AdditionCipher(Cipher):
-    """TODO"""
+    """Adds the key mod mod. Messages and keys are 0, ..., mod - 1.
+
+    Args:
+        mod: the modulus.
+    """
     def __init__(self, mod: int) -> None:
         self.mod = mod
         self.messages = range(mod)
 
     def encrypt(self, num: int, key: int) -> int:
-        """TODO"""
+        """Returns num + key mod self.mod."""
         return (num + key) % self.mod
 
     def decrypt(self, num: int, key: int) -> int:
-        """TODO"""
+        """Returns num - key mod self.mod. Inverse of encrypt."""
         return (num - key) % self.mod
 
 
 # Encrypt checks the inverse exists too, so nothing gets encrypted that
 # can't be decrypted.
 class AffineCipher(Cipher):
-    """TODO"""
+    """Encrypts num as a * num + b mod mod, with key (a, b).
+
+    a must have an inverse mod mod; encrypt raises ValueError if it does not.
+    Inverses are computed once and remembered.
+
+    Args:
+        mod: the modulus.
+    """
 
     def __init__(self, mod: int) -> None:
         self.mod = mod
@@ -129,25 +144,37 @@ class AffineCipher(Cipher):
 # When mod is a prime p, is_valid(g) exactly when g is a primitive root
 # mod p.
 class ExponentiationCipher(Cipher):
-    """Exponentiation Cipher"""
+    """Encrypts num as key^num mod mod: the key is the base.
+
+    Messages are the exponents 0, ..., mod - 2.
+
+    Args:
+        mod: the modulus.
+    """
     def __init__(self, mod: int) -> None:
         self.mod = mod
         self.messages = range(mod - 1)
 
     def encrypt(self, num: int, key: int) -> int:
-        "returns key ^ num"
+        """Returns key^num mod self.mod."""
         return pow(key, num, self.mod)
 
 
 # The key k is the exponent; messages are bases 0, ..., mod - 1.
 class PowerCipher(Cipher):
-    """TODO"""
+    """Encrypts num as num^key mod mod: the key is the exponent.
+
+    Messages are the bases 0, ..., mod - 1.
+
+    Args:
+        mod: the modulus, a prime p.
+    """
     def __init__(self, mod: int) -> None:
         self.mod = mod
         self.messages = range(mod)
 
     def encrypt(self, num: int, key: int) -> int:
-        """TODO"""
+        """Returns num^key mod self.mod."""
         return pow(num, key, self.mod)
 
     def decrypt(self, num: int, key: int) -> int:

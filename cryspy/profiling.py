@@ -202,10 +202,11 @@ def _named(fs):
 
 
 class TooSlow(Exception):
-    pass
+    """Raised inside a call that runs past its time limit."""
 
 
 def _alarm(signum, frame):
+    """Signal handler: stops a call that runs past its time limit."""
     raise TooSlow
 
 
@@ -316,6 +317,8 @@ def compare_functions(fs, inputs, time_limit=1.0, labels=None, expected=None):
 
 
 class Score:
+    """Counts of right, wrong and skipped cases for one function."""
+
     def __init__(self):
         self.right = self.wrong = self.skipped = 0
 
@@ -350,6 +353,7 @@ def check(f, cases, score, time_limit=1.0, only_mistakes=False):
 
 
 def _header(test, fs):
+    """Prints the title line of a test."""
     print(f"\n======== {test}: {', '.join(f.__name__ for f in fs)} ========")
 
 
@@ -391,6 +395,7 @@ def _table(fs, cases, scores, time_limit, only_mistakes=False):
 
 
 def _section(fs, scores, title, cases, time_limit, only_mistakes=False):
+    """Runs one list of examples: one line per case, or a table for several functions."""
     print("\n" + title)
     before = [sc.right for sc in scores]
     if len(fs) == 1:
@@ -403,6 +408,7 @@ def _section(fs, scores, title, cases, time_limit, only_mistakes=False):
 
 
 def _summary(test, fs, scores, finished, bits):
+    """Prints, and returns, each function's score and how far its timing got."""
     print(f"\n{test} summary (largest timing input finished, in bits):")
     for f, score, k in zip(fs, scores, finished):
         top = bits[k - 1] if k else 0

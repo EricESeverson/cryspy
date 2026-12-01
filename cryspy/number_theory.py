@@ -67,7 +67,19 @@ def crt(*args: tuple[int, int]) -> tuple[int, int]:
 
 
 def vgcd(u: tuple[int, int], v: tuple[int, int]) -> tuple[int, int]:
-    """TODO"""
+    """The Euclidean algorithm on pairs, keeping track of a coefficient.
+
+    Each step does w = u - q v on whole pairs, where q is the quotient of the
+    second entries. So if every pair (c, r) has r = c * a mod n to start
+    with, every pair along the way does too.
+
+    Args:
+        u, v: pairs (c, r).
+
+    Returns:
+        The last pair whose second entry is not 0. Its second entry is the
+        gcd of the starting second entries.
+    """
     if v[1] == 0: return u
     q, r = divmod(u[1], v[1])
     w = (u[0] - q*v[0], r)    # w = u - q v
@@ -75,7 +87,11 @@ def vgcd(u: tuple[int, int], v: tuple[int, int]) -> tuple[int, int]:
 
 
 def mult_inverse(a: int, n: int) -> int:
-    """TODO"""
+    """Returns the inverse of a mod n: the x in 0, ..., n - 1 with a * x = 1 mod n.
+
+    Raises:
+        ValueError: if a and n are not relatively prime.
+    """
     gx, gy = vgcd((0, n), (1, a))
     if gy != 1: raise ValueError(f"gcd(n, a) = {gy} != 1")
     return gx % n
