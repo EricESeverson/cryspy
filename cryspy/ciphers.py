@@ -183,3 +183,24 @@ class PowerCipher(Cipher):
         mod is a prime p, and key must be relatively prime to p - 1.
         """
         return pow(num, mult_inverse(key, self.mod - 1), self.mod)
+
+
+# The public key is (n, e): n is the mod, e is the key.
+# No decrypt is written here, so decrypt falls back to brute force.
+class RSACipher(Cipher):
+    """RSA encryption: encrypts num as num^key mod n, where n = p * q.
+
+    Messages are 0, ..., n - 1. block_size is the largest block size a
+    CryptoStack can use with this cipher.
+
+    Args:
+        n: the modulus, a product of two primes.
+    """
+    def __init__(self, n: int) -> None:
+        self.mod = n
+        self.messages = range(n)
+        self.block_size = n.bit_length() - 1
+
+    def encrypt(self, num: int, key: int) -> int:
+        """Returns num^key mod n; the key is e."""
+        return pow(num, key, self.mod)
