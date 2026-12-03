@@ -6,7 +6,7 @@ def find_key(e, mod):
     phi = cp.totient(mod)
     return cp.mult_inverse(e, phi)
 
-def find_key(e, mod, factors: list[int]):
+def find_key_from_factors(e, mod, factors: list[int]):
     phi = 1
     for i in factors:
         phi *= i-1
