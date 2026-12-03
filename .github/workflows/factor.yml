@@ -1,0 +1,38 @@
+# .github/workflows/factor.yml on each 2.2.A team branch.
+# Every push that touches 2.2.A/ runs the factoring profiler on every
+# function in the team file whose name starts with "factor", and puts the
+# report on the run's page (Actions tab -> the run -> Summary).
+name: Factoring profile
+on:
+  push:
+    branches: ["2.2.A-alice", "2.2.A-bob"]
+    paths: ["2.2.A/**", "cryspy/**"]
+  workflow_dispatch:
+    inputs:
+      full:
+        description: "Full run: every function on every case, 5 s each (slow)"
+        type: boolean
+        default: false
+concurrency:
+  group: factor-${{ github.ref_name }}
+  cancel-in-progress: true
+jobs:
+  profile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install line_profiler
+      - name: Profile this team's factoring functions
+        run: |
+          team="${GITHUB_REF_NAME#2.2.A-}"
+          if [ "${{ inputs.full }}" = "true" ]; then
+            opts="--time-limit 5 --give-up 0"
+          else
+            opts="--time-limit 2 --give-up 3"
+          fi
+          PYTHONPATH=.:2.2.A python -m cryspy.factor_profile "2.2.A/$team.py" \
+            --markdown --puzzle-time 10 $opts >> "$GITHUB_STEP_SUMMARY"
