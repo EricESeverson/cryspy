@@ -66,7 +66,7 @@ def get_quad_step(mod):
    return lambda x: (x ** 2 + 1)%mod
 
 
-def puzzle_6_factor(n):
+def factor_rho(n):
     step = get_quad_step(n)
     a = random.randint(2, n-1)
 
