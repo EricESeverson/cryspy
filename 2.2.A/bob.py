@@ -74,10 +74,12 @@ def factor_rho(n):
     fast = step(a)
     slow = a
 
-
     while True:
         g = cp.gcd(fast-slow, n)
         if g != 1:
+            if g == n:
+                return factor_rho(n)
             return g
+
         fast = step(step(fast))
         slow = step(slow)
