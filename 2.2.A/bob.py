@@ -61,3 +61,23 @@ def miller_rabin(n, iters=100):
         if not miller_rabin_iter(n, a):
             return False
     return True
+
+def get_quad_step(mod):
+   return lambda x: (x ** 2 + 1)%mod
+
+
+def puzzle_6_factor(n):
+    step = get_quad_step(n)
+    a = random.randint(2, n-1)
+
+
+    fast = step(a)
+    slow = a
+
+
+    while True:
+        g = cp.gcd(fast-slow, n)
+        if g != 1:
+            return g
+        fast = step(step(fast))
+        slow = step(slow)
