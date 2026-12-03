@@ -1,5 +1,6 @@
 # 2.2.A Team Bob
 import cryspy as cp
+import random
 
 def find_key(e, mod):
     phi = cp.totient(mod)
@@ -25,3 +26,38 @@ class MyRSA(cp.RSACipher):
 
     def decrypt(self, num, decrypt_key):
        return pow(num, decrypt_key, self.mod)
+
+
+def miller_rabin_iter(n, a):
+    exp_bits = bin(n-1)[2:]
+    cur = 1
+    sqrt = None
+
+    for i in exp_bits:
+        cur *= cur
+        if i == '1':
+            cur *= a
+
+        cur %= n
+
+        if (cur != 1) or (i == '1'):
+            sqrt = cur
+
+    if cur != 1:
+        return False
+
+    return sqrt in (1, n-1)  
+
+
+def miller_rabin(n, iters=100):
+    if n <= 2:
+        return n == 2
+
+    if (n%2) == 0:
+        return False
+
+    for _ in range(iters):
+        a = random.randint(2, n-1)
+        if not miller_rabin_iter(n, a):
+            return False
+    return True
