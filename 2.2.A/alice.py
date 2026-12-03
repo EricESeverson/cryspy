@@ -43,7 +43,7 @@ def _mr(n: int, a: int, exp: int, d: int) -> bool:
         n: integer
         a: integer
         exp: exponent, log base 2 of n-1
-        e: log2((n-1)/b), or the number of trailing 0s removed
+        d: log2((n-1)/b), or the number of trailing 0s removed
 
     
     Returns:
@@ -60,7 +60,7 @@ def _mr(n: int, a: int, exp: int, d: int) -> bool:
     # construct the rest of the powers by repeated squaring
     # we kind of want to check from top to bottom
     # but if check is fast
-    for _ in range(e-1):
+    for _ in range(d-1):
        if p == n-1: # we don't actually check a ** n-1 with this if check
            return True
            
@@ -88,31 +88,37 @@ def factor_diff_squares(n: int) -> int:
     return x-y
 
 
-def rho(n: int) -> int:
-   add = 1
-   seed = random.randint(0, n)
-   while (factor:=_rho(n, add, seed)):
-       # we might get unlucky with our seed/add value
-       if factor != None:
-           return factor
-       add += 1
-       seed = random.randint(0, n)
+def factor_rho(n: int) -> int:
+    """
+    TODO
+    """
+    
+    add = 1
+    seed = random.randint(0, n)
+    while (factor := _rho(n, add, seed)):
+        # we might get unlucky with our seed/add value
+        if factor != -1:
+            return factor
+        add += 1
+        seed = random.randint(0, n)
 
 
 def _rho(n: int, add: int, seed: int) -> int:
     """
     TODO
     """
+    
     it = _iter(add, n)
-
-  tortoise = seed
+    tortoise = seed
     hare = it(seed)
+    
     while cp.gcd(tortoise - hare, n) == 1:
         tortoise = it(tortoise)
         hare = it(it(hare))
+        
     if tortoise == hare:
-        return None
-    
+        return -1
+        
     return cp.gcd(tortoise - hare, n)
 
 
