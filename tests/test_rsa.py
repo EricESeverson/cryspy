@@ -20,11 +20,15 @@ def test_rsa_stack():
     assert cipher.encrypt(2, E) == pow(2, E, N)
     stack = CryptoStack(TextEncoder(), cipher.block_size, cipher)
     text = stack.send("Hello, RSA!", E)
-    # decrypt is the receiver's to write: raise to the d power
-    cipher.decrypt = lambda num, key: pow(num, key, N)
     assert stack.receive(text, D) == "Hello, RSA!"
 
 
 if __name__ == "__main__":
     test_rsa_stack()
     print("ok")
+
+
+def test_find_key():
+    from cryspy import find_key, find_key_from_factors
+    assert find_key_from_factors(E, N, [P, Q]) == D
+    assert find_key(E, N) == D

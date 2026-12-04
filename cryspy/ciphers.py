@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 
-from .number_theory import mult_inverse
+from .number_theory import mult_inverse, totient
 
 
 class Cipher(ABC):
@@ -185,8 +185,7 @@ class PowerCipher(Cipher):
         return pow(num, mult_inverse(key, self.mod - 1), self.mod)
 
 
-# The public key is (n, e): n is the mod, e is the key.
-# No decrypt is written here, so decrypt falls back to brute force.
+# The public key is (n, e): encrypt with e, decrypt with d.
 class RSACipher(Cipher):
     """RSA encryption: encrypts num as num^key mod n, where n = p * q.
 
@@ -204,3 +203,22 @@ class RSACipher(Cipher):
     def encrypt(self, num: int, key: int) -> int:
         """Returns num^key mod n; the key is e."""
         return pow(num, key, self.mod)
+
+    def decrypt(self, num, decrypt_key):
+        """Returns num^decrypt_key mod n; the decrypt key is d."""
+        return pow(num, decrypt_key, self.mod)
+
+
+def find_key(e, mod):
+    """Returns the decrypt key d for e, by factoring mod (through totient)."""
+    phi = totient(mod)
+    return mult_inverse(e, phi)
+
+
+def find_key_from_factors(e, mod, factors: list[int]):
+    """Returns the decrypt key d for e, given the distinct primes of mod."""
+    phi = 1
+    for i in factors:
+        phi *= i - 1
+    phi = int(phi)
+    return mult_inverse(e, phi)

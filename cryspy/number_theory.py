@@ -1,4 +1,5 @@
 """Number theory primitives."""
+import random
 
 
 def _gcd(a: int, b: int) -> int:
@@ -144,8 +145,9 @@ def factor(n: int) -> int:
     return n
 
 
-def factorize(n: int) -> dict[int, int]:
-    """Find the prime factorization of n.
+# Trial division all the way to isqrt(n). Kept for comparison with factorize.
+def factorize_trial(n: int) -> dict[int, int]:
+    """Find the prime factorization of n, by trial division.
 
     If the prime factorization of n is `n = (p_1 ** e_1) * (p_2 ** e_2) ...`,
     returns the dictionary `{p_1: e_1, p_2: e_2, ... }`.
@@ -287,9 +289,9 @@ SMALL_PRIMES: list[int] = primes_under(10000)
 # For a composite n with no small factor, one Fermat test would say "not prime" at once,
 # but we first spend as long as factoring n - 1 takes. Testing first, then
 # factoring, would fix this.
-def is_prime(n: int) -> bool:
+def is_prime_proof(n: int) -> bool:
     """
-    returns true iff n is prime
+    returns true iff n is prime (a proof; slow when n - 1 is hard to factor)
     """
     if n < 2:
         return False
@@ -299,13 +301,144 @@ def is_prime(n: int) -> bool:
             return n == p
 
     # assume this is prime
-    factorization = factorize(n - 1)
+    factorization = factorize_trial(n - 1)
     for g in range(2, n):
         if pow(g, n - 1, n) != 1:
             return False
         if is_gen(g, n, factorization):
             return True
     return False
+
+
+# ---------------------------------------------------------------------------
+# Miller-Rabin and Pollard rho (2.1.B, 2.2.A).
+# ---------------------------------------------------------------------------
+
+def is_prime_miller_rabin(n: int, k: int = 100) -> bool:
+    """Runs Miller-Rabin primality test on n
+
+    Args:
+        n: integer
+        k: number of trial rounds; 100 by default
+
+    Returns:
+        Boolean value estimating whether n is prime
+    """
+    if n < 2:
+        return False
+    elif n % 2 == 0:
+        return n == 2
+
+    exp = n - 1
+    d = 0
+    # remove trailing zeroes
+    while exp & 1 == 0:
+        exp >>= 1
+        d += 1
+
+    # catches M-R fails
+    for _ in range(k):
+        if not _mr(n, random.randint(2, n - 1), exp, d):
+            return False
+    return True  # probably prime
+
+
+def _mr(n: int, a: int, exp: int, d: int) -> bool:
+    """Miller-Rabin primality test for a single a
+
+    Args:
+        n: integer
+        a: integer
+        exp: odd part of n - 1
+        d: number of factors of 2 removed from n - 1
+
+    Returns:
+        M-R test result for this a
+    """
+    p = pow(a, exp, n)
+    if p == 1:
+        return True
+    # construct the rest of the powers by repeated squaring
+    for _ in range(d - 1):
+        if p == n - 1:
+            return True
+        elif p == 1:
+            return False
+        p *= p
+        p %= n
+    # do the same checks a final time
+    if p == n - 1:
+        return True
+    return False  # FLT fails
+
+
+is_prime = is_prime_miller_rabin
+
+
+def factor_rho(n: int) -> int:
+    """Finds a factor of n by Pollard rho, iterating x -> x^2 + c mod n.
+
+    Retries with a new c and seed when the tortoise meets the hare.
+    When n is prime it returns n itself.
+    """
+    add = 1
+    seed = random.randint(0, n)
+    while (factor := _rho(n, add, seed)):
+        # we might get unlucky with our seed/add value
+        if factor != -1:
+            return factor
+        add += 1
+        seed = random.randint(0, n)
+
+
+def _rho(n: int, add: int, seed: int) -> int:
+    """One rho walk from seed; returns a factor, or -1 if the walk collides."""
+    it = _iter(add, n)
+    tortoise = seed
+    hare = it(seed)
+    while gcd(tortoise - hare, n) == 1:
+        tortoise = it(tortoise)
+        hare = it(it(hare))
+    if tortoise == hare:
+        return -1
+    return gcd(tortoise - hare, n)
+
+
+def _iter(add, n):
+    """The rho step x -> x^2 + add mod n."""
+    return lambda x: (x ** 2 + add) % n
+
+
+# Small primes by trial division, then split what is left with rho,
+# checking each piece with Miller-Rabin.
+def factorize(n: int) -> dict[int, int]:
+    """Find the prime factorization of n.
+
+    If the prime factorization of n is `n = (p_1 ** e_1) * (p_2 ** e_2) ...`,
+    returns the dictionary `{p_1: e_1, p_2: e_2, ... }`.
+
+    Args:
+        n: an integer
+
+    Returns:
+        A dictionary with prime factors and their exponents.
+    """
+    factors = {}
+    if n < 2:
+        return factors
+    for p in SMALL_PRIMES:
+        while n % p == 0:
+            factors[p] = factors.get(p, 0) + 1
+            n //= p
+    pieces = [n] if n > 1 else []
+    while pieces:
+        m = pieces.pop()
+        if is_prime(m):
+            factors[m] = factors.get(m, 0) + 1
+        else:
+            d = factor_rho(m)
+            pieces += [d, m // d]
+    return dict(sorted(factors.items()))
 
 
 # Possible improvement: a faster version (for example, skip even numbers).
