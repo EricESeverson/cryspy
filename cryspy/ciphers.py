@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+import secrets
 
 from .number_theory import mult_inverse
 
@@ -183,3 +184,33 @@ class PowerCipher(Cipher):
         mod is a prime p, and key must be relatively prime to p - 1.
         """
         return pow(num, mult_inverse(key, self.mod - 1), self.mod)
+
+
+class ElGamalCipher(Cipher):
+    """ElGamal encryption mod a prime p, with base g.
+
+    The key is the receiver's public key A = g^a mod p. Each encryption
+    picks a fresh random k and makes the pair c1 = g^k, c2 = num * A^k
+    (mod p). The pair is sent as the single number c1 * p + c2, so it
+    fits in a CryptoStack: ciphertexts are 0, ..., p^2 - 1.
+
+    Messages are 0, ..., p - 1. block_size is the largest block size a CryptoStack can use with this
+    cipher.
+
+    Args:
+        p: the prime modulus.
+        g: the base.
+    """
+    def __init__(self, p: int, g: int) -> None:
+        self.p = p
+        self.g = g
+        self.mod = p * p
+        self.messages = range(p)
+        self.block_size = p.bit_length() - 1
+
+    def encrypt(self, num: int, key: int) -> int:
+        """Returns c1 * p + c2; the key is the public key A."""
+        k = secrets.randbelow(self.p - 2) + 1
+        c1 = pow(self.g, k, self.p)
+        c2 = num * pow(key, k, self.p) % self.p
+        return c1 * self.p + c2

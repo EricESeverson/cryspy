@@ -3,7 +3,7 @@
 __version__ = "0.5.1"
 
 from .ciphers import (AdditionCipher, AffineCipher, Cipher,
-                      ExponentiationCipher, PowerCipher)
+                      ElGamalCipher, ExponentiationCipher, PowerCipher)
 from .compression import CompressionEncoder, TextCompressionEncoder
 from .encoders import Encoder, TextEncoder
 from .number_theory import (crt, factor, factorize, find_gen, find_gens, gcd,
