@@ -7,7 +7,7 @@ from .ciphers import (AdditionCipher, AffineCipher, Cipher,
                       find_key, find_key_from_factors)
 from .compression import CompressionEncoder, TextCompressionEncoder
 from .encoders import Encoder, TextEncoder
-from .number_theory import (crt, factor, factor_rho, factorize, factorize_trial,
+from .number_theory import (crt, factor, factor_diff_squares, factor_rho, factorize, factorize_trial,
                             find_gen, find_gens, gcd, is_gen, is_prime,
                             is_prime_miller_rabin, is_prime_proof, isqrt, lcm,
                             mult_inverse, next_prime,

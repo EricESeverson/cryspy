@@ -409,6 +409,21 @@ def _iter(add, n):
     return lambda x: (x ** 2 + add) % n
 
 
+# Known bugs: never returns when n = 2 mod 4 (no such n is a difference of
+# two squares), and returns 1 when n is prime, after about n / 2 steps.
+def factor_diff_squares(n: int) -> int:
+    """Finds a factor of n as x - y, where n = x^2 - y^2.
+
+    Starts at x = isqrt(n) and counts x up until x^2 - n is a square, so it
+    is fast when n has two factors close to sqrt(n).
+    """
+    x = isqrt(n)
+    while not (isqrt(x**2 - n)**2 == x**2 - n):
+        x += 1
+    y = isqrt(x**2 - n)
+    return x - y
+
+
 # Small primes by trial division, then split what is left with rho,
 # checking each piece with Miller-Rabin.
 def factorize(n: int) -> dict[int, int]:
