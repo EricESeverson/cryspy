@@ -3,7 +3,7 @@
 __version__ = "0.6.0"
 
 from .ciphers import (AdditionCipher, AffineCipher, Cipher,
-                      ExponentiationCipher, PowerCipher, RSACipher,
+                      ElGamalCipher, ExponentiationCipher, PowerCipher, RSACipher,
                       find_key, find_key_from_factors)
 from .compression import CompressionEncoder, TextCompressionEncoder
 from .encoders import Encoder, TextEncoder
