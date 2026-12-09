@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 import secrets
 
-from .number_theory import mult_inverse
+from .number_theory import mult_inverse, totient
 
 
 class Cipher(ABC):
@@ -214,3 +214,42 @@ class ElGamalCipher(Cipher):
         c1 = pow(self.g, k, self.p)
         c2 = num * pow(key, k, self.p) % self.p
         return c1 * self.p + c2
+
+
+# The public key is (n, e): encrypt with e, decrypt with d.
+class RSACipher(Cipher):
+    """RSA encryption: encrypts num as num^key mod n, where n = p * q.
+
+    Messages are 0, ..., n - 1. block_size is the largest block size a
+    CryptoStack can use with this cipher.
+
+    Args:
+        n: the modulus, a product of two primes.
+    """
+    def __init__(self, n: int) -> None:
+        self.mod = n
+        self.messages = range(n)
+        self.block_size = n.bit_length() - 1
+
+    def encrypt(self, num: int, key: int) -> int:
+        """Returns num^key mod n; the key is e."""
+        return pow(num, key, self.mod)
+
+    def decrypt(self, num, decrypt_key):
+        """Returns num^decrypt_key mod n; the decrypt key is d."""
+        return pow(num, decrypt_key, self.mod)
+
+
+def find_key(e, mod):
+    """Returns the decrypt key d for e, by factoring mod (through totient)."""
+    phi = totient(mod)
+    return mult_inverse(e, phi)
+
+
+def find_key_from_factors(e, mod, factors: list[int]):
+    """Returns the decrypt key d for e, given the distinct primes of mod."""
+    phi = 1
+    for i in factors:
+        phi *= i - 1
+    phi = int(phi)
+    return mult_inverse(e, phi)
