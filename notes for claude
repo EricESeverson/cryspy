@@ -1,0 +1,79 @@
+Linear congruetional generator
+Linear Feedback Shift Register
+Mersenne twister
+Blum Blum Shub
+Hash-based PRG
+Chacha20
+
+I have the 1st one done:
+
+
+def linear_congruential_generator(
+    seed: int,
+    a: int,
+    c: int,
+    m: int,
+    n: int
+) -> list[int]:
+    """Generate n pseudorandom integers using an LCG.
+
+    Args:
+        seed: Initial state, satisfying 0 <= seed < m.
+        a: Multiplier.
+        c: Increment.
+        m: Positive modulus.
+        n: Number of outputs to generate.
+
+    Returns:
+        List of n generated integers, each in range(m).
+    """
+    if m <= 0:
+        raise ValueError("m must be positive")
+    if not 0 <= seed < m:
+        raise ValueError("seed must satisfy 0 <= seed < m")
+    if n < 0:
+        raise ValueError("n must be nonnegative")
+
+    values = []
+    x = seed
+
+    for _ in range(n):
+        x = (a * x + c) % m
+        values.append(x)
+
+    return values
+
+
+
+
+Can you implement all the other ones? Also suggest some more ideas for plots to draw and also further ideas for the project.
+
+current rough plan:
+
+
+Start with a seed which is a small collection of some truly random numbers. Then psuedorandomness is going to be makinga super long string of “random” numbers using this seed.
+
+Statistical randomness vs cryptopgrahic randomness.
+
+
+Statistical ideas: entropy, ngram frequencies, “runs” (runs of consecutive digits), autocorrelation (do bits somtimes affect bits fair away), peridocity 
+
+Cryptogrpahic is like is it predictable
+
+Shortlist of notable pseudrandomness algs:
+
+Linear congruetional generator
+Linear Feedback Shift Register
+Mersenne twister
+Blum Blum Shub
+Hash-based PRG
+Chacha20
+
+
+Outline (rough):
+Generator implementations
+Randomness analyzer
+Interactive comparison notebook
+Also discuss how its relevant to crytpography
+
+
