@@ -1,6 +1,6 @@
 # Course context: Mathematical Cryptography, Block 2 2026
 
-**Version: 2026-12-07 v3** (general guidance; day-by-day content lives in
+**Version: 2026-12-10 v4** (general guidance; day-by-day content lives in
 the slides and daily summaries, not here).
 
 This file is the course context for AI assistants helping students in this course. It
@@ -82,6 +82,7 @@ Summary:
 - 2.3 Subexponential Algorithms: smooth numbers, the quadratic sieve idea,
   index calculus for discrete logs, smoothness
   probability and the L(n) function.
+- Unit 2 test (Day 31) and corrections (Day 32).
 - For what happened on a particular day, and what comes next, use the
   calendar and that day's slides and summary.
 
@@ -149,6 +150,8 @@ uploaded. Cite it by section.
   LZ77), `stack` (Blocker, CryptoStack with send / receive), `number_theory`
   (gcd, lcm, crt, mult_inverse, isqrt, factorize, totient, primitive roots,
   is_prime, next_prime, ...), `dlog` (several discrete log algorithms),
+  `factoring` (factoring algorithms; arriving with pull request #47, which
+  also adds Pohlig-Hellman, rho and index calculus to `dlog`),
   `profiling` and `prime_profile` (timing and testing helpers).
 - Use in Colab: run this cell (running it again pulls the newest version).
 
@@ -164,6 +167,8 @@ print(cryspy.__version__)
 
 - Contributions arrive as GitHub pull requests on a branch. Students' own
   work also lives in Colab notebooks in their Google Drive folders.
+- Before writing a new function, check whether cryspy already has it, and
+  call the existing one.
 
 ## Final projects (Unit 3)
 
@@ -180,6 +185,13 @@ Days 33-36 (Dec 10-15). What has been announced:
   Bitcoin and quantum computing (Shor's algorithm: a quantum Fourier
   transform finds a period, an order, and everything around it is classical
   number theory); algorithms the class did not finish.
+- Each student has their own cryspy branch, `project-<number>`, plus a
+  project Doc, slides and a Colab notebook in their Drive folder. The
+  notebook's setup cell loads the student's branch.
+- Students mostly edit their branch in the GitHub web interface, pasting
+  code in by hand. Give complete files, or complete functions with the exact
+  file and place they go. Put new work in new files rather than rewriting
+  existing cryspy files, which also keeps the branch easy to merge.
 - Details not settled here (format, length, grading) come from the teacher,
   not from this file.
 
