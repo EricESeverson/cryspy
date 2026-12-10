@@ -1,0 +1,1336 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NFS Grid v7</title>
+<style>
+:root {
+  --bg: #fbfbf8; --fg: #1d1d1f; --muted: #8a8a90; --grid: #d9d9de; --axis: #9a9aa2;
+  --panel: #ffffff; --border: #cfcfd6;
+  --c1: #d1495b;   /* c+di lattice */
+  --c2: #2e86ab;   /* norm side, c-di lattice */
+  --c3: #2a9d4b;   /* integer side */
+  --hl: #f0a202; --rel: #e4572e; --relbg: rgba(228, 87, 46, 0.16); --ok: rgba(42, 157, 75, 0.18);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #17181b; --fg: #ececef; --muted: #8b8b93; --grid: #34353b; --axis: #6c6d75;
+    --panel: #222328; --border: #3d3e45;
+    --c1: #ff6b7d; --c2: #5cb8e6; --c3: #5fd17f; --hl: #ffc24a; --rel: #ff7a45;
+    --relbg: rgba(255, 122, 69, 0.2); --ok: rgba(95, 209, 127, 0.2);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #17181b; --fg: #ececef; --muted: #8b8b93; --grid: #34353b; --axis: #6c6d75;
+  --panel: #222328; --border: #3d3e45;
+  --c1: #ff6b7d; --c2: #5cb8e6; --c3: #5fd17f; --hl: #ffc24a; --rel: #ff7a45;
+  --relbg: rgba(255, 122, 69, 0.2); --ok: rgba(95, 209, 127, 0.2);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--bg); color: var(--fg);
+  font: 20px/1.3 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  display: flex; flex-direction: column; overflow: hidden;
+}
+#bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px;
+  padding: 8px 16px; border-bottom: 1px solid var(--border); background: var(--panel);
+}
+#bar .ver { font-weight: 700; color: var(--muted); }
+#bar label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; }
+#bar input[type=checkbox] { width: 20px; height: 20px; }
+#bar select, #bar button, #bar input[type=number], #panel button {
+  font: inherit; padding: 2px 8px; border: 1px solid var(--border); border-radius: 6px;
+  background: var(--bg); color: var(--fg);
+}
+#bar input[type=number] { width: 4.2em; }
+.sw { display: inline-block; width: 16px; height: 16px; border-radius: 3px; vertical-align: -2px; }
+.sw.ring { background: transparent !important; border: 3px solid var(--c3); border-radius: 50%; }
+.sw.dot { border-radius: 50%; }
+.sw.rel { background: var(--relbg); border: 3px solid var(--rel); }
+.cong { color: var(--muted); font-size: 17px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+#bar .seg button { border: 0; border-radius: 0; background: var(--bg); color: var(--muted); }
+#bar .seg button.on { background: var(--fg); color: var(--bg); }
+[data-v].off { display: none !important; }
+#cvS { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
+body.v-sieve #cvS, body.v-matrix #cvS { display: block; }
+body.v-sieve #svg, body.v-matrix #svg { display: none; }
+#chainbar { padding: 6px 16px; border-bottom: 1px solid var(--border); font-size: 18px; line-height: 1.9; }
+#chainbar .st { display: inline-block; padding: 0 8px; border-radius: 5px; border: 1px solid var(--border); cursor: pointer; white-space: nowrap; }
+#chainbar .st.cur { background: var(--fg); color: var(--bg); }
+#chainbar .st.done { background: var(--ok); }
+#chainbar .odd { color: var(--rel); font-weight: 700; }
+#chainbar .k { color: var(--muted); }
+#readout {
+  padding: 6px 16px; min-height: 2.2em; font-size: 19px; border-bottom: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+#readout .k { color: var(--muted); }
+#readout .tag { margin-left: 10px; font-weight: 600; }
+#main { flex: 1; min-height: 0; display: flex; }
+#wrap { flex: 1; min-width: 0; position: relative; overflow: auto; }
+#svg { display: block; }
+#three { position: absolute; inset: 0; display: none; grid-template-columns: 1fr; }
+body.v-3d #three { display: grid; }
+body.v-3d #svg { display: none; }
+#three canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#three > div { position: relative; min-height: 0; border-right: 1px solid var(--border); }
+#panel {
+  width: 560px; flex: none; border-left: 1px solid var(--border); background: var(--panel);
+  overflow: auto; padding: 10px 14px; font-size: 18px; font-variant-numeric: tabular-nums;
+}
+body.nopanel #panel { display: none; }
+#panel .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 8px; }
+#panel .k { color: var(--muted); }
+#rlist { max-height: 38vh; overflow: auto; border: 1px solid var(--border); border-radius: 6px; }
+#rlist table { border-collapse: collapse; width: 100%; }
+#rlist td, #rlist th { padding: 3px 8px; text-align: left; white-space: nowrap; }
+#rlist th { position: sticky; top: 0; background: var(--panel); color: var(--muted); font-weight: 500; border-bottom: 1px solid var(--border); }
+#rlist tr.r { cursor: pointer; }
+#rlist tr.r:hover, #rlist tr.hov { outline: 2px solid var(--hl); outline-offset: -2px; }
+#rlist tr.sel { background: var(--relbg); }
+#rlist tr.sel td:first-child { box-shadow: inset 5px 0 0 var(--rel); }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 4px 0 8px; }
+.chip { padding: 1px 7px; border-radius: 5px; border: 1px solid var(--border); font-size: 16px; }
+.chip.zero { color: var(--muted); opacity: 0.6; }
+.chip.even { background: var(--ok); }
+.chip.odd { background: var(--rel); color: #fff; border-color: var(--rel); font-weight: 700; }
+.res div { margin: 3px 0; }
+.res .big { font-weight: 700; }
+.res .good { color: var(--c3); font-weight: 700; }
+.pop {
+  position: absolute; z-index: 5; background: var(--panel); border: 1px solid var(--border);
+  border-radius: 8px; padding: 12px 14px; box-shadow: 0 6px 20px rgba(0,0,0,.18); display: none;
+}
+.pop.open { display: block; }
+.pop div { margin: 6px 0; }
+@media (max-width: 1100px) {
+  #main { flex-direction: column; overflow: auto; }
+  #wrap { flex: none; height: 65vh; }
+  #panel { width: auto; border-left: 0; border-top: 1px solid var(--border); overflow: visible; }
+}
+</style>
+</head>
+<body class="v-rows">
+<div id="bar">
+  <span class="ver">NFS Grid v7</span>
+  <span class="seg"><button id="vRows" data-view="rows">Smooth</button><button data-view="sieve">Sieve</button><button data-view="matrix">Matrix</button><button id="v3d" data-view="3d">3D</button><button id="vLat" data-view="lat">Lattices</button><button data-view="chain">Chain</button></span>
+  <label>m = <select id="msel"></select></label>
+  <span id="nfact" class="cong"></span>
+  <label>B = <select id="bsel"></select></label>
+  <label>a: ± <input type="number" id="Ain" min="5" max="200" value="12"></label>
+  <label>b: 1 .. <input type="number" id="bin" min="1" max="20" value="4"></label>
+  <span data-v="rows 3d"><span class="sw" style="background:var(--c3)"></span> <span id="lsm1">a + 8b</span></span>
+  <span data-v="rows 3d"><span class="sw" style="background:var(--c2)"></span> a² + b²</span>
+  <span data-v="rows 3d sieve"><span class="sw rel"></span> relation</span>
+  <span data-v="rows 3d sieve matrix">relations: <b id="relcount"></b></span>
+  <label data-v="sieve">row b = <select id="sbsel"></select></label>
+  <span data-v="sieve"><button id="svNext">next p</button> <button id="svAll">all</button> <button id="svClear">clear</button> <span id="svInfo" class="cong"></span></span>
+  <button data-v="matrix" id="mxFind">find</button>
+  <label data-v="lat">p = <select id="qsel"></select></label>
+  <label data-v="lat"><input type="checkbox" id="t1" checked><span class="sw dot" style="background:var(--c1)"></span><span id="l1"></span></label>
+  <label data-v="lat"><input type="checkbox" id="t2" checked><span class="sw dot" style="background:var(--c2)"></span><span id="l2"></span></label>
+  <label data-v="lat"><span class="sw ring"></span><span id="lp">a + 8b ≡ 0 mod</span> <select id="psel"></select></label>
+  <span class="seg" data-v="3d"><button id="sPlane">Plane</button><button id="sBowl">Bowl</button></span>
+  <button id="reset3d" data-v="3d">Reset view</button>
+  <span data-v="chain"><button id="chBack">Back</button> <button id="chStep">Step</button></span>
+  <label data-v="chain"><input type="checkbox" id="chSq"> chosen set</label>
+  <label><input type="checkbox" id="panelT" checked> combine</label>
+  <button id="viewBtn">View</button>
+  <div class="pop" id="viewPop">
+    <div data-v="rows"><label><input type="checkbox" id="shade"> shade by largest prime</label></div>
+    <div data-v="3d"><label><input type="checkbox" id="alldots"> all grid dots</label></div>
+    <div data-v="lat"><label><input type="checkbox" id="lines" checked> lattice lines</label></div>
+    <div data-v="matrix"><label><input type="checkbox" id="mxExp" checked> exponents</label></div>
+    <div>theme <select id="theme"><option value="">auto</option><option value="light">light</option><option value="dark">dark</option></select></div>
+  </div>
+</div>
+<div id="readout"><span class="k">hover or click a point</span></div>
+<div id="chainbar" data-v="chain"></div>
+<div id="main">
+  <div id="wrap"><svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg><canvas id="cvS"></canvas>
+    <div id="three"><div><canvas id="cv0"></canvas></div></div>
+  </div>
+  <div id="panel">
+    <div class="row"><b>relations: <span id="pcount"></span></b>
+      <button id="findBtn">find a combination</button> <button id="clearBtn">clear</button> <span id="depinfo" class="k"></span></div>
+    <div id="rlist"></div>
+    <div class="row"><b>chosen: <span id="nsel">0</span></b></div>
+    <div class="k" id="lint">a + 100b</div>
+    <div class="chips" id="chInt"></div>
+    <div class="k">a + bi</div>
+    <div class="chips" id="chGau"></div>
+    <div class="res" id="res"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const NS = "http://www.w3.org/2000/svg";
+  const $ = id => document.getElementById(id);
+  const svg = $("svg"), readout = $("readout"), wrap = $("wrap");
+  const MS = [8, 12, 30, 34, 50, 64, 76, 100], BS = [10, 20, 30, 40, 50, 100];
+  const st = {
+    view: "rows", surf: 0, m: 8, B: 10, A: 12, bmax: 4, q: 5, show1: true, show2: true, p: 5,
+    lines: true, allDots: false, shade: false, hover: null, pinned: null,
+    sel: new Set(), deps: null, depIdx: -1, sb: 1, svDone: Infinity, mxExp: true, chainG: [-7, 1], chainStep: 0, chainSq: false
+  };
+
+  // ---------- arithmetic ----------
+  const mod = (x, n) => ((x % n) + n) % n;
+  function gcd(x, y) { x = Math.abs(x); y = Math.abs(y); while (y) [x, y] = [y, x % y]; return x; }
+  function gcdB(x, y) { if (x < 0n) x = -x; if (y < 0n) y = -y; while (y) [x, y] = [y, x % y]; return x; }
+  function factorMap(n) {
+    n = Math.abs(n); const f = new Map();
+    for (let q = 2; q * q <= n; q++) while (n % q === 0) { f.set(q, (f.get(q) || 0) + 1); n /= q; }
+    if (n > 1) f.set(n, (f.get(n) || 0) + 1);
+    return f;
+  }
+  function lpf(n) { if (n === 0) return Infinity; let L = 1; for (const p of factorMap(n).keys()) L = Math.max(L, p); return L; }
+  const sup = e => e > 1 ? "<sup>" + e + "</sup>" : "";
+  function factorStr(n) {
+    if (n === 0) return "0";
+    const parts = [];
+    if (n < 0) parts.push("-1");
+    for (const [p, e] of factorMap(n)) parts.push(p + sup(e));
+    if (!parts.length) return "1";
+    return parts.join(" · ");
+  }
+  const primesUpTo = B => { const o = []; for (let p = 2; p <= B; p++) if (factorMap(p).size === 1 && factorMap(p).get(p) === 1) o.push(p); return o; };
+  function inv(x, p) { x = mod(x, p); for (let y = 1; y < p; y++) if ((x * y) % p === 1) return y; return 0; }
+  function twoSq(p) {
+    for (let d = 1; 2 * d * d < p; d++) { const c = Math.round(Math.sqrt(p - d * d)); if (c * c + d * d === p && c > d) return [c, d]; }
+    return null;
+  }
+  // Point (a, b) stands for a + b i; i -> m.
+  // c + d i divides a + b i  iff  a = r1 b (mod q), r1 = c/d   (i = -c/d mod c+di)
+  // c - d i divides a + b i  iff  a = r2 b (mod q), r2 = -c/d
+  function gauss(q) { const [c, d] = twoSq(q); const di = inv(d, q); return { c, d, r1: mod(c * di, q), r2: mod(-c * di, q) }; }
+  let G = gauss(5);
+  const in1 = (a, b) => mod(a - G.r1 * b, st.q) === 0;
+  const in2 = (a, b) => mod(a - G.r2 * b, st.q) === 0;
+  const inP = (a, b, p) => p > 0 && mod(a + st.m * b, p) === 0;
+
+  // Gaussian integers as [re, im]
+  const glabel = ([c, d]) => d === 0 ? String(c) : c + (d > 0 ? "+" : "-") + (Math.abs(d) === 1 ? "" : Math.abs(d)) + "i";
+  function gdivides(z, pi) { const n = pi[0] * pi[0] + pi[1] * pi[1]; return mod(z[0] * pi[0] + z[1] * pi[1], n) === 0 && mod(z[1] * pi[0] - z[0] * pi[1], n) === 0; }
+  function gdiv(z, pi) { const n = pi[0] * pi[0] + pi[1] * pi[1]; return [(z[0] * pi[0] + z[1] * pi[1]) / n, (z[1] * pi[0] - z[0] * pi[1]) / n]; }
+  const unitIdx = z => z[0] === 1 && z[1] === 0 ? 0 : z[0] === 0 && z[1] === 1 ? 1 : z[0] === -1 && z[1] === 0 ? 2 : z[0] === 0 && z[1] === -1 ? 3 : -1;
+  const UNIT = ["1", "i", "-1", "-i"];
+  // a + b i = i^u * product of Gaussian primes (1+i, c+di, c-di with c > d > 0, rational p = 3 mod 4)
+  function gfactor(a, b) {
+    if (a === 0 && b === 0) return null;
+    let z = [a, b]; const list = [];
+    for (const p of factorMap(a * a + b * b).keys()) {
+      let cands;
+      if (p === 2) cands = [[1, 1]];
+      else if (p % 4 === 1) { const [c, d] = twoSq(p); cands = [[c, d], [c, -d]]; }
+      else cands = [[p, 0]];
+      for (const pi of cands) { let e = 0; while (gdivides(z, pi)) { z = gdiv(z, pi); e++; } if (e) list.push({ pi, key: pi[0] + "," + pi[1], e }); }
+    }
+    return { u: unitIdx(z), list };
+  }
+  function gfStr(g) {
+    if (!g.list.length) return UNIT[g.u];
+    const body = g.list.map(f => (f.pi[1] === 0 ? f.pi[0] : "(" + glabel(f.pi) + ")") + sup(f.e)).join(" ");
+    return ["", "i ", "-", "-i "][g.u] + body;
+  }
+  function gstr(re, im) { // works for Number or BigInt
+    const z = typeof re === "bigint" ? 0n : 0, one = typeof re === "bigint" ? 1n : 1;
+    if (im === z) return String(re);
+    const ai = im < z ? -im : im;
+    const bi = (ai === one ? "" : String(ai)) + "i";
+    if (re === z) return (im < z ? "-" : "") + bi;
+    return re + (im < z ? " - " : " + ") + bi;
+  }
+  const gmulB = (x, y) => [x[0] * y[0] - x[1] * y[1], x[0] * y[1] + x[1] * y[0]];
+
+  // ---------- relations and columns ----------
+  let rels = [], relIndex = new Map(), cols = [], colIdx = new Map();
+  function computeRels() {
+    const { m, B, A, bmax } = st;
+    rels = [];
+    for (let b = 1; b <= bmax; b++) for (let a = -A; a <= A; a++) {
+      if (gcd(a, b) !== 1) continue;
+      const v = a + m * b;
+      if (v === 0 || lpf(v) > B || lpf(a * a + b * b) > B) continue;
+      rels.push({ a, b, v, f: factorMap(v), g: gfactor(a, b) });
+    }
+    const P = primesUpTo(B);
+    cols = [{ key: "s", label: "-1", side: 0 }];
+    for (const p of P) cols.push({ key: "p" + p, label: String(p), side: 0, p });
+    cols.push({ key: "g1,1", label: "1+i", side: 1, pi: [1, 1] });
+    for (const p of P) if (p % 4 === 1) {
+      const [c, d] = twoSq(p);
+      cols.push({ key: "g" + c + "," + d, label: glabel([c, d]), side: 1, pi: [c, d] });
+      cols.push({ key: "g" + c + "," + (-d), label: glabel([c, -d]), side: 1, pi: [c, -d] });
+    }
+    cols.push({ key: "u", label: "unit", side: 2 });
+    colIdx = new Map(cols.map((c, i) => [c.key, i]));
+    const U = cols.length - 1;
+    for (const r of rels) {
+      const e = new Array(cols.length).fill(0);
+      if (r.v < 0) e[0] = 1;
+      for (const [p, k] of r.f) e[colIdx.get("p" + p)] += k;
+      for (const f of r.g.list) e[colIdx.get("g" + f.key)] += f.e;
+      e[U] = r.g.u;
+      r.e = e;
+      r.w0 = 0; r.w1 = 0;
+      for (let j = 0; j < cols.length; j++) if (e[j] % 2) { if (j < 32) r.w0 ^= (1 << j); else r.w1 ^= (1 << (j - 32)); }
+    }
+    relIndex = new Map(rels.map((r, i) => [r.a + "," + r.b, i]));
+    st.sel = new Set([...st.sel].filter(k => relIndex.has(k)));
+    st.deps = null; st.depIdx = -1;
+  }
+  const isRel = (a, b) => relIndex.has(a + "," + b);
+
+  // smallest dependencies over GF(2): all subsets up to size 4 (budgeted), else elimination
+  function findDeps() {
+    const n = rels.length, out = [];
+    const choose = (n, k) => { let r = 1; for (let i = 0; i < k; i++) r = r * (n - i) / (i + 1); return r; };
+    const idx = [];
+    for (let k = 1; k <= 4 && out.length < 300; k++) {
+      if (choose(n, k) > 4e6) break;
+      (function rec(start, depth, x0, x1) {
+        if (depth === k) { if (!x0 && !x1) out.push(idx.slice(0, k)); return; }
+        for (let i = start; i < n && out.length < 300; i++) { idx[depth] = i; rec(i + 1, depth + 1, x0 ^ rels[i].w0, x1 ^ rels[i].w1); }
+      })(0, 0, 0, 0);
+    }
+    if (!out.length) {
+      const piv = new Map(); const found = [];
+      rels.forEach((r, i) => {
+        let x0 = r.w0, x1 = r.w1, comb = new Set([i]);
+        for (;;) {
+          if (!x0 && !x1) { found.push([...comb].sort((s, t) => s - t)); break; }
+          const bit = x0 ? 31 - Math.clz32(x0 & -x0) : 32 + 31 - Math.clz32(x1 & -x1);
+          if (!piv.has(bit)) { piv.set(bit, { x0, x1, comb }); break; }
+          const pv = piv.get(bit); x0 ^= pv.x0; x1 ^= pv.x1;
+          const nc = new Set(comb); for (const t of pv.comb) { if (nc.has(t)) nc.delete(t); else nc.add(t); } comb = nc;
+        }
+      });
+      found.sort((s, t) => s.length - t.length);
+      out.push(...found);
+    }
+    return out;
+  }
+
+  function combineSel() {
+    const ids = [...st.sel].map(k => relIndex.get(k)).sort((s, t) => s - t);
+    const sum = new Array(cols.length).fill(0);
+    for (const i of ids) rels[i].e.forEach((v, j) => sum[j] += v);
+    const U = cols.length - 1;
+    const odd = sum.map(v => v % 2);
+    const square = ids.length > 0 && odd.every(o => o === 0);
+    let res = null;
+    if (square) {
+      const N = BigInt(st.m * st.m + 1), mB = BigInt(st.m);
+      const md = x => ((x % N) + N) % N;
+      let X = 1n, P = 1n, Z = [1n, 0n], g0 = [1n, 0n];
+      cols.forEach((c, j) => { if (c.p) X *= BigInt(c.p) ** BigInt(sum[j] / 2); });
+      const half = [];
+      cols.forEach((c, j) => {
+        if (c.side === 1 && sum[j]) {
+          half.push({ pi: c.pi, e: sum[j] / 2 });
+          for (let t = 0; t < sum[j] / 2; t++) g0 = gmulB(g0, [BigInt(c.pi[0]), BigInt(c.pi[1])]);
+        }
+      });
+      for (const i of ids) { P *= BigInt(rels[i].v); Z = gmulB(Z, [BigInt(rels[i].a), BigInt(rels[i].b)]); }
+      const Uq = sum[U] % 4; // 0 or 2 (2 means -1 = i^2)
+      const gam = Uq === 2 ? gmulB([0n, 1n], g0) : g0;
+      const sq = gmulB(gam, gam);
+      const x = md(X), y = md(gam[0] + gam[1] * mB);
+      res = { X, P, Z, g0, half, Uq, gam, okG: sq[0] === Z[0] && sq[1] === Z[1], okX: X * X === P,
+              x, y, x2: md(x * x), y2: md(y * y), gm: gcdB(md(x - y), N), gp: gcdB(md(x + y), N), N };
+    }
+    return { ids, sum, odd, square, res };
+  }
+
+  // ---------- drawing helpers ----------
+  const el = (tag, attrs, parent) => {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  };
+  const css = () => { const cs = getComputedStyle(document.documentElement); return n => cs.getPropertyValue(n).trim(); };
+  function niceStep(x) {
+    const e = Math.pow(10, Math.floor(Math.log10(x)));
+    for (const k of [1, 2, 2.5, 5, 10]) if (k * e >= x) return k * e;
+    return 10 * e;
+  }
+  const intStep = x => { const s = niceStep(x); return s < 1 ? 1 : s === 2.5 ? 2 : s === 25 ? 20 : s; };
+  let hlG = null, geo = null;
+
+  // ---------- Smooth view: rows ----------
+  function drawRows() {
+    const C = css();
+    const { A, bmax, m, B } = st;
+    const W = wrap.clientWidth, H = wrap.clientHeight;
+    const L = 150, Rm = 70, top = 14, bottom = 56;
+    const cw = (W - L - Rm) / (2 * A + 1);
+    const rowH = Math.max(46, Math.min(110, (H - top - bottom) / bmax));
+    const sh = Math.max(14, Math.min(34, rowH * 0.36)), gap = 4;
+    const Ht = Math.max(H, top + bmax * rowH + bottom);
+    svg.setAttribute("width", W); svg.setAttribute("height", Ht);
+    svg.setAttribute("viewBox", `0 0 ${W} ${Ht}`);
+    svg.innerHTML = "";
+    const X = a => L + (a + A) * cw;
+    const Y = b => top + (b - 1) * rowH + (rowH - 2 * sh - gap) / 2;
+    geo = { kind: "rows", L, cw, top, rowH, sh, gap, X, Y };
+    const lB = Math.log(B);
+    const g = el("g", {}, svg);
+    // a = 0 guide
+    el("line", { x1: X(0) + cw / 2, y1: top, x2: X(0) + cw / 2, y2: top + bmax * rowH, stroke: C("--axis"), "stroke-width": 1, "stroke-dasharray": "3 4" }, g);
+    const relG = el("g", {}, svg), cellG = el("g", {}, svg);
+    for (let b = 1; b <= bmax; b++) {
+      const y1 = Y(b), y2 = y1 + sh + gap;
+      el("text", { x: 10, y: y1 + sh + gap / 2 + 7, "font-size": 20, "font-weight": 600, fill: C("--fg") }, g).textContent = "b = " + b;
+      for (const [yy, f] of [[y1, a => a + m * b], [y2, a => a * a + b * b]]) {
+        el("rect", { x: X(-A), y: yy, width: (2 * A + 1) * cw, height: sh, fill: C("--grid"), "fill-opacity": 0.35 }, g);
+        el("text", { x: X(-A) - 6, y: yy + sh / 2 + 5, "text-anchor": "end", "font-size": 14, fill: C("--muted") }, g).textContent = f(-A);
+        el("text", { x: X(A + 1) + 6, y: yy + sh / 2 + 5, "font-size": 14, fill: C("--muted") }, g).textContent = f(A);
+      }
+      for (let a = -A; a <= A; a++) {
+        const cop = gcd(a, b) === 1, x = X(a), wdt = Math.max(1, cw - (cw > 4 ? 1 : 0));
+        const vals = [[y1, a + m * b, "--c3"], [y2, a * a + b * b, "--c2"]];
+        for (const [yy, v, col] of vals) {
+          const L1 = lpf(v);
+          let op = 0;
+          if (v !== 0 && L1 <= B) op = cop ? 1 : 0.3;
+          else if (st.shade && v !== 0) op = 0.5 * lB / Math.log(L1);
+          if (op > 0) el("rect", { x, y: yy, width: wdt, height: sh, fill: C(col), "fill-opacity": op }, cellG);
+        }
+        if (cop && isRel(a, b)) {
+          const chosen = st.sel.has(a + "," + b);
+          if (chosen) el("rect", { x: x - 2, y: y1 - 5, width: wdt + 4, height: 2 * sh + gap + 10, fill: C("--rel"), "fill-opacity": 0.3 }, relG);
+          el("rect", { x: x - 1.5, y: y1 - 3, width: wdt + 3, height: 2 * sh + gap + 6, fill: "none", stroke: C("--rel"), "stroke-width": chosen ? 4 : 2.2, rx: 2 }, cellG);
+          el("rect", { x, y: y1 + sh, width: wdt, height: gap, fill: C("--rel") }, cellG);
+        }
+      }
+    }
+    // a axis
+    const yA = top + bmax * rowH + 8;
+    const step = intStep(A / 5);
+    for (let t = -Math.floor(A / step) * step; t <= A; t += step) {
+      el("line", { x1: X(t) + cw / 2, y1: yA, x2: X(t) + cw / 2, y2: yA + 6, stroke: C("--axis") }, g);
+      el("text", { x: X(t) + cw / 2, y: yA + 24, "text-anchor": "middle", "font-size": 16, fill: C("--muted") }, g).textContent = t;
+    }
+    el("text", { x: X(A + 1) + 14, y: yA + 24, "font-size": 20, "font-style": "italic", fill: C("--fg") }, g).textContent = "a";
+    hlG = el("g", {}, svg);
+  }
+  function hitRows(px, py) {
+    const { L, cw, top, rowH, sh, gap, Y } = geo;
+    const a = Math.floor((px - L) / cw) - st.A;
+    const b = Math.floor((py - top) / rowH) + 1;
+    if (a < -st.A || a > st.A || b < 1 || b > st.bmax) return null;
+    const y1 = Y(b);
+    if (py < y1 - 4 || py > y1 + 2 * sh + gap + 4) return null;
+    return [a, b];
+  }
+
+  // ---------- Lattices view ----------
+  function drawLat() {
+    const C = css();
+    const { A, bmax } = st;
+    const W = wrap.clientWidth, H = wrap.clientHeight;
+    const L = 70, Rm = 70, top = 40, bottom = 40;
+    const nb = 2 * bmax + 1;
+    const S = Math.max(4, Math.min((W - L - Rm) / (2 * A + 1), (H - top - bottom) / nb, 70));
+    const Wt = Math.max(W, L + Rm + (2 * A + 1) * S), Ht = Math.max(H, top + bottom + nb * S);
+    svg.setAttribute("width", Wt); svg.setAttribute("height", Ht);
+    svg.setAttribute("viewBox", `0 0 ${Wt} ${Ht}`);
+    svg.innerHTML = "";
+    const X = a => L + (a + A + 0.5) * S, Y = b => top + (bmax - b + 0.5) * S;
+    geo = { kind: "lat", S, X, Y, L, top };
+    const defs = el("defs", {}, svg);
+    const cp = el("clipPath", { id: "box" }, defs);
+    el("rect", { x: L, y: top, width: (2 * A + 1) * S, height: nb * S }, cp);
+    for (const [id, col] of [["ar1", C("--c1")], ["ar2", C("--c2")]]) {
+      const mk = el("marker", { id, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, defs);
+      el("path", { d: "M 0 0 L 10 5 L 0 10 z", fill: col }, mk);
+    }
+    const g0 = el("g", {}, svg);
+    for (let a = -A; a <= A; a++) el("line", { x1: X(a), y1: Y(-bmax), x2: X(a), y2: Y(bmax), stroke: C("--grid") }, g0);
+    for (let b = -bmax; b <= bmax; b++) el("line", { x1: X(-A), y1: Y(b), x2: X(A), y2: Y(b), stroke: C("--grid") }, g0);
+    // axes through 0: Re (b = 0) and Im (a = 0)
+    el("line", { x1: X(-A) - S / 2, y1: Y(0), x2: X(A) + S / 2, y2: Y(0), stroke: C("--fg"), "stroke-width": 2, "stroke-opacity": 0.7 }, g0);
+    el("line", { x1: X(0), y1: Y(-bmax) + S / 2, x2: X(0), y2: Y(bmax) - S / 2, stroke: C("--fg"), "stroke-width": 2, "stroke-opacity": 0.7 }, g0);
+    const tx = (x, y, t, o) => { const e = el("text", Object.assign({ x, y, "font-size": 16, fill: C("--muted") }, o || {}), g0); e.innerHTML = t; return e; };
+    tx(X(A) + S / 2 + 8, Y(0) + 6, 'Re <tspan font-size="13">(a)</tspan>', { fill: C("--fg"), "font-size": 20 });
+    tx(X(0), Y(bmax) - S / 2 - 10, 'Im <tspan font-size="13">(b)</tspan>', { fill: C("--fg"), "font-size": 20, "text-anchor": "middle" });
+    const step = intStep(A / 6);
+    for (let t = -Math.floor(A / step) * step; t <= A; t += step)
+      if (t !== 0) tx(X(t), Y(-bmax) + S / 2 + 20, t, { "text-anchor": "middle" });
+    const bstep = bmax > 8 ? 2 : 1;
+    for (let b = -bmax; b <= bmax; b += bstep)
+      if (b !== 0) tx(X(-A) - S / 2 - 8, Y(b) + 5, b, { "text-anchor": "end" });
+    if (st.lines) {
+      const gl = el("g", { "clip-path": "url(#box)" }, svg);
+      const c = G.c, d = G.d, R = Math.hypot(A + 1, bmax + 1), sq = Math.sqrt(st.q);
+      const fam = (v, w, col) => {
+        for (const [dir, stp] of [[v, w], [w, v]]) {
+          const K = Math.ceil(R / sq) + 1, T = R / sq + 1;
+          for (let k = -K; k <= K; k++) {
+            const ox = k * stp[0], oy = k * stp[1];
+            el("line", { x1: X(ox - T * dir[0]), y1: Y(oy - T * dir[1]), x2: X(ox + T * dir[0]), y2: Y(oy + T * dir[1]), stroke: col, "stroke-width": 1.5, "stroke-opacity": 0.3 }, gl);
+          }
+        }
+      };
+      // multiples of c+di: c+di -> (c,d), i(c+di) -> (-d,c); multiples of c-di: (c,-d), (d,c)
+      if (st.show1) fam([c, d], [-d, c], C("--c1"));
+      if (st.show2) fam([c, -d], [d, c], C("--c2"));
+    }
+    const gp = el("g", {}, svg);
+    const rB = Math.max(2.5, Math.min(14, 0.3 * S)), rS = Math.max(1.2, 0.07 * S);
+    for (let a = -A; a <= A; a++) for (let b = -bmax; b <= bmax; b++) {
+      const x = X(a), y = Y(b);
+      const s1 = st.show1 && in1(a, b), s2 = st.show2 && in2(a, b);
+      if (s1 && s2) {
+        el("path", { d: `M ${x} ${y - rB} A ${rB} ${rB} 0 0 0 ${x} ${y + rB} Z`, fill: C("--c1") }, gp);
+        el("path", { d: `M ${x} ${y - rB} A ${rB} ${rB} 0 0 1 ${x} ${y + rB} Z`, fill: C("--c2") }, gp);
+      } else if (s1) el("circle", { cx: x, cy: y, r: rB, fill: C("--c1") }, gp);
+      else if (s2) el("circle", { cx: x, cy: y, r: rB, fill: C("--c2") }, gp);
+      else el("circle", { cx: x, cy: y, r: rS, fill: C("--muted") }, gp);
+      if (inP(a, b, st.p)) el("circle", { cx: x, cy: y, r: rB * 1.4, fill: "none", stroke: C("--c3"), "stroke-width": Math.max(1.5, rB * 0.3) }, gp);
+    }
+    // basis arrows 0 -> pi, 0 -> i pi
+    const ga = el("g", {}, svg);
+    const lab = (a, b, t, col) => {
+      if (Math.abs(a) > A || Math.abs(b) > bmax) return;
+      const e = el("text", { x: X(a) + (a < 0 ? -8 : 8), y: Y(b) - 8, "text-anchor": a < 0 ? "end" : "start", "font-size": 18, "font-weight": 700, fill: col, stroke: C("--bg"), "stroke-width": 4, "paint-order": "stroke" }, ga);
+      e.textContent = t;
+    };
+    const arrows = (pi, col, id) => {
+      const ipi = [-pi[1], pi[0]];
+      for (const z of [pi, ipi]) {
+        el("line", { x1: X(0), y1: Y(0), x2: X(z[0]), y2: Y(z[1]), stroke: col, "stroke-width": 3.5, "marker-end": `url(#${id})` }, ga);
+      }
+      lab(pi[0], pi[1], glabel(pi), col);
+      lab(ipi[0], ipi[1], "i(" + glabel(pi) + ")", col);
+    };
+    if (st.show1) arrows([G.c, G.d], C("--c1"), "ar1");
+    if (st.show2) arrows([G.c, -G.d], C("--c2"), "ar2");
+    // named points
+    const nm = (a, b, t) => {
+      if (Math.abs(a) > A || Math.abs(b) > bmax) return;
+      const e = el("text", { x: X(a) - 6, y: Y(b) + 20, "text-anchor": "end", "font-size": 17, fill: C("--fg"), stroke: C("--bg"), "stroke-width": 4, "paint-order": "stroke" }, ga);
+      e.textContent = t;
+    };
+    nm(0, 0, "0"); nm(1, 0, "1"); nm(0, 1, "i"); nm(-1, 0, "-1"); nm(0, -1, "-i");
+    hlG = el("g", {}, svg);
+  }
+  function hitLat(px, py) {
+    const { S, L, top } = geo;
+    const a = Math.round((px - L) / S - 0.5) - st.A, b = st.bmax - Math.round((py - top) / S - 0.5);
+    if (a < -st.A || a > st.A || b < -st.bmax || b > st.bmax) return null;
+    return [a, b];
+  }
+
+  // ---------- 3D view ----------
+  const CAM0 = { yaw: 0.42, pitch: 0.38, zoom: 1 };
+  const cam = { ...CAM0 };
+  const cvs = [$("cv0")];
+  const P3 = [
+    { z: (a, b) => a + st.m * b, title: () => `z = a + ${st.m}b`, col: "--c3" },
+    { z: (a, b) => a * a + b * b, title: () => "z = a² + b²", col: "--c2" }
+  ];
+  const marks = [[], []];
+  function zRange(k) {
+    const { A, m, bmax } = st;
+    if (k === 1) return [0, A * A + bmax * bmax];
+    return [-A, m * bmax + A];
+  }
+  function render3d() {
+    const C = css();
+    const { A, bmax, m, B } = st;
+    const h = st.pinned || st.hover;
+    const bmid = bmax / 2;
+    {
+      const k = st.surf;
+      const cv = cvs[0], dpr = window.devicePixelRatio || 1;
+      const W = cv.clientWidth, Hh = cv.clientHeight;
+      if (!W || !Hh) return;
+      cv.width = Math.round(W * dpr); cv.height = Math.round(Hh * dpr);
+      const g = cv.getContext("2d");
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.clearRect(0, 0, W, Hh);
+      const [z0, z1] = zRange(k);
+      const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+      const sc = Math.min(W * 0.44, Hh * 0.62) * cam.zoom;
+      // a and b on the same scale (units of A); z on its own scale
+      const P = (a, b, z) => {
+        const x = a / A, y = (b - bmid) / A, zz = -0.6 + 1.2 * (z - z0) / (z1 - z0);
+        const X1 = x * cy - y * sy, Y1 = x * sy + y * cy;
+        return [W / 2 + X1 * sc, Hh * 0.55 - (zz * cp + Y1 * sp) * sc, Y1 * cp - zz * sp];
+      };
+      const line = (pts, col, alpha, lw) => {
+        g.strokeStyle = col; g.globalAlpha = alpha; g.lineWidth = lw;
+        g.beginPath(); pts.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.stroke(); g.globalAlpha = 1;
+      };
+      // floor and z axis
+      const corners = [[-A, 0], [A, 0], [A, bmax], [-A, bmax]];
+      line([...corners, corners[0]].map(([a, b]) => P(a, b, z0)), C("--axis"), 0.7, 1);
+      const [ca, cb] = corners.reduce((u, v) => P(v[0], v[1], z0)[0] < P(u[0], u[1], z0)[0] ? v : u);
+      line([P(ca, cb, z0), P(ca, cb, z1)], C("--axis"), 1, 1.5);
+      g.font = "15px -apple-system, Helvetica, Arial, sans-serif"; g.fillStyle = C("--muted");
+      const tk = niceStep((z1 - z0) / 4);
+      for (let t = Math.ceil(z0 / tk) * tk; t <= z1; t += tk) { const q = P(ca, cb, t); g.fillText(String(t), q[0] - 8 - g.measureText(String(t)).width, q[1] + 5); line([[q[0] - 4, q[1]], [q[0] + 4, q[1]]], C("--axis"), 1, 1); }
+      g.font = "italic 20px -apple-system, Helvetica, Arial, sans-serif"; g.fillStyle = C("--fg");
+      // floor axes through 0: Re (b = 0) and Im (a = 0)
+      line([P(-A, 0, z0), P(A, 0, z0)], C("--fg"), 0.75, 2);
+      line([P(0, 0, z0), P(0, bmax, z0)], C("--fg"), 0.75, 2);
+      let q = P(A, 0, z0); g.fillText("Re", q[0] + 8, q[1] + 6);
+      q = P(0, bmax, z0); g.fillText("Im", q[0] + 6, q[1] - 6);
+      q = P(0, 0, z0); g.font = "17px -apple-system, Helvetica, Arial, sans-serif"; g.fillText("0", q[0] - 14, q[1] + 18);
+      g.beginPath(); g.arc(q[0], q[1], 4, 0, 7); g.fill();
+      g.font = "italic 20px -apple-system, Helvetica, Arial, sans-serif";
+      q = P(ca, cb, z1); g.fillText("z", q[0] - 6, q[1] - 12);
+      g.font = "20px -apple-system, Helvetica, Arial, sans-serif";
+      g.fillText(P3[k].title(), 14, 28);
+      // surface mesh
+      const col = C(P3[k].col), f = P3[k].z;
+      const sa = Math.max(1, Math.round(A / 10));
+      for (let b = 0; b <= bmax; b++) { const pts = []; for (let a = -A; a <= A; a++) pts.push(P(a, b, f(a, b))); line(pts, col, 0.25, 1); }
+      for (let a = -A; a <= A; a += sa) { const pts = []; for (let t = 0; t <= 20; t++) { const b = bmax * t / 20; pts.push(P(a, b, f(a, b))); } line(pts, col, 0.18, 1); }
+      // smooth layers: level sets at each B-smooth height attained by a grid point
+      const heights = new Set();
+      for (let b = 1; b <= bmax; b++) for (let a = -A; a <= A; a++) { const v = f(a, b); if (v !== 0 && lpf(v) <= B) heights.add(v); }
+      for (const c of heights) {
+        if (k === 0) {
+          const b1 = Math.max(1, (c - A) / m), b2 = Math.min(bmax, (c + A) / m);
+          if (b1 <= b2) line([P(c - m * b1, b1, c), P(c - m * b2, b2, c)], col, 0.55, 1.6);
+        } else {
+          for (const sgn of [-1, 1]) {
+            const pts = [];
+            for (let t = 0; t <= 16; t++) {
+              const b = 1 + (bmax - 1) * t / 16, r2 = c - b * b;
+              if (r2 < 0) { if (pts.length > 1) line(pts, col, 0.55, 1.6); pts.length = 0; continue; }
+              const a = sgn * Math.sqrt(r2);
+              if (Math.abs(a) > A) { if (pts.length > 1) line(pts, col, 0.55, 1.6); pts.length = 0; continue; }
+              pts.push(P(a, b, c));
+            }
+            if (pts.length > 1) line(pts, col, 0.55, 1.6);
+          }
+        }
+      }
+      // grid points
+      const ms = [];
+      for (let b = 1; b <= bmax; b++) for (let a = -A; a <= A; a++) {
+        const v = f(a, b), r = P(a, b, v);
+        const on = v !== 0 && lpf(v) <= B;
+        const rel = gcd(a, b) === 1 && isRel(a, b);
+        if (!on && !rel && !st.allDots) continue;
+        ms.push({ a, b, z: v, sx: r[0], sy: r[1], d: r[2], on, rel, ch: st.sel.has(a + "," + b) });
+      }
+      ms.sort((u, v) => v.d - u.d);
+      const rs = Math.max(2.2, Math.min(7, sc / A * 0.32));
+      for (const mk of ms) {
+        g.beginPath();
+        if (mk.rel) {
+          g.arc(mk.sx, mk.sy, rs * 1.6, 0, 7); g.fillStyle = C("--rel"); g.fill();
+          g.lineWidth = mk.ch ? 3 : 1.2; g.strokeStyle = C("--fg"); g.stroke();
+        } else if (mk.on) { g.arc(mk.sx, mk.sy, rs * 0.75, 0, 7); g.fillStyle = C("--fg"); g.globalAlpha = 0.65; g.fill(); g.globalAlpha = 1; }
+        else { g.arc(mk.sx, mk.sy, rs * 0.4, 0, 7); g.fillStyle = C("--muted"); g.globalAlpha = 0.45; g.fill(); g.globalAlpha = 1; }
+      }
+      marks[0] = ms;
+      if (h) {
+        const r = P(h[0], h[1], f(h[0], h[1])), fl = P(h[0], h[1], z0);
+        g.strokeStyle = C("--hl"); g.lineWidth = 2; g.setLineDash([4, 4]);
+        g.beginPath(); g.moveTo(fl[0], fl[1]); g.lineTo(r[0], r[1]); g.stroke(); g.setLineDash([]);
+        g.lineWidth = 3; g.beginPath(); g.arc(r[0], r[1], rs * 2.4, 0, 7); g.stroke();
+      }
+    }
+  }
+  function pick3(k, ev) {
+    const r = cvs[k].getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
+    let best = null, bd = 12 * 12;
+    for (const mk of marks[k]) { const d = (mk.sx - x) ** 2 + (mk.sy - y) ** 2; if (d < bd) { bd = d; best = mk; } }
+    return best ? [best.a, best.b] : null;
+  }
+
+  // ---------- Sieve view: one row b, integer side over norm side ----------
+  const PAL = ["#4e79a7", "#f28e2b", "#e15759", "#59a14f", "#b07aa1", "#c9a227", "#76b7b2", "#ff9da7", "#9c755f", "#86bcb6"];
+  const PR = primesUpTo(400);
+  const pcol = p => PAL[Math.max(0, PR.indexOf(p)) % PAL.length];
+  const SUPD = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+  const supU = e => String(e).split("").map(d => SUPD[+d]).join("");
+  const FONT = "-apple-system, Helvetica, Arial, sans-serif";
+  function gdivPow(a, b, pi, e) { let z = [a, b]; for (let k = 0; k < e; k++) { if (!gdivides(z, pi)) return false; z = gdiv(z, pi); } return true; }
+  // strips for row b: one sieve step per rational prime p <= B; integer side p^e | a + mb,
+  // norm side one strip per Gaussian prime over p (1+i; c+di and c-di; or p itself), powers as sub-strips
+  function sieveStrips() {
+    const { m, B, A } = st, b = st.sb, P = primesUpTo(B), I = [], Nn = [];
+    P.forEach((p, step) => {
+      for (let e = 1, q = p; e <= 24; e++, q *= p) {
+        const hits = new Set();
+        for (let a = -A; a <= A; a++) { const v = a + m * b; if (v !== 0 && v % q === 0) hits.add(a); }
+        if (e > 1 && !hits.size) break;
+        I.push({ p, e, step, L: Math.log(p), label: p + (e > 1 ? supU(e) : ""), col: pcol(p), hollow: false, hits });
+      }
+      const gps = p === 2 ? [[1, 1]] : p % 4 === 1 ? (([c, d]) => [[c, d], [c, -d]])(twoSq(p)) : [[p, 0]];
+      gps.forEach((pi, gi) => {
+        for (let e = 1; e <= 24; e++) {
+          const hits = new Set();
+          for (let a = -A; a <= A; a++) if (gdivPow(a, b, pi, e)) hits.add(a);
+          if (e > 1 && !hits.size) break;
+          const lb = pi[1] === 0 ? String(p) : glabel(pi);
+          Nn.push({ p, e, step, pi, L: Math.log(pi[0] * pi[0] + pi[1] * pi[1]), label: e > 1 ? (pi[1] === 0 ? lb : "(" + lb + ")") + supU(e) : lb, col: pcol(p), hollow: gi === 1, hits });
+        }
+      });
+    });
+    return { I, N: Nn, steps: P.length, P };
+  }
+  function sieveCols(SD, done) {
+    const { m, A } = st, b = st.sb, out = [];
+    for (let a = -A; a <= A; a++) {
+      const v = a + m * b, n = a * a + b * b;
+      const side = (strips, val) => {
+        let L = 0; const hits = [];
+        strips.forEach((s, si) => { if (s.step < done && s.hits.has(a)) { L += s.L; hits.push(si); } });
+        return { L, hits, lit: val !== 0 && Math.abs(L - Math.log(Math.abs(val))) < 1e-7 };
+      };
+      const ci = side(SD.I, v), cn = side(SD.N, n);
+      out.push({ a, v, n, ci, cn, rel: ci.lit && cn.lit && gcd(a, b) === 1 });
+    }
+    return out;
+  }
+  function canvas2d(cv) {
+    const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+    if (!W || !H) return null;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { g, W, H };
+  }
+  let SVG2 = null;
+  function drawSieve() {
+    const cc = canvas2d($("cvS")); if (!cc) return;
+    const { g, W, H } = cc, C = css();
+    g.fillStyle = C("--bg"); g.fillRect(0, 0, W, H);
+    const SD = sieveStrips(), done = Math.min(st.svDone, SD.steps), cols = sieveCols(SD, done);
+    const { A, m } = st, b = st.sb;
+    const ml = 120, mr = 24, top = 8, bottom = 46, gapP = 26;
+    const cw = (W - ml - mr) / (2 * A + 1), X = a => ml + (a + A + 0.5) * cw;
+    const ph = (H - top - bottom - gapP) / 2;
+    const h = st.pinned || st.hover;
+    cols.forEach(c => {
+      const x = X(c.a) - cw / 2;
+      if (c.rel) { g.fillStyle = C("--rel"); g.globalAlpha = st.sel.has(c.a + "," + b) ? 0.32 : 0.13; g.fillRect(x, top, cw, H - top - bottom); }
+      if (h && h[0] === c.a && h[1] === b) { g.fillStyle = C("--hl"); g.globalAlpha = 0.3; g.fillRect(x, top, cw, H - top - bottom); }
+    });
+    g.globalAlpha = 1;
+    const panels = [
+      { title: `a + ${m}b`, strips: SD.I, key: "ci", val: c => Math.abs(c.v), col: C("--c3") },
+      { title: "a² + b²", strips: SD.N, key: "cn", val: c => c.n, col: C("--c2") }
+    ];
+    panels.forEach((P, k) => {
+      const y0 = top + k * (ph + gapP), sy0 = y0 + 26;
+      const rows = []; let y = sy0;
+      P.strips.forEach((s, si) => { if (s.e === 1 && rows.length) y += 4; const rh = s.e > 1 ? 14 : 21; rows.push({ s, si, y, h: rh }); y += rh; });
+      let Hs = y - sy0; const room = ph * 0.46 - 26;
+      if (Hs > room) { const f = room / Hs; rows.forEach(r => { r.y = sy0 + (r.y - sy0) * f; r.h *= f; }); Hs = room; }
+      g.font = `bold 19px ${FONT}`; g.fillStyle = P.col; g.textAlign = "left"; g.textBaseline = "alphabetic";
+      g.fillText(P.title + (k === 0 ? `  (b = ${b})` : ""), 10, y0 + 18);
+      rows.forEach(({ s, y: ry, h: rh }) => {
+        const on = s.step < done, cy = ry + rh / 2;
+        g.strokeStyle = C("--grid"); g.lineWidth = 1; if (!s.hits.size) g.setLineDash([3, 4]);
+        g.beginPath(); g.moveTo(ml, cy); g.lineTo(W - mr, cy); g.stroke(); g.setLineDash([]);
+        g.textAlign = "right"; g.textBaseline = "middle"; g.fillStyle = on ? s.col : C("--muted");
+        g.font = s.e > 1 ? `13px ${FONT}` : `bold 16px ${FONT}`;
+        g.fillText(s.label, ml - 8, cy);
+        if (!on) return;
+        const mw = Math.max(2, Math.min(cw * 0.6, 18)), mh = Math.max(3, rh * 0.66);
+        s.hits.forEach(a => {
+          g.beginPath(); g.roundRect(X(a) - mw / 2, cy - mh / 2, mw, mh, Math.min(3, mw / 2));
+          if (s.hollow) { g.strokeStyle = s.col; g.lineWidth = 2; g.stroke(); } else { g.fillStyle = s.col; g.fill(); }
+        });
+      });
+      const pt = sy0 + Hs + 10, floor = y0 + ph, plotH = Math.max(30, floor - pt);
+      let Lmax = Math.log(2); cols.forEach(c => { const v = P.val(c); if (v > 1) Lmax = Math.max(Lmax, Math.log(v)); }); Lmax *= 1.08;
+      const Yl = L => floor - L / Lmax * plotH;
+      g.strokeStyle = C("--border"); g.lineWidth = 1; g.strokeRect(ml, pt, W - ml - mr, plotH);
+      g.font = `13px ${FONT}`; g.fillStyle = C("--muted"); g.textAlign = "right"; g.textBaseline = "middle";
+      for (const t of [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000]) {
+        const L = Math.log(t); if (L > Lmax) break;
+        const yy = Yl(L); if (plotH < 120 && ![1, 10, 100, 1000, 10000].includes(t)) continue;
+        g.fillText(String(t), ml - 8, yy);
+        g.strokeStyle = C("--grid"); g.beginPath(); g.moveTo(ml, yy); g.lineTo(W - mr, yy); g.stroke();
+      }
+      const bw = Math.max(2, Math.min(cw * 0.62, 30)), r = Math.max(2.5, Math.min(7, cw * 0.22));
+      cols.forEach(c => {
+        const cs = c[P.key]; let yb = floor;
+        cs.hits.forEach(si => {
+          const s = P.strips[si], lh = s.L / Lmax * plotH;
+          if (s.hollow) { g.strokeStyle = s.col; g.lineWidth = 2; g.strokeRect(X(c.a) - bw / 2 + 1, yb - lh + 1.5, bw - 2, Math.max(0.5, lh - 3)); }
+          else { g.fillStyle = s.col; g.fillRect(X(c.a) - bw / 2, yb - lh + 0.6, bw, Math.max(0.5, lh - 1.2)); }
+          yb -= lh;
+        });
+        const v = P.val(c); if (v === 0) return;
+        g.beginPath(); g.arc(X(c.a), Yl(Math.log(v)), cs.lit ? r + 1.5 : r, 0, 7);
+        g.fillStyle = cs.lit ? P.col : C("--muted"); g.fill();
+        if (cs.lit) { g.strokeStyle = C("--fg"); g.lineWidth = 1.2; g.stroke(); }
+      });
+    });
+    const ya = H - bottom + 8;
+    g.font = `15px ${FONT}`; g.fillStyle = C("--muted"); g.textAlign = "center"; g.textBaseline = "top";
+    const stp = intStep(A / 6);
+    for (let t = -Math.floor(A / stp) * stp; t <= A; t += stp) g.fillText(String(t), X(t), ya);
+    g.font = `italic 19px ${FONT}`; g.fillStyle = C("--fg"); g.textAlign = "left"; g.fillText("a", W - mr + 4 > W - 14 ? W - 16 : W - mr + 4, ya);
+    SVG2 = { kind: "sieve", ml, cw, top, bottom, H };
+    $("svInfo").textContent = done >= SD.steps ? `all p ≤ ${st.B}` : done ? `p ≤ ${SD.P[done - 1]}` : "";
+  }
+
+  // ---------- Matrix view: A · c = s (mod 2) ----------
+  function mxRowsIdx() {
+    const U = cols.length - 1, ib = [], gb = [U];
+    cols.forEach((c, j) => { if (c.side === 0) ib.push(j); else if (c.side === 1) gb.push(j); });
+    return { ib, gb };
+  }
+  function drawMatrix() {
+    const cc = canvas2d($("cvS")); if (!cc || !cols.length) return;
+    const { g, W, H } = cc, C = css();
+    g.fillStyle = C("--bg"); g.fillRect(0, 0, W, H);
+    const R = rels.length, { ib, gb } = mxRowsIdx(), mI = ib.length, mG = gb.length, rowsJ = [...ib, ...gb];
+    const cb = combineSel(), sel = new Set(cb.ids), h = st.pinned || st.hover;
+    const hj = h ? relIndex.get(h[0] + "," + h[1]) : undefined;
+    const ml = 150, top = 10, mr = 16, bottom = 40, right = 330;
+    const cw = Math.max(12, Math.min(62, (W - ml - mr - right) / Math.max(1, R)));
+    const rot = cw < 52, hh = rot ? 62 : 50, gapR = 0.8;
+    const need = Math.max(mI + mG + gapR, R);
+    const rh = Math.max(11, Math.min(44, (H - top - hh - bottom - 30) / need));
+    const Ah = (mI + mG + gapR) * rh, Ch = R * rh, body = Math.max(Ah, Ch), bodyTop = top + hh + 8;
+    const Atop = bodyTop + (body - Ah) / 2, cTop = bodyTop + (body - Ch) / 2;
+    const Y = r => Atop + (r + (r >= mI ? gapR : 0) + 0.5) * rh;
+    const XA = j => ml + (j + 0.5) * cw, aR = ml + R * cw;
+    const cell = Math.max(7, Math.min(cw, rh) * 0.74), vcol = Math.max(cell + 10, 28);
+    g.font = `15px ${FONT}`;
+    const lw = Math.max(40, ...rels.map(r => g.measureText(`(${r.a}, ${r.b})`).width));
+    const cX = aR + 40 + lw + 10 + vcol / 2, sX = cX + vcol / 2 + 40 + vcol / 2;
+    const ccY = j => cTop + (j + 0.5) * rh;
+    const drawCell = (cx, cy, val, odd, col, txt) => {
+      const s = cell, x = cx - s / 2, y = cy - s / 2;
+      g.beginPath(); g.roundRect(x, y, s, s, Math.min(4, s / 4));
+      if (odd) { g.fillStyle = col; g.fill(); } else { g.fillStyle = C("--panel"); g.fill(); g.strokeStyle = C("--border"); g.lineWidth = 1; g.stroke(); }
+      if (txt) { g.font = `bold ${Math.round(Math.max(10, Math.min(17, s * 0.55)))}px ${FONT}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = odd ? "#fff" : C("--muted"); g.fillText(txt, cx, cy + 1); }
+    };
+    // column tints
+    rels.forEach((r, j) => {
+      if (!sel.has(j) && hj !== j) return;
+      g.fillStyle = sel.has(j) ? C("--relbg") : C("--grid"); g.fillRect(XA(j) - cw / 2 + 1, top, cw - 2, Atop + Ah - top + 4);
+      if (sel.has(j)) { g.strokeStyle = C("--rel"); g.lineWidth = 1.5; g.strokeRect(XA(j) - cw / 2 + 1, top, cw - 2, Atop + Ah - top + 4); }
+      if (hj === j) { g.fillStyle = C("--grid"); g.fillRect(cX - vcol / 2 - lw - 12, ccY(j) - rh / 2, vcol + lw + 14, rh); }
+    });
+    // headers (a, b)
+    g.fillStyle = C("--muted"); g.textAlign = "right"; g.textBaseline = "middle"; g.font = `italic 17px ${FONT}`;
+    if (!rot) { g.fillText("a", ml - 10, top + 14); g.fillText("b", ml - 10, top + 36); }
+    else g.fillText("(a, b)", ml - 10, top + hh / 2);
+    rels.forEach((r, j) => {
+      const on = sel.has(j); g.fillStyle = on ? C("--rel") : C("--fg");
+      if (!rot) { g.textAlign = "center"; g.font = `bold 16px ${FONT}`; g.fillText(String(r.a), XA(j), top + 14); g.font = `15px ${FONT}`; g.fillText(String(r.b), XA(j), top + 36); }
+      else { g.save(); g.translate(XA(j), top + hh); g.rotate(-Math.PI / 2); g.textAlign = "left"; g.font = `${on ? "bold " : ""}14px ${FONT}`; g.fillText(`(${r.a}, ${r.b})`, 2, 0); g.restore(); }
+    });
+    // A: integer block then Gaussian block
+    rowsJ.forEach((j, ri) => {
+      const cy = Y(ri), isU = j === cols.length - 1, sideCol = isU ? C("--c1") : cols[j].side === 0 ? C("--c3") : C("--c2");
+      g.fillStyle = sideCol; g.font = `bold 16px ${FONT}`; g.textAlign = "right"; g.textBaseline = "middle";
+      g.fillText(cols[j].label, ml - 10, cy);
+      rels.forEach((r, k) => {
+        const e = r.e[j], odd = e % 2 === 1;
+        const txt = st.mxExp ? (isU ? (e ? UNIT[e] : "") : (e ? String(e) : "")) : "";
+        drawCell(XA(k), cy, e, odd, sideCol, txt);
+      });
+    });
+    // block names
+    g.save(); g.fillStyle = C("--c3"); g.font = `bold 17px ${FONT}`; g.textAlign = "center"; g.textBaseline = "middle";
+    g.translate(22, Atop + mI * rh / 2); g.rotate(-Math.PI / 2); g.fillText(`a + ${st.m}b`, 0, 0); g.restore();
+    g.save(); g.fillStyle = C("--c2"); g.font = `bold 17px ${FONT}`; g.textAlign = "center"; g.textBaseline = "middle";
+    g.translate(22, Atop + (mI + gapR + mG / 2) * rh); g.rotate(-Math.PI / 2); g.fillText("a + bi", 0, 0); g.restore();
+    // c
+    rels.forEach((r, j) => {
+      const on = sel.has(j), cy = ccY(j);
+      g.fillStyle = on ? C("--rel") : C("--muted"); g.font = `${on ? "bold " : ""}15px ${FONT}`; g.textAlign = "right"; g.textBaseline = "middle";
+      g.fillText(`(${r.a}, ${r.b})`, cX - vcol / 2 - 6, cy);
+      drawCell(cX, cy, on ? 1 : 0, on, C("--rel"), on ? "1" : "0");
+    });
+    // s
+    const U = cols.length - 1;
+    const par = j => (j === U ? cb.sum[j] % 2 : cb.sum[j] % 2);
+    rowsJ.forEach((j, ri) => drawCell(sX, Y(ri), par(j), par(j) === 1, C("--rel"), String(par(j))));
+    const zI = ib.every(j => par(j) === 0), zG = gb.every(j => par(j) === 0), any = cb.ids.length > 0;
+    const bracket = (x0, x1, y0, y1, col) => {
+      const t = 8; g.strokeStyle = col; g.lineWidth = 2.5;
+      g.beginPath(); g.moveTo(x0 + t, y0); g.lineTo(x0, y0); g.lineTo(x0, y1); g.lineTo(x0 + t, y1); g.stroke();
+      g.beginPath(); g.moveTo(x1 - t, y0); g.lineTo(x1, y0); g.lineTo(x1, y1); g.lineTo(x1 - t, y1); g.stroke();
+    };
+    const half = vcol / 2, ok = C("--c3"), ink = C("--fg");
+    bracket(ml - 2, aR + 2, Atop - 3, Atop + Ah + 3, ink);
+    bracket(cX - half, cX + half, cTop - 3, cTop + Ch + 3, ink);
+    bracket(sX - half, sX + half, Atop - 3, Atop + mI * rh + 3, any && zI ? ok : ink);
+    bracket(sX - half, sX + half, Atop + (mI + gapR) * rh - 3, Atop + Ah + 3, any && zG ? ok : ink);
+    const mid = Atop + Ah / 2;
+    g.fillStyle = ink; g.textAlign = "center"; g.textBaseline = "middle";
+    g.font = `bold 34px ${FONT}`; g.fillText("·", aR + 20, mid);
+    g.font = `28px ${FONT}`; g.fillText("=", cX + half + 20, mid);
+    g.font = `17px ${FONT}`; g.textAlign = "left"; g.fillText("(mod 2)", sX + half + 14, mid);
+    g.font = `bold 19px ${FONT}`; g.textAlign = "center"; g.textBaseline = "top";
+    const yb = Math.max(Atop + Ah, cTop + Ch) + 10;
+    g.fillText("A", (ml + aR) / 2, yb); g.fillText("c", cX, yb);
+    g.fillStyle = any && zI && zG ? ok : ink; g.fillText(any && zI && zG ? "s = 0" : "s", sX, yb);
+    SVG2 = { kind: "matrix", ml, cw, R, top, Abot: Atop + Ah + 4, cX, vcol, lw, cTop, rh };
+  }
+  function hitCanvas(ev) {
+    const g = SVG2; if (!g) return null;
+    const r = $("cvS").getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
+    if (g.kind === "sieve") {
+      const a = Math.floor((x - g.ml) / g.cw) - st.A;
+      if (a < -st.A || a > st.A || y < g.top || y > g.H - g.bottom) return null;
+      return [a, st.sb];
+    }
+    let j = Math.floor((x - g.ml) / g.cw);
+    if (!(j >= 0 && j < g.R && y >= g.top && y <= g.Abot)) {
+      j = null;
+      if (x >= g.cX - g.vcol / 2 - g.lw - 12 && x <= g.cX + g.vcol / 2 + 4) { const k = Math.floor((y - g.cTop) / g.rh); if (k >= 0 && k < g.R) j = k; }
+    }
+    return j == null ? null : [rels[j].a, rels[j].b];
+  }
+  const cvS = $("cvS");
+  cvS.addEventListener("mousemove", ev => {
+    const p = hitCanvas(ev);
+    const same = (p && st.hover && p[0] === st.hover[0] && p[1] === st.hover[1]) || (!p && !st.hover);
+    if (!same) { st.hover = p; drawHL(); }
+  });
+  cvS.addEventListener("mouseleave", () => { st.hover = null; drawHL(); });
+  cvS.addEventListener("click", ev => clickPoint(hitCanvas(ev)));
+
+  // ---------- Chain view: Z[i] down to multiples of gamma, one Gaussian prime at a time ----------
+  const gmul = (x, y) => [x[0] * y[0] - x[1] * y[1], x[0] * y[1] + x[1] * y[0]];
+  const UNITZ = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+  function chainData() {
+    let steps = [], unit = 0, gamma = st.chainG, sq = null;
+    if (st.chainSq && st.sel.size) {
+      const cb = combineSel(), items = [];
+      cols.forEach((c, j) => { if (c.side === 1 && cb.sum[j]) items.push({ pi: c.pi, e: cb.sum[j] }); });
+      const Uq = cb.sum[cols.length - 1] % 4;
+      items.forEach(it => { for (let t = 0; t < Math.floor(it.e / 2); t++) steps.push(it.pi); });
+      unit = Uq === 2 ? 1 : 0;
+      let Z = [1, 0]; cb.ids.forEach(i => { Z = gmul(Z, [rels[i].a, rels[i].b]); });
+      sq = { items, Uq, square: cb.square, Z };
+    } else {
+      const gf = gfactor(gamma[0], gamma[1]);
+      gf.list.forEach(f => { for (let t = 0; t < f.e; t++) steps.push(f.pi); });
+      unit = gf.u;
+    }
+    const deltas = [[1, 0]];
+    steps.forEach(pi => deltas.push(gmul(deltas[deltas.length - 1], pi)));
+    if (sq) gamma = gmul(UNITZ[unit], deltas[deltas.length - 1]);
+    return { steps, unit, gamma, deltas, sq };
+  }
+  const nrm = z => z[0] * z[0] + z[1] * z[1];
+  function drawChain() {
+    const C = css(), CD = chainData(), n = CD.steps.length;
+    st.chainStep = Math.max(0, Math.min(st.chainStep, n));
+    const k = st.chainStep, d = CD.deltas[k], gam = CD.gamma, last = k === n;
+    const id = [-d[1], d[0]], dd = [d[0] + id[0], d[1] + id[1]];
+    let R = 5;
+    [gam, d, id, dd, ...CD.deltas].forEach(z => { R = Math.max(R, Math.abs(z[0]) + 2, Math.abs(z[1]) + 2); });
+    R = Math.min(R, 40);
+    const W = wrap.clientWidth, H = wrap.clientHeight;
+    const S = Math.max(6, Math.min((W - 90) / (2 * R + 1), (H - 50) / (2 * R + 1)));
+    svg.setAttribute("width", W); svg.setAttribute("height", H); svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    svg.innerHTML = "";
+    const cx = W / 2, cy = H / 2, X = a => cx + a * S, Y = b => cy - b * S;
+    geo = { kind: "chain", S, X, Y, R, cx, cy };
+    const defs = el("defs", {}, svg);
+    const mk = el("marker", { id: "arC", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, defs);
+    el("path", { d: "M 0 0 L 10 5 L 0 10 z", fill: C("--c1") }, mk);
+    const g0 = el("g", {}, svg);
+    for (let t = -R; t <= R; t++) {
+      el("line", { x1: X(t), y1: Y(-R), x2: X(t), y2: Y(R), stroke: C("--grid") }, g0);
+      el("line", { x1: X(-R), y1: Y(t), x2: X(R), y2: Y(t), stroke: C("--grid") }, g0);
+    }
+    el("line", { x1: X(-R), y1: Y(0), x2: X(R), y2: Y(0), stroke: C("--fg"), "stroke-width": 2, "stroke-opacity": 0.6 }, g0);
+    el("line", { x1: X(0), y1: Y(-R), x2: X(0), y2: Y(R), stroke: C("--fg"), "stroke-width": 2, "stroke-opacity": 0.6 }, g0);
+    const T = (x, y, t, o) => { const e = el("text", Object.assign({ x, y, "font-size": 18, fill: C("--fg"), stroke: C("--bg"), "stroke-width": 4, "paint-order": "stroke" }, o || {}), svg); e.textContent = t; return e; };
+    T(X(R) + 6, Y(0) + 6, "Re");
+    T(X(0) + 6, Y(R) - 6, "Im");
+    // basic square spanned by delta and i delta
+    el("polygon", { points: [[0, 0], d, dd, id].map(z => X(z[0]) + "," + Y(z[1])).join(" "), fill: C("--c1"), "fill-opacity": 0.16, stroke: C("--c1"), "stroke-width": 2 }, svg);
+    // previous lattice faint, current lattice bold
+    const prev = k > 0 ? CD.deltas[k - 1] : null;
+    const gp = el("g", {}, svg);
+    for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) {
+      const onCur = gdivides([a, b], d), onPrev = prev && gdivides([a, b], prev);
+      if (onCur) el("circle", { cx: X(a), cy: Y(b), r: Math.max(3, 0.24 * S), fill: C("--c1") }, gp);
+      else if (onPrev) el("circle", { cx: X(a), cy: Y(b), r: Math.max(2, 0.15 * S), fill: C("--muted"), "fill-opacity": 0.55 }, gp);
+      else el("circle", { cx: X(a), cy: Y(b), r: Math.max(1, 0.05 * S), fill: C("--muted"), "fill-opacity": 0.5 }, gp);
+    }
+    if (k > 0) {
+      for (const z of [d, id]) el("line", { x1: X(0), y1: Y(0), x2: X(z[0]), y2: Y(z[1]), stroke: C("--c1"), "stroke-width": 3.5, "marker-end": "url(#arC)" }, svg);
+      T(X(d[0]) + 8, Y(d[1]) - 8, glabel(d), { fill: C("--c1"), "font-weight": 700 });
+      T(X(id[0]) + (id[0] < 0 ? -8 : 8), Y(id[1]) - 8, "i(" + glabel(d) + ")", { fill: C("--c1"), "font-weight": 700, "text-anchor": id[0] < 0 ? "end" : "start" });
+    }
+    const ctr = [(dd[0]) / 2, (dd[1]) / 2];
+    T(X(ctr[0]), Y(ctr[1]) + 6, "area " + nrm(d), { "text-anchor": "middle", "font-weight": 700, "font-size": 17 });
+    // gamma (and its associates on the last step)
+    const ring = (z, t, strong) => {
+      el("circle", { cx: X(z[0]), cy: Y(z[1]), r: Math.max(7, 0.45 * S), fill: "none", stroke: C("--rel"), "stroke-width": strong ? 3.5 : 2 }, svg);
+      T(X(z[0]) + 10, Y(z[1]) + 22, t, { fill: C("--rel"), "font-weight": strong ? 700 : 400, "font-size": 16 });
+    };
+    ring(gam, "γ = " + glabel(gam), true);
+    if (last && n) { ring([-gam[0], -gam[1]], "-γ"); ring(gmul([0, 1], gam), "iγ"); ring(gmul([0, -1], gam), "-iγ"); }
+    hlG = el("g", {}, svg);
+    // step list
+    const chip = (t, kk) => `<span class="st${kk === k ? " cur" : kk < k ? " done" : ""}" data-k="${kk}">${t}</span>`;
+    let html = "";
+    if (CD.sq) {
+      const q = CD.sq;
+      const pairs = q.items.map(it => {
+        const P = "(" + glabel(it.pi) + ")";
+        let s = ""; for (let t = 0; t < Math.floor(it.e / 2); t++) s += "[" + P + P + "] ";
+        if (it.e % 2) s += `<span class="odd">${P}</span> `;
+        return s;
+      }).join("");
+      html += `<div><span class="k">∏ (a + bi) =</span> ${gstr(q.Z[0], q.Z[1])} = ${q.Uq % 2 ? `<span class="odd">${UNIT[q.Uq]}</span>` : UNIT[q.Uq]} · ${pairs || "1"}</div>`;
+    }
+    html += `<div>` + chip("Z[i] (area 1)", 0);
+    CD.deltas.slice(1).forEach((z, i) => { html += " → " + chip(`multiples of ${glabel(z)} (area ${nrm(z)})`, i + 1); });
+    html += `</div>`;
+    if (k > 0) html += `<div><span class="k">step ${k}:</span> ${glabel(d)} = ${k > 1 ? "(" + glabel(CD.deltas[k - 1]) + ")" : "1"} · (${glabel(CD.steps[k - 1])}), &nbsp;area ${nrm(CD.deltas[k - 1])} · ${nrm(CD.steps[k - 1])} = ${nrm(d)}</div>`;
+    if (last) {
+      const dn = CD.deltas[n];
+      html += `<div><b>γ = ${glabel(gam)} = ${UNIT[CD.unit]} · (${glabel(dn)})</b> &nbsp;<span class="k">multiples of γ = multiples of -γ, iγ, -iγ</span>${CD.sq ? ` &nbsp; <span class="k">γ² =</span> ${gstr(...gmul(gam, gam))}` : ""}</div>`;
+    }
+    $("chainbar").innerHTML = html;
+  }
+  $("chainbar").addEventListener("click", ev => { const s = ev.target.closest(".st"); if (!s) return; st.chainStep = +s.dataset.k; drawMain(); });
+  $("chStep").onclick = () => { st.chainStep++; drawMain(); };
+  $("chBack").onclick = () => { st.chainStep = Math.max(0, st.chainStep - 1); drawMain(); };
+  $("chSq").onchange = e => { st.chainSq = e.target.checked; st.chainStep = 0; drawMain(); };
+  function hitChain(px, py) {
+    const { S, cx, cy, R } = geo;
+    const a = Math.round((px - cx) / S), b = Math.round((cy - py) / S);
+    return Math.abs(a) <= R && Math.abs(b) <= R ? [a, b] : null;
+  }
+
+  // ---------- main draw, highlight, readout ----------
+  function drawMain() {
+    if (st.view === "rows") drawRows();
+    else if (st.view === "lat") drawLat();
+    else if (st.view === "chain") drawChain();
+    else if (st.view === "sieve" || st.view === "matrix") hlG = null;
+    else { hlG = null; render3d(); }
+    drawHL();
+  }
+  function drawHL() {
+    const h = st.pinned || st.hover;
+    if (st.view === "3d") render3d();
+    else if (st.view === "sieve") drawSieve();
+    else if (st.view === "matrix") drawMatrix();
+    else if (hlG) {
+      hlG.innerHTML = "";
+      const C = css();
+      if (h && geo) {
+        if (geo.kind === "rows") {
+          const { X, Y, cw, sh, gap } = geo; const y1 = Y(h[1]);
+          el("rect", { x: X(h[0]) - 4, y: y1 - 7, width: Math.max(cw, 2) + 8, height: 2 * sh + gap + 14, fill: "none", stroke: C("--hl"), "stroke-width": 3, rx: 3, "stroke-dasharray": st.pinned ? "none" : "6 4" }, hlG);
+        } else {
+          const r = Math.max(6, geo.S * 0.55);
+          el("circle", { cx: geo.X(h[0]), cy: geo.Y(h[1]), r, fill: "none", stroke: C("--hl"), "stroke-width": 3, "stroke-dasharray": st.pinned ? "none" : "6 4" }, hlG);
+        }
+      }
+    }
+    document.querySelectorAll("#rlist tr.r").forEach(tr => tr.classList.toggle("hov", !!h && tr.dataset.k === h[0] + "," + h[1]));
+    showReadout();
+  }
+  function smoothTag(v) {
+    if (v === 0) return "";
+    const L1 = lpf(v);
+    return L1 <= st.B ? ` <span style="color:var(--c3);font-weight:600">smooth</span> <span class="k">(${L1})</span>` : ` <span class="k">not smooth (${L1})</span>`;
+  }
+  function showReadout() {
+    const h = st.pinned || st.hover;
+    if (!h) { readout.innerHTML = '<span class="k">hover or click a point</span>'; return; }
+    const [a, b] = h;
+    const lin = a + st.m * b, nrm = a * a + b * b, gg = gcd(a, b);
+    let tags = "";
+    if (st.view === "lat") {
+      if (in1(a, b)) tags += `<span class="tag" style="color:var(--c1)">multiple of ${glabel([G.c, G.d])}</span>`;
+      if (in2(a, b)) tags += `<span class="tag" style="color:var(--c2)">multiple of ${glabel([G.c, -G.d])}</span>`;
+      if (inP(a, b, st.p)) tags += `<span class="tag" style="color:var(--c3)">${st.p} | a + ${st.m}b</span>`;
+    } else {
+      if (gg !== 1) tags += ` <span class="k">gcd ${gg}</span>`;
+      if (isRel(a, b)) tags += `<span class="tag" style="color:var(--rel)">relation</span>`;
+    }
+    const gf = gfactor(a, b);
+    if (gf && gf.list.length && st.view !== "lat") tags += ` <span class="k">on multiples of</span> ${gf.list.map(f => glabel(f.pi)).join(", ")}`;
+    readout.innerHTML =
+      `<b>${gstr(a, b)}</b>${gf ? " = " + gfStr(gf) : ""} &nbsp; <span class="k">(a, b) = (${a}, ${b})</span>` +
+      ` &nbsp;&nbsp; <span class="k">a + ${st.m}b =</span> ${lin} = ${factorStr(lin)}${st.view === "lat" ? "" : smoothTag(lin)}` +
+      ` &nbsp;&nbsp; <span class="k">a² + b² =</span> ${nrm} = ${factorStr(nrm)}${st.view === "lat" ? "" : smoothTag(nrm)}` + tags +
+      (st.pinned ? ' <span class="k">(pinned)</span>' : "");
+  }
+
+  // ---------- combine panel ----------
+  function renderPanel() {
+    $("relcount").textContent = rels.length;
+    $("pcount").textContent = rels.length;
+    $("lint").textContent = `a + ${st.m}b`;
+    let html = `<table><tr><th>(a, b)</th><th>a + ${st.m}b</th><th>a + bi</th></tr>`;
+    rels.forEach(r => {
+      const k = r.a + "," + r.b;
+      const nrm = r.a * r.a + r.b * r.b;
+      const tip = `norm ${nrm} = ${[...factorMap(nrm)].map(([p, e]) => e > 1 ? p + "^" + e : p).join(" · ") || "1"}; on multiples of ${r.g.list.map(f => glabel(f.pi)).join(", ") || "a unit"}`;
+      html += `<tr class="r${st.sel.has(k) ? " sel" : ""}" data-k="${k}" title="${tip}"><td>(${r.a}, ${r.b})</td><td>${r.v} = ${factorStr(r.v)}</td><td>${gfStr(r.g)}</td></tr>`;
+    });
+    $("rlist").innerHTML = html + "</table>";
+    renderCombine();
+  }
+  function renderCombine() {
+    const cb = combineSel();
+    $("nsel").textContent = cb.ids.length;
+    const U = cols.length - 1;
+    const chip = (j, label) => {
+      const v = cb.sum[j];
+      const cls = !cb.ids.length || v === 0 ? "zero" : v % 2 ? "odd" : "even";
+      return `<span class="chip ${cls}">${label} <b>${v}</b></span>`;
+    };
+    let hi = "", hg = "";
+    cols.forEach((c, j) => {
+      if (c.side === 0) hi += chip(j, c.label);
+      else if (c.side === 1) hg += chip(j, c.label);
+    });
+    const uv = cb.sum[U] % 4;
+    const ucls = !cb.ids.length ? "zero" : uv % 2 ? "odd" : "even";
+    hg += `<span class="chip ${ucls}">unit <b>${UNIT[uv]}</b></span>`;
+    $("chInt").innerHTML = hi; $("chGau").innerHTML = hg;
+    let r = "";
+    if (cb.res) {
+      const s = cb.res, N = s.N;
+      const g0f0 = s.half.map(f => "(" + glabel(f.pi) + ")" + sup(f.e)).join(" ") || "1";
+      const g0f = s.half.length === 1 && s.half[0].e === 1 ? g0f0 : "[" + g0f0 + "]";
+      r += `<div><span class="k">∏ (a + ${st.m}b) =</span> ${s.P} = X², &nbsp;<span class="big">X = ${s.X}</span></div>`;
+      r += `<div><span class="k">∏ (a + bi) =</span> ${gstr(s.Z[0], s.Z[1])} = ${s.Uq === 2 ? "-1 · " : ""}${g0f}² ${s.Uq === 2 ? "= [i " + g0f0 + "]²" : ""}</div>`;
+      r += `<div class="big">γ = ${gstr(s.gam[0], s.gam[1])}</div>`;
+      r += `<div><span class="k">x = X mod ${N} =</span> <span class="big">${s.x}</span></div>`;
+      r += `<div><span class="k">y = ${s.gam[0]} + ${s.gam[1] < 0n ? "(" + s.gam[1] + ")" : s.gam[1]} · ${st.m} mod ${N} =</span> <span class="big">${s.y}</span></div>`;
+      r += `<div><span class="k">x² ≡</span> ${s.x2} <span class="k">≡ y² (mod ${N})</span> ${s.x2 === s.y2 ? '<span class="good">✓</span>' : "✗"}</div>`;
+      const nt = g => g !== 1n && g !== N;
+      r += `<div><span class="k">gcd(x - y, ${N}) =</span> <span class="${nt(s.gm) ? "good" : "big"}">${s.gm}</span> &nbsp; <span class="k">gcd(x + y, ${N}) =</span> <span class="${nt(s.gp) ? "good" : "big"}">${s.gp}</span></div>`;
+    }
+    $("res").innerHTML = r;
+    const d = st.deps;
+    $("depinfo").textContent = d && st.depIdx >= 0 ? `${st.depIdx + 1} / ${d.length}${d.length >= 300 ? "+" : ""}` : (d && !d.length ? "none" : "");
+  }
+  $("rlist").addEventListener("click", ev => {
+    const tr = ev.target.closest("tr.r"); if (!tr) return;
+    toggleSel(tr.dataset.k);
+  });
+  $("rlist").addEventListener("mouseover", ev => {
+    const tr = ev.target.closest("tr.r"); if (!tr) return;
+    const [a, b] = tr.dataset.k.split(",").map(Number);
+    if (!st.hover || st.hover[0] !== a || st.hover[1] !== b) { st.hover = [a, b]; drawHL(); }
+  });
+  $("rlist").addEventListener("mouseleave", () => { st.hover = null; drawHL(); });
+  function toggleSel(k) {
+    if (st.sel.has(k)) st.sel.delete(k); else st.sel.add(k);
+    st.depIdx = -1;
+    document.querySelectorAll("#rlist tr.r").forEach(tr => tr.classList.toggle("sel", st.sel.has(tr.dataset.k)));
+    renderCombine(); drawMain();
+  }
+  function findNext() {
+    if (!st.deps) st.deps = findDeps();
+    if (!st.deps.length) { st.depIdx = -1; renderCombine(); return; }
+    st.depIdx = (st.depIdx + 1) % st.deps.length;
+    st.sel = new Set(st.deps[st.depIdx].map(i => rels[i].a + "," + rels[i].b));
+    document.querySelectorAll("#rlist tr.r").forEach(tr => tr.classList.toggle("sel", st.sel.has(tr.dataset.k)));
+    renderCombine(); drawMain();
+    const first = document.querySelector("#rlist tr.sel"); if (first) first.scrollIntoView({ block: "nearest" });
+  }
+  $("findBtn").onclick = findNext;
+  $("clearBtn").onclick = () => { st.sel.clear(); st.depIdx = -1; renderPanel(); drawMain(); };
+
+  // ---------- picture events ----------
+  function svgPt(ev) { const r = svg.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; }
+  const hit = (ev) => { if (!geo) return null; const [x, y] = svgPt(ev); return geo.kind === "rows" ? hitRows(x, y) : geo.kind === "chain" ? hitChain(x, y) : hitLat(x, y); };
+  svg.addEventListener("mousemove", ev => {
+    const p = hit(ev);
+    const same = (p && st.hover && p[0] === st.hover[0] && p[1] === st.hover[1]) || (!p && !st.hover);
+    if (!same) { st.hover = p; drawHL(); }
+  });
+  svg.addEventListener("mouseleave", () => { st.hover = null; drawHL(); });
+  function clickPoint(p) {
+    if (st.view === "chain") {
+      if (p && (p[0] || p[1])) { st.chainG = p; st.chainSq = false; $("chSq").checked = false; st.chainStep = 0; drawMain(); }
+      return;
+    }
+    if (p && st.view !== "lat" && isRel(p[0], p[1])) { toggleSel(p[0] + "," + p[1]); return; }
+    if (p && st.pinned && p[0] === st.pinned[0] && p[1] === st.pinned[1]) st.pinned = null; else st.pinned = p;
+    drawHL();
+  }
+  svg.addEventListener("click", ev => clickPoint(hit(ev)));
+
+  const ptrs = new Map();
+  let dragMoved = false, pinchD = 0;
+  cvs.forEach((cv, k) => {
+    cv.addEventListener("pointerdown", ev => {
+      cv.setPointerCapture(ev.pointerId); ptrs.set(ev.pointerId, [ev.clientX, ev.clientY]); dragMoved = false;
+      if (ptrs.size === 2) { const [p1, p2] = [...ptrs.values()]; pinchD = Math.hypot(p1[0] - p2[0], p1[1] - p2[1]); }
+    });
+    cv.addEventListener("pointermove", ev => {
+      if (ptrs.has(ev.pointerId)) {
+        const old = ptrs.get(ev.pointerId); ptrs.set(ev.pointerId, [ev.clientX, ev.clientY]);
+        if (ptrs.size === 2) {
+          const [p1, p2] = [...ptrs.values()], d = Math.hypot(p1[0] - p2[0], p1[1] - p2[1]);
+          if (pinchD) cam.zoom = Math.max(0.3, Math.min(8, cam.zoom * d / pinchD));
+          pinchD = d; dragMoved = true; render3d(); return;
+        }
+        const dx = ev.clientX - old[0], dy = ev.clientY - old[1];
+        if (Math.abs(dx) + Math.abs(dy) > 0) dragMoved = true;
+        cam.yaw += dx * 0.01;
+        cam.pitch = Math.max(-1.5, Math.min(1.5, cam.pitch + dy * 0.01));
+        render3d(); return;
+      }
+      const p = pick3(k, ev);
+      const same = (p && st.hover && p[0] === st.hover[0] && p[1] === st.hover[1]) || (!p && !st.hover);
+      if (!same) { st.hover = p; drawHL(); }
+    });
+    const up = ev => {
+      if (!ptrs.has(ev.pointerId)) return;
+      ptrs.delete(ev.pointerId); pinchD = 0;
+      if (!dragMoved && ptrs.size === 0) clickPoint(pick3(k, ev));
+    };
+    cv.addEventListener("pointerup", up);
+    cv.addEventListener("pointercancel", up);
+    cv.addEventListener("pointerleave", () => { if (!ptrs.size && st.hover) { st.hover = null; drawHL(); } });
+    cv.addEventListener("wheel", ev => {
+      ev.preventDefault();
+      cam.zoom = Math.max(0.3, Math.min(8, cam.zoom * Math.exp(-ev.deltaY * 0.0015)));
+      render3d();
+    }, { passive: false });
+  });
+  function setSurf(k) { st.surf = k; $("sPlane").classList.toggle("on", k === 0); $("sBowl").classList.toggle("on", k === 1); if (st.view === "3d") render3d(); }
+  $("sPlane").onclick = () => setSurf(0);
+  $("sBowl").onclick = () => setSurf(1);
+  $("reset3d").onclick = () => { Object.assign(cam, CAM0); render3d(); };
+
+  // ---------- controls ----------
+  function opts(sel, list, cur) {
+    sel.innerHTML = list.map(v => `<option value="${v}">${v === 0 ? "off" : v}</option>`).join("");
+    sel.value = String(cur);
+  }
+  function primeFactors(n) { return [...factorMap(n).keys()]; }
+  function setup() {
+    const N = st.m * st.m + 1, fs = primeFactors(N);
+    $("msel").value = String(st.m);
+    $("nfact").textContent = `N = ${N} = ${fs.join(" x ")}`;
+    const qs = [...new Set([5, 13, 17, 29, ...fs])].sort((x, y) => x - y);
+    if (!qs.includes(st.q)) st.q = 5;
+    $("qsel").innerHTML = qs.map(q => { const [c, d] = twoSq(q); return `<option value="${q}">${q} = (${glabel([c, d])})(${glabel([c, -d])})</option>`; }).join("");
+    $("qsel").value = String(st.q);
+    G = gauss(st.q);
+    $("l1").innerHTML = `multiples of ${glabel([G.c, G.d])} <span class="cong">a ≡ ${G.r1}b</span>`;
+    $("l2").innerHTML = `multiples of ${glabel([G.c, -G.d])} <span class="cong">a ≡ ${G.r2}b</span>`;
+    const ps = [...new Set([2, 3, 5, 7, 13, ...fs])].sort((x, y) => x - y);
+    if (st.p && !ps.includes(st.p)) st.p = 7;
+    opts($("psel"), [0, ...ps], st.p);
+    $("lp").textContent = `a + ${st.m}b ≡ 0 mod`;
+    $("lsm1").textContent = `a + ${st.m}b`;
+    st.pinned = null;
+    if (st.sb > st.bmax) st.sb = 1;
+    $("sbsel").innerHTML = Array.from({ length: st.bmax }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join("");
+    $("sbsel").value = String(st.sb);
+    computeRels();
+    renderPanel();
+    drawMain();
+  }
+  const VIEWS = ["rows", "sieve", "matrix", "3d", "lat", "chain"];
+  function setView(v) {
+    st.view = v;
+    VIEWS.forEach(w => document.body.classList.remove("v-" + w));
+    document.body.classList.add("v-" + v);
+    document.querySelectorAll("[data-view]").forEach(b => b.classList.toggle("on", b.dataset.view === v));
+    document.querySelectorAll("[data-v]").forEach(e => e.classList.toggle("off", !e.dataset.v.split(" ").includes(v)));
+    drawMain();
+  }
+  document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => setView(b.dataset.view));
+  $("msel").innerHTML = MS.map(m => `<option value="${m}">${m}</option>`).join("");
+  opts($("bsel"), BS, st.B);
+  $("msel").onchange = e => { st.m = +e.target.value; setup(); };
+  $("bsel").onchange = e => { st.B = +e.target.value; setup(); };
+  $("Ain").onchange = e => { st.A = Math.max(5, Math.min(200, Math.round(+e.target.value) || 12)); e.target.value = st.A; setup(); };
+  $("bin").onchange = e => { st.bmax = Math.max(1, Math.min(20, Math.round(+e.target.value) || 4)); e.target.value = st.bmax; setup(); };
+  $("qsel").onchange = e => { st.q = +e.target.value; setup(); };
+  $("psel").onchange = e => { st.p = +e.target.value; drawMain(); };
+  $("t1").onchange = e => { st.show1 = e.target.checked; drawMain(); };
+  $("t2").onchange = e => { st.show2 = e.target.checked; drawMain(); };
+  $("lines").onchange = e => { st.lines = e.target.checked; drawMain(); };
+  $("sbsel").onchange = e => { st.sb = +e.target.value; drawMain(); };
+  $("svNext").onclick = () => { st.svDone = Math.min(st.svDone, primesUpTo(st.B).length); st.svDone = st.svDone >= primesUpTo(st.B).length ? 1 : st.svDone + 1; drawMain(); };
+  $("svAll").onclick = () => { st.svDone = Infinity; drawMain(); };
+  $("svClear").onclick = () => { st.svDone = 0; drawMain(); };
+  $("mxFind").onclick = () => findNext();
+  $("mxExp").onchange = e => { st.mxExp = e.target.checked; drawMain(); };
+  $("shade").onchange = e => { st.shade = e.target.checked; drawMain(); };
+  $("alldots").onchange = e => { st.allDots = e.target.checked; drawMain(); };
+  $("panelT").onchange = e => { document.body.classList.toggle("nopanel", !e.target.checked); drawMain(); };
+  $("theme").onchange = e => {
+    if (e.target.value) document.documentElement.setAttribute("data-theme", e.target.value);
+    else document.documentElement.removeAttribute("data-theme");
+    drawMain();
+  };
+  const pop = $("viewPop"), btn = $("viewBtn");
+  btn.onclick = e => {
+    e.stopPropagation();
+    const r = btn.getBoundingClientRect();
+    pop.style.left = Math.min(r.left, window.innerWidth - 300) + "px";
+    pop.style.top = (r.bottom + 6) + "px";
+    pop.classList.toggle("open");
+  };
+  document.addEventListener("click", e => { if (!pop.contains(e.target) && e.target !== btn) pop.classList.remove("open"); });
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", drawMain);
+  window.addEventListener("resize", drawMain);
+
+  // hash for testing / screenshots: #v=rows|3d|lat&surf=bowl&m=100&B=40&A=60&bmax=6&q=5&p=7&yaw=&pitch=&find=1&sel=a,b;a,b&panel=0&dump=1
+  const H = new URLSearchParams(location.hash.slice(1));
+  if (H.has("m") && MS.includes(+H.get("m"))) st.m = +H.get("m");
+  if (H.has("B") && BS.includes(+H.get("B"))) { st.B = +H.get("B"); $("bsel").value = String(st.B); }
+  if (H.has("A")) { st.A = Math.max(5, Math.min(200, +H.get("A") || 12)); $("Ain").value = st.A; }
+  if (H.has("bmax")) { st.bmax = Math.max(1, Math.min(20, +H.get("bmax") || 4)); $("bin").value = st.bmax; }
+  if (H.has("q")) st.q = +H.get("q");
+  if (H.has("p")) st.p = +H.get("p");
+  if (H.has("yaw")) cam.yaw = +H.get("yaw");
+  if (H.has("pitch")) cam.pitch = +H.get("pitch");
+  if (VIEWS.includes(H.get("v"))) st.view = H.get("v");
+  setSurf(H.get("surf") === "bowl" ? 1 : 0);
+  if (H.get("panel") === "0") { $("panelT").checked = false; document.body.classList.add("nopanel"); }
+  if (H.has("sel")) H.get("sel").split(";").forEach(k => st.sel.add(k));
+  if (H.has("sb")) st.sb = +H.get("sb") || 1;
+  if (H.has("done")) st.svDone = +H.get("done");
+  if (H.has("g")) { const z = H.get("g").split(",").map(Number); if (z.length === 2 && (z[0] || z[1])) st.chainG = z; }
+  if (H.has("step")) st.chainStep = +H.get("step") || 0;
+  if (H.get("sq") === "1") { st.chainSq = true; $("chSq").checked = true; }
+  setView(st.view);
+  setup();
+  for (let t = 0; t < (+H.get("find") || 0); t++) findNext();
+  if (H.get("dump")) {
+    const cb = combineSel();
+    const deps = (st.deps || findDeps()).slice(0, 10).map(d => d.map(i => [rels[i].a, rels[i].b]));
+    const out = {
+      rels: rels.map(r => ({ a: r.a, b: r.b, v: r.v, u: r.g.u, g: r.g.list.map(f => [f.pi[0], f.pi[1], f.e]) })),
+      cols: cols.map(c => c.label), deps, sum: cb.sum, square: cb.square,
+      res: cb.res ? { X: String(cb.res.X), P: String(cb.res.P), Z: cb.res.Z.map(String), gam: cb.res.gam.map(String), x: String(cb.res.x), y: String(cb.res.y), x2: String(cb.res.x2), y2: String(cb.res.y2), gm: String(cb.res.gm), gp: String(cb.res.gp), okG: cb.res.okG, okX: cb.res.okX } : null,
+      m3: marks.map(ms => ms.filter(mk => mk.rel).slice(0, 20).map(mk => [mk.a, mk.b, mk.z])),
+      sieve: (() => { const SD = sieveStrips(), cs = sieveCols(SD, SD.steps); return { b: st.sb, I: SD.I.map(t => [t.p, t.e, [...t.hits].sort((x, y) => x - y)]), N: SD.N.map(t => [t.pi, t.e, [...t.hits].sort((x, y) => x - y)]), rel: cs.filter(c => c.rel).map(c => c.a), litI: cs.filter(c => c.ci.lit).map(c => c.a), litN: cs.filter(c => c.cn.lit).map(c => c.a) }; })(),
+      matrix: { rows: (() => { const q = mxRowsIdx(); return [...q.ib, ...q.gb].map(j => cols[j].label); })(), A: (() => { const q = mxRowsIdx(); return [...q.ib, ...q.gb].map(j => rels.map(r => r.e[j] % 2)); })() },
+      chain: (() => { const c = chainData(); return { steps: c.steps, deltas: c.deltas, unit: c.unit, gamma: c.gamma }; })()
+    };
+    const pre = document.createElement("pre"); pre.style.display = "none";
+    pre.textContent = "DUMP" + JSON.stringify(out) + "ENDDUMP";
+    document.body.appendChild(pre);
+  }
+})();
+</script>
+</body>
+</html>
