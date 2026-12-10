@@ -1,0 +1,16 @@
+{"key": "qs|40", "kind": "factor", "fn": "factoring.factor_quadratic_sieve", "size": 40, "cap": 1200, "status": "ok", "seconds": 43.2543, "error": null}
+{"key": "near|24", "kind": "factor", "fn": "factoring.factor_dixon_near_sqrt", "size": 24, "cap": 1200, "status": "ok", "seconds": 0.7369, "error": null}
+{"key": "qs|35", "kind": "factor", "fn": "factoring.factor_quadratic_sieve", "size": 35, "cap": 1200, "status": "ok", "seconds": 47.8718, "error": null}
+{"key": "qs|45", "kind": "factor", "fn": "factoring.factor_quadratic_sieve", "size": 45, "cap": 1200, "status": "ok", "seconds": 121.4046, "error": null}
+{"key": "rho|22", "kind": "factor", "fn": "number_theory.factor_rho", "size": 22, "cap": 1200, "status": "ok", "seconds": 0.8559, "error": null}
+{"key": "rho|24", "kind": "factor", "fn": "number_theory.factor_rho", "size": 24, "cap": 1200, "status": "ok", "seconds": 2.025, "error": null}
+{"key": "rho|26", "kind": "factor", "fn": "number_theory.factor_rho", "size": 26, "cap": 1200, "status": "ok", "seconds": 10.096, "error": null}
+{"key": "ic|56", "kind": "dlog", "fn": "dlog.dlog_index_calculus", "size": 56, "cap": 1200, "status": "ok", "seconds": 73.0824, "error": null}
+{"key": "ic|60", "kind": "dlog", "fn": "dlog.dlog_index_calculus", "size": 60, "cap": 1200, "status": "ok", "seconds": 219.71, "error": null}
+{"key": "near|28", "kind": "factor", "fn": "factoring.factor_dixon_near_sqrt", "size": 28, "cap": 1200, "status": "ok", "seconds": 388.4804, "error": null}
+{"key": "dlogrho|40", "kind": "dlog", "fn": "dlog.dlog_rho", "size": 40, "cap": 1200, "status": "ok", "seconds": 0.4828, "error": null}
+{"key": "near|32", "kind": "factor", "fn": "factoring.factor_dixon_near_sqrt", "size": 32, "cap": 1200, "status": "ok", "seconds": 385.6591, "error": null}
+{"key": "dlogrho|48", "kind": "dlog", "fn": "dlog.dlog_rho", "size": 48, "cap": 1200, "status": "ok", "seconds": 1.5923, "error": null}
+{"key": "dlogrho|44", "kind": "dlog", "fn": "dlog.dlog_rho", "size": 44, "cap": 1200, "status": "ok", "seconds": 4.6924, "error": null}
+{"key": "ic|64", "kind": "dlog", "fn": "dlog.dlog_index_calculus", "size": 64, "cap": 1200, "status": "ok", "seconds": 479.1154, "error": null}
+{"key": "qs|50", "kind": "factor", "fn": "factoring.factor_quadratic_sieve", "size": 50, "cap": 1200, "status": "ok", "seconds": 1139.644, "error": null}
