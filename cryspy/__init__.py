@@ -14,4 +14,4 @@ from .number_theory import (crt, factor, factor_diff_squares, factor_rho, factor
                             next_relatively_prime,
                             totient, vgcd)
 from .stack import Blocker, CryptoStack
-from . import dlog
+from . import dlog, factoring
