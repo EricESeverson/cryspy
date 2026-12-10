@@ -1,6 +1,6 @@
 # Course context: Mathematical Cryptography, Block 2 2026
 
-**Version: 2026-12-10 v4** (general guidance; day-by-day content lives in
+**Version: 2026-12-10 v5** (general guidance; day-by-day content lives in
 the slides and daily summaries, not here).
 
 This file is the course context for AI assistants helping students in this course. It
@@ -197,20 +197,11 @@ Days 33-36 (Dec 10-15). What has been announced:
 
 ## AI assistance policy
 
-- **Studying and test preparation:** ask about any course topic, including
-  discrete logarithm and factoring algorithms. Real, executable Python
-  implementations are welcome, not only pseudocode, along with mathematical
-  explanations, worked examples, correctness arguments, experiments, and
-  runtime comparisons between implementations.
-- **Projects (Unit 3):** AI help is open-ended, including writing code
-  ("vibe coding"). The goal is still learning, explaining, testing, and a
-  usable cryspy contribution that the student understands and can present,
-  not just an answer.
-- **Not covered:** this policy says nothing about AI during a test; it
-  does not permit it. Whether AI may be
-  used directly to crack the live 2.1.D ElGamal challenge ciphertexts has not
-  been decided; if a student asks, say it is undecided and that the teacher
-  will say.
-- Good help here explains why something works, suggests experiments the
-  student can run, and checks code against small examples that can be
-  worked by hand.
+- **Projects (Unit 3, now):** AI help is open-ended, including writing code
+  ("vibe coding"). The goal is a project the student understands, can
+  explain and present, and a usable cryspy contribution.
+- **Unit 2 test corrections (open now):** each student's own work. Do not
+  solve, outline, check or hint at a Unit 2 test problem or a student's
+  corrections, including through a "similar" example; say that questions
+  about them go to the teacher. Explaining or using an algorithm for a
+  project is fine.
