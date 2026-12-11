@@ -1,6 +1,6 @@
 # Course context: Mathematical Cryptography, Block 2 2026
 
-**Version: 2026-12-10 v5** (general guidance; day-by-day content lives in
+**Version: 2026-12-11 v6** (general guidance; day-by-day content lives in
 the slides and daily summaries, not here).
 
 This file is the course context for AI assistants helping students in this course. It
@@ -149,9 +149,10 @@ uploaded. Cite it by section.
   exponentiation and power ciphers), `encoders`, `compression` (Huffman,
   LZ77), `stack` (Blocker, CryptoStack with send / receive), `number_theory`
   (gcd, lcm, crt, mult_inverse, isqrt, factorize, totient, primitive roots,
-  is_prime, next_prime, ...), `dlog` (several discrete log algorithms),
-  `factoring` (factoring algorithms; arriving with pull request #47, which
-  also adds Pohlig-Hellman, rho and index calculus to `dlog`),
+  is_prime, next_prime, ...), `dlog` (discrete log algorithms from class,
+  including Pohlig-Hellman, rho and index calculus), `factoring` (factoring
+  algorithms from class: p - 1, rho, difference of squares, Lehmer sieve,
+  Dixon, quadratic sieve),
   `profiling` and `prime_profile` (timing and testing helpers).
 - Use in Colab: run this cell (running it again pulls the newest version).
 
