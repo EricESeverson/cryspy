@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NFS Combine v2</title>
+<style>
+:root {
+  --bg: #fbfbf8; --fg: #1d1d1f; --muted: #8a8a90; --grid: #e2e2e6; --axis: #9a9aa2;
+  --panel: #ffffff; --border: #cfcfd6; --pt: #e4572e; --path: #1d1d1f; --ok: #2a9d4b; --bad: #d1495b;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #17181b; --fg: #ececef; --muted: #8b8b93; --grid: #2c2d33; --axis: #6c6d75;
+    --panel: #222328; --border: #3d3e45; --pt: #ff7a45; --path: #ececef; --ok: #5fd17f; --bad: #ff6b7d;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #17181b; --fg: #ececef; --muted: #8b8b93; --grid: #2c2d33; --axis: #6c6d75;
+  --panel: #222328; --border: #3d3e45; --pt: #ff7a45; --path: #ececef; --ok: #5fd17f; --bad: #ff6b7d;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--bg); color: var(--fg);
+  font: 20px/1.35 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  display: flex; flex-direction: column; overflow: hidden;
+}
+#bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px;
+  padding: 8px 16px; border-bottom: 1px solid var(--border); background: var(--panel);
+}
+#bar .ver { font-weight: 700; color: var(--muted); }
+#bar label { display: inline-flex; align-items: center; gap: 6px; }
+#bar select, #bar button, #bar input {
+  font: inherit; padding: 2px 8px; border: 1px solid var(--border); border-radius: 6px;
+  background: var(--bg); color: var(--fg);
+}
+#bar input { width: 3.6em; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+#bar .seg button { border: 0; border-radius: 0; background: var(--bg); color: var(--muted); }
+#bar .seg button.on { background: var(--fg); color: var(--bg); }
+.free.off { display: none !important; }
+#eq {
+  padding: 6px 16px; border-bottom: 1px solid var(--border); font-size: 19px; min-height: 2.2em;
+  font-variant-numeric: tabular-nums; line-height: 1.6;
+}
+#eq .k { color: var(--muted); }
+#eq .chip { display: inline-block; padding: 0 7px; margin: 0 3px 3px 0; border-radius: 5px; border: 1px solid var(--border); font-size: 16px; }
+#eq .odd { background: var(--bad); color: #fff; border-color: var(--bad); font-weight: 700; }
+#eq .even { background: rgba(42, 157, 75, 0.18); }
+#eq .good { color: var(--ok); font-weight: 700; }
+#eq .badt { color: var(--bad); font-weight: 700; }
+#main { flex: 1; min-height: 0; display: flex; }
+#wrap { flex: 1; min-width: 0; position: relative; }
+#side { width: 470px; flex: none; overflow: auto; border-left: 1px solid var(--border); background: var(--panel); padding: 8px 12px; font-size: 17px; font-variant-numeric: tabular-nums; }
+#side table { border-collapse: collapse; width: 100%; margin: 4px 0 12px; }
+#side td, #side th { padding: 2px 6px; text-align: right; white-space: nowrap; }
+#side th { color: var(--muted); font-weight: 500; border-bottom: 1px solid var(--border); }
+#side td:first-child, #side th:first-child { text-align: left; }
+#side .tot td { border-top: 1px solid var(--border); font-weight: 700; }
+#side .k { color: var(--muted); }
+#side .h { font-weight: 700; margin-top: 6px; }
+#side .good { color: var(--ok); font-weight: 700; }
+@media (max-width: 1000px) { #main { flex-direction: column; } #wrap { flex: none; height: 60vh; } #side { width: auto; border-left: 0; } }
+#cv { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+.pop {
+  position: absolute; z-index: 5; background: var(--panel); border: 1px solid var(--border);
+  border-radius: 8px; padding: 12px 14px; box-shadow: 0 6px 20px rgba(0,0,0,.18); display: none;
+}
+.pop.open { display: block; }
+.pop div { margin: 6px 0; }
+</style>
+</head>
+<body>
+<div id="bar">
+  <span class="ver">NFS Combine v2</span>
+  <label><select id="preset">
+    <option value="0">65: (-7, 1), (1, 1)</option>
+    <option value="1">65: (7, 1), (-1, 2), (1, 3)</option>
+    <option value="2">65: (-1, 1), (-4, 3), (11, 3), (-7, 4)</option>
+    <option value="3">10001: (0, 1), (-24, 7)</option>
+    <option value="4">10001: (-43, 1), (4, 3), (7, 5)</option>
+    <option value="5">10001: (-1, 1), (43, 1), (-25, 2), (19, 8)</option>
+    <option value="free">free</option>
+  </select></label>
+  <span class="free off"><label>m = <select id="msel"></select></label></span>
+  <span class="free off" id="pairs"></span>
+  <span id="nlab" class="k" style="color:var(--muted)"></span>
+  <span class="seg" id="stages"><button data-s="0">1 relations</button><button data-s="1">2 product</button><button data-s="2">3 square root</button><button data-s="3">4 map</button></span>
+  <button id="prev">Back</button><button id="next">Next</button>
+  <button id="reset">Reset view</button>
+  <button id="viewBtn">View</button>
+  <div class="pop" id="viewPop">
+    <div><label><input type="checkbox" id="steplabels" checked> step labels</label></div>
+    <div>theme <select id="theme"><option value="">auto</option><option value="light">light</option><option value="dark">dark</option></select></div>
+  </div>
+</div>
+<div id="eq"></div>
+<div id="main"><div id="wrap"><canvas id="cv"></canvas></div><div id="side"></div></div>
+
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  const PRESETS = [
+    { m: 8, rels: [[-7, 1], [1, 1]] }, { m: 8, rels: [[7, 1], [-1, 2], [1, 3]] }, { m: 8, rels: [[-1, 1], [-4, 3], [11, 3], [-7, 4]] },
+    { m: 100, rels: [[0, 1], [-24, 7]] }, { m: 100, rels: [[-43, 1], [4, 3], [7, 5]] }, { m: 100, rels: [[-1, 1], [43, 1], [-25, 2], [19, 8]] }];
+  const MS = [8, 12, 30, 34, 50, 64, 76, 100];
+  const st = { preset: 0, m: 8, rels: [[-7, 1], [1, 1]], free: [[-7, 1], [1, 1], [null, null], [null, null]], stage: 0, labels: true };
+  const CAM0 = { yaw: 0.5, pitch: 0.5, zoom: 1 };
+  const cam = { ...CAM0 };
+
+  // ---------- arithmetic ----------
+  const mod = (x, n) => ((x % n) + n) % n;
+  function factorMap(n) {
+    n = Math.abs(n); const f = new Map();
+    for (let q = 2; q * q <= n; q++) while (n % q === 0) { f.set(q, (f.get(q) || 0) + 1); n /= q; }
+    if (n > 1) f.set(n, (f.get(n) || 0) + 1);
+    return f;
+  }
+  function twoSq(p) { for (let d = 1; 2 * d * d < p; d++) { const c = Math.round(Math.sqrt(p - d * d)); if (c * c + d * d === p && c > d) return [c, d]; } return null; }
+  const glabel = ([c, d]) => d === 0 ? String(c) : c === 0 ? (d === 1 ? "i" : d === -1 ? "-i" : d + "i") : c + (d > 0 ? "+" : "-") + (Math.abs(d) === 1 ? "" : Math.abs(d)) + "i";
+  function gstr(re, im) {
+    const z = typeof re === "bigint" ? 0n : 0, one = typeof re === "bigint" ? 1n : 1;
+    if (im === z) return String(re);
+    const ai = im < z ? -im : im, bi = (ai === one ? "" : String(ai)) + "i";
+    if (re === z) return (im < z ? "-" : "") + bi;
+    return re + (im < z ? " - " : " + ") + bi;
+  }
+  const gmul = (x, y) => [x[0] * y[0] - x[1] * y[1], x[0] * y[1] + x[1] * y[0]];
+  function gdivides(z, pi) { const n = pi[0] * pi[0] + pi[1] * pi[1]; return mod(z[0] * pi[0] + z[1] * pi[1], n) === 0 && mod(z[1] * pi[0] - z[0] * pi[1], n) === 0; }
+  function gdiv(z, pi) { const n = pi[0] * pi[0] + pi[1] * pi[1]; return [(z[0] * pi[0] + z[1] * pi[1]) / n, (z[1] * pi[0] - z[0] * pi[1]) / n]; }
+  const UNITZ = [[1, 0], [0, 1], [-1, 0], [0, -1]], UNIT = ["1", "i", "-1", "-i"], UTIMES = ["", "×i", "×(-1)", "×(-i)"];
+  const unitIdx = z => UNITZ.findIndex(u => u[0] === z[0] && u[1] === z[1]);
+  // a + b i = i^u · product of Gaussian primes, as an ordered list with multiplicity (1+i first, then by p, c+di before c-di)
+  function gfactor(a, b) {
+    let z = [a, b]; const list = [];
+    for (const p of [...factorMap(a * a + b * b).keys()].sort((x, y) => x - y)) {
+      const cands = p === 2 ? [[1, 1]] : p % 4 === 1 ? (([c, d]) => [[c, d], [c, -d]])(twoSq(p)) : [[p, 0]];
+      for (const pi of cands) while (gdivides(z, pi)) { z = gdiv(z, pi); list.push({ pi, p }); }
+    }
+    return { u: unitIdx(z), list };
+  }
+  const gkey = pi => pi[0] + "," + pi[1];
+  function gcdB(x, y) { if (x < 0n) x = -x; if (y < 0n) y = -y; while (y) [x, y] = [y, x % y]; return x; }
+
+  const PAL = ["#4e79a7", "#f28e2b", "#e15759", "#59a14f", "#b07aa1", "#c9a227", "#76b7b2", "#ff9da7", "#9c755f", "#86bcb6"];
+  const PR = []; for (let p = 2; PR.length < 200; p++) if (factorMap(p).size === 1 && factorMap(p).get(p) === 1) PR.push(p);
+  const pcol = p => PAL[Math.max(0, PR.indexOf(p)) % PAL.length];
+
+  // ---------- model ----------
+  let M = null;
+  function build() {
+    const m = st.m, N = m * m + 1, rels = st.rels;
+    const R = rels.map(([a, b]) => {
+      const g = gfactor(a, b), path = [[1, 0]];
+      g.list.forEach(f => path.push(gmul(path[path.length - 1], f.pi)));
+      const steps = g.list.map(f => ({ lab: "×(" + glabel(f.pi) + ")", p: f.p, pi: f.pi }));
+      if (g.u) { path.push(gmul(path[path.length - 1], UNITZ[g.u])); steps.push({ lab: UTIMES[g.u], p: 0, pi: UNITZ[g.u] }); }
+      const v = a + m * b, vf = [];
+      for (const [p, e] of [...factorMap(v)].sort((x, y) => x[0] - y[0])) for (let t = 0; t < e; t++) vf.push(p);
+      return { a, b, g, path, steps, v, vf };
+    });
+    // product: Gaussian primes regrouped, unit tally, integer blocks sorted
+    const cnt = new Map(), piOf = new Map(), pOf = new Map();
+    let U = 0, sign = 1;
+    R.forEach(r => { U += r.g.u; r.g.list.forEach(f => { const k = gkey(f.pi); cnt.set(k, (cnt.get(k) || 0) + 1); piOf.set(k, f.pi); pOf.set(k, f.p); }); if (r.v < 0) sign = -sign; });
+    U = mod(U, 4);
+    const keys = [...cnt.keys()].sort((x, y) => pOf.get(x) - pOf.get(y) || (piOf.get(y)[1] - piOf.get(x)[1]));
+    const prodSteps = [], prodPath = [[1, 0]];
+    keys.forEach(k => { for (let t = 0; t < cnt.get(k); t++) { prodPath.push(gmul(prodPath[prodPath.length - 1], piOf.get(k))); prodSteps.push({ lab: "×(" + glabel(piOf.get(k)) + ")", p: pOf.get(k), pi: piOf.get(k) }); } });
+    if (U) { prodPath.push(gmul(prodPath[prodPath.length - 1], UNITZ[U])); prodSteps.push({ lab: UTIMES[U], p: 0, pi: UNITZ[U] }); }
+    const icnt = new Map(); R.forEach(r => r.vf.forEach(p => icnt.set(p, (icnt.get(p) || 0) + 1)));
+    const pblocks = [...icnt.keys()].sort((x, y) => x - y).flatMap(p => Array(icnt.get(p)).fill(p));
+    const gaussOdd = keys.filter(k => cnt.get(k) % 2), intOdd = [...icnt.keys()].filter(p => icnt.get(p) % 2);
+    const square = !gaussOdd.length && !intOdd.length && U % 2 === 0 && sign > 0 && R.every(r => r.v !== 0);
+    // square root: one of each pair, then i when the unit tally is -1 = i^2
+    const halfSteps = [], halfPath = [[1, 0]];
+    keys.forEach(k => { for (let t = 0; t < Math.floor(cnt.get(k) / 2); t++) { halfPath.push(gmul(halfPath[halfPath.length - 1], piOf.get(k))); halfSteps.push({ lab: "×(" + glabel(piOf.get(k)) + ")", p: pOf.get(k), pi: piOf.get(k) }); } });
+    if (U === 2) { halfPath.push(gmul(halfPath[halfPath.length - 1], [0, 1])); halfSteps.push({ lab: "×i", p: 0, pi: [0, 1] }); }
+    const hblocks = [...icnt.keys()].sort((x, y) => x - y).flatMap(p => Array(Math.floor(icnt.get(p) / 2)).fill(p));
+    // exact values (BigInt)
+    const NB = BigInt(N), mB = BigInt(m), md = x => ((x % NB) + NB) % NB;
+    let P = 1n, Z = [1n, 0n];
+    R.forEach(r => { P *= BigInt(r.v); Z = [Z[0] * BigInt(r.a) - Z[1] * BigInt(r.b), Z[0] * BigInt(r.b) + Z[1] * BigInt(r.a)]; });
+    let X = 1n; hblocks.forEach(p => X *= BigInt(p));
+    const delta = halfPath[halfPath.length - 1].map(BigInt);
+    const d2 = [delta[0] * delta[0] - delta[1] * delta[1], 2n * delta[0] * delta[1]];
+    const x = md(X), dm = delta[0] + delta[1] * mB, y = md(dm);
+    M = { m, N, R, U, sign, keys, cnt, piOf, pOf, icnt, prodSteps, prodPath, pblocks, halfSteps, halfPath, hblocks, square, gaussOdd, intOdd,
+          P, Z, X, delta, okDelta: d2[0] === Z[0] && d2[1] === Z[1], okX: X * X === P, x, dm, y, x2: md(x * x), y2: md(y * y), gm: gcdB(md(x - y), NB), gp: gcdB(md(x + y), NB) };
+  }
+
+  // ---------- drawing ----------
+  const cv = $("cv");
+  const css = () => { const cs = getComputedStyle(document.documentElement); return n => cs.getPropertyValue(n).trim(); };
+  const FONT = "-apple-system, Helvetica, Arial, sans-serif";
+  let screenPts = [];
+  function draw() {
+    const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+    if (!W || !H || !M) return;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const C = css();
+    g.fillStyle = C("--bg"); g.fillRect(0, 0, W, H);
+    const s = st.stage;
+    // what is on the floor and which bars stand where
+    const paths = [], bars = [], pts = [];
+    if (s === 0) M.R.forEach((r, k) => {
+      paths.push({ path: r.path, steps: r.steps, col: C("--path"), w: 2.5 });
+      pts.push({ z: [r.a, r.b], lab: glabel([r.a, r.b]), strong: true });
+      bars.push({ z: [r.a, r.b], blocks: r.vf, neg: r.v < 0, lab: `${r.v} = ${fstr(r.v)}` });
+    });
+    if (s >= 1) M.R.forEach(r => pts.push({ z: [r.a, r.b], lab: glabel([r.a, r.b]), strong: false }));
+    const endP = M.prodPath[M.prodPath.length - 1], endH = M.halfPath[M.halfPath.length - 1];
+    if (s === 1) {
+      paths.push({ path: M.prodPath, steps: M.prodSteps, col: C("--path"), w: 3 });
+      pts.push({ z: endP, lab: "∏ = " + glabel(endP), strong: true });
+      bars.push({ z: endP, blocks: M.pblocks, neg: M.sign < 0, lab: `${M.P} = ${fstrList(M.pblocks)}` });
+    }
+    if (s >= 2) {
+      paths.push({ path: M.prodPath, steps: [], col: C("--muted"), w: 1.5, faint: true });
+      pts.push({ z: endP, lab: "∏ = " + glabel(endP), strong: false });
+      paths.push({ path: M.halfPath, steps: M.halfSteps, col: C("--path"), w: 3 });
+      pts.push({ z: endH, lab: "δ = " + glabel(endH), strong: true });
+      if (s === 2) bars.push({ z: endH, blocks: M.hblocks, neg: false, lab: `X = ${M.X} = ${fstrList(M.hblocks)}` });
+    }
+    // floor extent
+    let Rr = 3;
+    [...paths.flatMap(p => p.path), ...pts.map(p => p.z)].forEach(z => { Rr = Math.max(Rr, Math.abs(z[0]) + 1, Math.abs(z[1]) + 1); });
+    Rr = Math.min(Rr, 400);
+    // heights: ln of values, one scale for every stage
+    let Lmax = Math.log(2);
+    [M.P < 0n ? -M.P : M.P, M.X, M.y, M.x, BigInt(M.N)].forEach(v => { if (v > 1n) Lmax = Math.max(Lmax, Math.log(Number(v))); });
+    M.R.forEach(r => { if (r.v) Lmax = Math.max(Lmax, Math.log(Math.abs(r.v))); });
+    const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+    const sc = Math.min(W * 0.4, H * 0.55) * cam.zoom;
+    const P3 = (a, b, L) => {
+      const x = a / Rr, y = b / Rr, z = 1.1 * L / Lmax;
+      const X1 = x * cy - y * sy, Y1 = x * sy + y * cy;
+      return [W / 2 + X1 * sc, H * 0.62 - (z * cp + Y1 * sp) * sc, Y1 * cp - z * sp];
+    };
+    const halo = (t, x, y, col, size, bold, align) => {
+      g.font = `${bold ? "bold " : ""}${size}px ${FONT}`; g.textAlign = align || "left"; g.textBaseline = "middle";
+      g.lineJoin = "round"; g.lineWidth = 5; g.strokeStyle = C("--bg"); g.strokeText(t, x, y); g.fillStyle = col; g.fillText(t, x, y);
+    };
+    const line = (p, q, col, w, dash) => { g.strokeStyle = col; g.lineWidth = w; g.setLineDash(dash || []); g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.stroke(); g.setLineDash([]); };
+    // floor grid (faint), axes
+    const gstep = Rr > 40 ? Math.ceil(Rr / 20) : 1;
+    for (let t = -Math.floor(Rr / gstep) * gstep; t <= Rr; t += gstep) {
+      line(P3(t, -Rr, 0), P3(t, Rr, 0), C("--grid"), 1);
+      line(P3(-Rr, t, 0), P3(Rr, t, 0), C("--grid"), 1);
+    }
+    line(P3(-Rr, 0, 0), P3(Rr, 0, 0), C("--axis"), 2);
+    line(P3(0, -Rr, 0), P3(0, Rr, 0), C("--axis"), 2);
+    let q = P3(Rr, 0, 0); halo("Re", q[0] + 8, q[1], C("--fg"), 18);
+    q = P3(0, Rr, 0); halo("Im", q[0] + 8, q[1], C("--fg"), 18);
+    q = P3(0, 0, 0); halo("0", q[0] - 16, q[1] + 12, C("--fg"), 17);
+    // paths: arrows between partial products, labelled by the step
+    const arrow = (p, qq, col, w) => {
+      line(p, qq, col, w);
+      const ang = Math.atan2(qq[1] - p[1], qq[0] - p[0]), L = Math.hypot(qq[0] - p[0], qq[1] - p[1]);
+      if (L < 6) return;
+      const hl = Math.min(13, L * 0.4);
+      g.fillStyle = col; g.beginPath(); g.moveTo(qq[0], qq[1]);
+      g.lineTo(qq[0] - hl * Math.cos(ang - 0.4), qq[1] - hl * Math.sin(ang - 0.4));
+      g.lineTo(qq[0] - hl * Math.cos(ang + 0.4), qq[1] - hl * Math.sin(ang + 0.4)); g.closePath(); g.fill();
+    };
+    paths.forEach(pp => {
+      for (let i = 1; i < pp.path.length; i++) {
+        const a = P3(pp.path[i - 1][0], pp.path[i - 1][1], 0), b = P3(pp.path[i][0], pp.path[i][1], 0);
+        const st0 = pp.steps[i - 1];
+        const col = pp.faint ? pp.col : st0 && st0.p ? pcol(st0.p) : C("--muted");
+        arrow(a, b, col, pp.w);
+        if (st.labels && st0) halo(st0.lab, (a[0] + b[0]) / 2 + 6, (a[1] + b[1]) / 2 - 10, col, 15, true);
+      }
+      pp.path.forEach((z, i) => { if (i === 0 || i === pp.path.length - 1) return; const r = P3(z[0], z[1], 0); g.fillStyle = pp.faint ? C("--muted") : C("--fg"); g.beginPath(); g.arc(r[0], r[1], 3, 0, 7); g.fill(); });
+    });
+    // points and bars, far to near
+    const items = [];
+    pts.forEach(p => items.push({ kind: "pt", p, d: P3(p.z[0], p.z[1], 0)[2] }));
+    bars.forEach(b => items.push({ kind: "bar", b, d: P3(b.z[0], b.z[1], 0)[2] - 1e-6 }));
+    items.sort((u, v) => v.d - u.d);
+    screenPts = [];
+    items.forEach(it => {
+      if (it.kind === "pt") {
+        const p = it.p, r = P3(p.z[0], p.z[1], 0);
+        g.beginPath(); g.arc(r[0], r[1], p.strong ? 9 : 6, 0, 7);
+        g.fillStyle = p.strong ? C("--pt") : C("--muted"); g.fill();
+        if (p.strong) { g.lineWidth = 2; g.strokeStyle = C("--fg"); g.stroke(); }
+        halo(p.lab, r[0] + 12, r[1] + 16, p.strong ? C("--pt") : C("--muted"), p.strong ? 19 : 15, p.strong);
+        screenPts.push({ x: r[0], y: r[1], z: p.z });
+      } else {
+        const b = it.b, sgn = b.neg ? -1 : 1, base = P3(b.z[0], b.z[1], 0);
+        let L = 0;
+        b.blocks.forEach(p => {
+          const lo = P3(b.z[0], b.z[1], sgn * L), hi = P3(b.z[0], b.z[1], sgn * (L + Math.log(p)));
+          g.lineCap = "butt"; g.strokeStyle = pcol(p); g.lineWidth = 16;
+          const gap = Math.min(1.5, Math.abs(hi[1] - lo[1]) * 0.15);
+          g.beginPath(); g.moveTo(lo[0], lo[1] - sgn * gap); g.lineTo(hi[0], hi[1] + sgn * gap); g.stroke();
+          L += Math.log(p);
+        });
+        const top = P3(b.z[0], b.z[1], sgn * L);
+        if (!b.blocks.length) { g.fillStyle = C("--fg"); g.fillRect(base[0] - 8, base[1] - 1.5, 16, 3); }
+        halo((b.neg ? "−: " : "") + b.lab, top[0] + 14, top[1] + (b.neg ? 14 : -10), C("--fg"), 18, true);
+        // height label (ln) faint at the bar's foot
+      }
+    });
+    // stage 4: the map i -> m, values mod N
+    if (s === 3) {
+      // four bars at delta: X and x = X mod N on the left, delta(i -> m) and y = that mod N on the right
+      const base = P3(endH[0], endH[1], 0);
+      const hpx = v => { const n = Math.abs(Number(v)); return n > 1 ? base[1] - P3(endH[0], endH[1], Math.log(n))[1] : 0; };
+      // collision pass: every label box is placed so that it overlaps no earlier one
+      const boxes = [];
+      const place = (x, y, t, size, bold, align, dir) => {
+        g.font = `${bold ? "bold " : ""}${size}px ${FONT}`;
+        const w = g.measureText(t).width, hh = size + 6, x0 = align === "right" ? x - w : x;
+        let yy = y;
+        for (let k = 0; k < 40 && boxes.some(b => x0 < b.x1 && x0 + w > b.x0 && yy - hh / 2 < b.y1 && yy + hh / 2 > b.y0); k++) yy += dir * 6;
+        boxes.push({ x0: x0 - 4, x1: x0 + w + 4, y0: yy - hh / 2, y1: yy + hh / 2 });
+        return yy;
+      };
+      const nN = P3(endH[0], endH[1], Math.log(M.N));
+      line([base[0] - 70, nN[1]], [base[0] + 70, nN[1]], C("--muted"), 1.5, [5, 4]);
+      const nT = "N = " + M.N, nY = place(base[0] - 76, nN[1], nT, 15, false, "right", -1);
+      halo(nT, base[0] - 76, nY, C("--muted"), 15, false, "right");
+      const bar = (dx, v, col, faint, lab, side) => {
+        const hgt = hpx(v) * (v < 0n ? -1 : 1), x0 = base[0] + dx, y1 = base[1] - hgt;
+        g.lineCap = "butt"; g.strokeStyle = col; g.globalAlpha = faint ? 0.35 : 1; g.lineWidth = 14;
+        g.beginPath(); g.moveTo(x0, base[1]); g.lineTo(x0, y1); g.stroke(); g.globalAlpha = 1;
+        if (faint) { g.lineWidth = 1.5; g.strokeRect(x0 - 7, Math.min(base[1], y1), 14, Math.abs(hgt)); }
+        const ly = place(base[0] + (side < 0 ? -60 : 60), v < 0n ? y1 + 16 : y1 - 12, lab, faint ? 16 : 19, !faint, side < 0 ? "right" : "left", v < 0n ? 1 : -1);
+        halo(lab, base[0] + (side < 0 ? -60 : 60), ly, col, faint ? 16 : 19, !faint, side < 0 ? "right" : "left");
+        line([x0 + (side < 0 ? -7 : 7), y1], [base[0] + (side < 0 ? -58 : 58), ly], col, 1, [2, 3]);
+      };
+      const dm = gstr(M.delta[0], M.delta[1]).replace(/i$/, "·" + M.m).replace(/^(-?)i·/, "$1" + "1·");
+      bar(-20, M.x, C("--ok"), false, `x = X mod ${M.N} = ${M.x}`, -1);
+      bar(-40, M.X, C("--ok"), true, `X = ${M.X}`, -1);
+      bar(20, M.y, C("--pt"), false, `y = ${M.dm} mod ${M.N} = ${M.y}`, 1);
+      bar(40, M.dm, C("--pt"), true, `δ(i → ${M.m}) = ${dm} = ${M.dm}`, 1);
+      g.fillStyle = C("--pt"); g.beginPath(); g.arc(base[0], base[1], 7, 0, 7); g.fill();
+    }
+    renderEq();
+  }
+  const fstrList = list => {
+    if (!list.length) return "1";
+    const c = new Map(); list.forEach(p => c.set(p, (c.get(p) || 0) + 1));
+    return [...c].map(([p, e]) => e > 1 ? p + sup(e) : String(p)).join("·");
+  };
+  const SUPD = "⁰¹²³⁴⁵⁶⁷⁸⁹", sup = e => String(e).split("").map(d => SUPD[+d]).join("");
+  function fstr(v) { const l = []; for (const [p, e] of [...factorMap(v)].sort((x, y) => x[0] - y[0])) for (let t = 0; t < e; t++) l.push(p); return (v < 0 ? "-" : "") + fstrList(l); }
+
+  // ---------- map each step: phi(pi) = c + d m mod N, running product ----------
+  function renderSide() {
+    const m = st.m, N = M.N, NB = BigInt(N), mB = BigInt(m), md = x => ((x % NB) + NB) % NB;
+    const phi = z => BigInt(z[0]) + BigInt(z[1]) * mB;
+    const table = (title, steps, target, targetLab) => {
+      let run = 1n, runI = 1n;
+      let h = `<div class="h">${title}</div><table><tr><th>step</th><th>φ = c + d·${m}</th><th>mod ${N}</th><th>running</th></tr>`;
+      steps.forEach(stp => {
+        const f = phi(stp.pi); run = md(run * f); runI *= f;
+        h += `<tr><td>${stp.lab}</td><td>${f}</td><td>${md(f)}</td><td>${run}</td></tr>`;
+      });
+      h += `<tr class="tot"><td>∏ φ</td><td>${runI}</td><td>${md(runI)}</td><td>${run}</td></tr>`;
+      if (target != null) h += `<tr><td>${targetLab}</td><td>${target}</td><td>${md(target)}</td><td>${md(target) === run ? '<span class="good">≡ ✓</span>' : "✗"}</td></tr>`;
+      return h + "</table>";
+    };
+    let h = "";
+    const s = st.stage;
+    if (s === 0) M.R.forEach(r => { h += table(glabel([r.a, r.b]), r.steps, BigInt(r.v), `a + ${m}b`); });
+    if (s === 1) h += table("∏ = " + gstr(M.Z[0], M.Z[1]), M.prodSteps, M.P, `∏ (a + ${m}b)`);
+    if (s >= 2 && M.square) {
+      h += table("δ = " + gstr(M.delta[0], M.delta[1]), M.halfSteps, null, "");
+      const fd = md(M.dm);
+      h += `<table><tr><th></th><th>integer</th><th>mod ${N}</th></tr>`;
+      h += `<tr><td>φ(δ)</td><td>${M.dm}</td><td>${fd}</td></tr>`;
+      h += `<tr><td>X</td><td>${M.X}</td><td>${M.x}</td></tr>`;
+      h += `<tr><td>φ(δ)²</td><td>${M.dm * M.dm}</td><td>${md(fd * fd)}</td></tr>`;
+      h += `<tr><td>X²</td><td>${M.X * M.X}</td><td>${md(M.X * M.X)} ${md(fd * fd) === md(M.X * M.X) ? '<span class="good">✓</span>' : "✗"}</td></tr></table>`;
+    }
+    $("side").innerHTML = h;
+  }
+
+  // ---------- equations line ----------
+  function renderEq() {
+    const s = st.stage, m = st.m;
+    let h = "";
+    const gf = r => (r.g.u ? (["", "i", "-", "-i"][r.g.u] + (r.g.list.length ? " " : "")) : "") + (r.g.list.length ? fstrG(r.g.list) : (r.g.u ? "" : "1"));
+    if (s === 0) {
+      h = M.R.map(r => `<b>${glabel([r.a, r.b])}</b> = ${gf(r)} &nbsp;<span class="k">↦</span>&nbsp; ${r.v} = ${fstr(r.v)}`).join(" &nbsp;&nbsp;|&nbsp;&nbsp; ");
+    } else {
+      // parity chips
+      const chips = [];
+      if (M.sign < 0) chips.push(`<span class="chip odd">sign -</span>`);
+      [...M.icnt.keys()].sort((x, y) => x - y).forEach(p => chips.push(`<span class="chip ${M.icnt.get(p) % 2 ? "odd" : "even"}">${p} <b>${M.icnt.get(p)}</b></span>`));
+      chips.push(`<span class="k"> | </span>`);
+      M.keys.forEach(k => chips.push(`<span class="chip ${M.cnt.get(k) % 2 ? "odd" : "even"}">${glabel(M.piOf.get(k))} <b>${M.cnt.get(k)}</b></span>`));
+      chips.push(`<span class="chip ${M.U % 2 ? "odd" : "even"}">i<sup>${M.U}</sup></span>`);
+      h += chips.join("") + (M.square ? ` <span class="good">square</span>` : ` <span class="badt">not a square</span>`) + "<br>";
+      if (s === 1) h += `<span class="k">∏ (a + bi) =</span> ${gstr(M.Z[0], M.Z[1])} &nbsp; <span class="k">∏ (a + ${m}b) =</span> ${M.P}`;
+      if (s >= 2 && M.square) h += `<b>δ = ${gstr(M.delta[0], M.delta[1])}</b>, δ² = ${gstr(M.Z[0], M.Z[1])} ${M.okDelta ? "✓" : "✗"} &nbsp; <b>X = ${M.X}</b>, X² = ${M.P} ${M.okX ? "✓" : "✗"}`;
+      if (s === 3 && M.square) {
+        const nt = v => v !== 1n && v !== BigInt(M.N);
+        h += ` &nbsp;|&nbsp; X = ${M.X} ≡ x = ${M.x}, &nbsp;φ(δ) = ${M.dm} ≡ y = ${M.y} &nbsp; x² ≡ ${M.x2} ≡ y² (mod ${M.N}) ${M.x2 === M.y2 ? "✓" : "✗"}` +
+          ` &nbsp; gcd(x - y, N) = <span class="${nt(M.gm) ? "good" : ""}">${M.gm}</span>, gcd(x + y, N) = <span class="${nt(M.gp) ? "good" : ""}">${M.gp}</span>`;
+      }
+    }
+    $("eq").innerHTML = h;
+    renderSide();
+  }
+  function fstrG(list) {
+    const c = []; list.forEach(f => { const last = c[c.length - 1]; if (last && last.k === gkey(f.pi)) last.e++; else c.push({ k: gkey(f.pi), pi: f.pi, e: 1 }); });
+    return c.map(x => (x.pi[1] === 0 ? x.pi[0] : "(" + glabel(x.pi) + ")") + (x.e > 1 ? "<sup>" + x.e + "</sup>" : "")).join(" ");
+  }
+
+  // ---------- controls ----------
+  function setStage(s) {
+    if (!M.square && s >= 2) s = 1;
+    st.stage = Math.max(0, Math.min(3, s));
+    document.querySelectorAll("#stages button").forEach(b => b.classList.toggle("on", +b.dataset.s === st.stage));
+    $("stages").querySelectorAll("button").forEach(b => b.disabled = !M.square && +b.dataset.s >= 2);
+    draw();
+  }
+  document.querySelectorAll("#stages button").forEach(b => b.onclick = () => setStage(+b.dataset.s));
+  $("prev").onclick = () => setStage(st.stage - 1);
+  $("next").onclick = () => setStage(st.stage + 1);
+  $("reset").onclick = () => { Object.assign(cam, CAM0); draw(); };
+  $("steplabels").onchange = e => { st.labels = e.target.checked; draw(); };
+  $("msel").innerHTML = MS.map(m => `<option value="${m}">${m}</option>`).join("");
+  function renderPairs() {
+    $("pairs").innerHTML = st.free.map((p, i) => `(<input data-i="${i}" data-j="0" value="${p[0] ?? ""}">, <input data-i="${i}" data-j="1" value="${p[1] ?? ""}">)`).join(" ");
+    $("pairs").querySelectorAll("input").forEach(inp => inp.onchange = () => {
+      const v = inp.value.trim() === "" ? null : Math.round(+inp.value);
+      st.free[+inp.dataset.i][+inp.dataset.j] = Number.isFinite(v) ? v : null;
+      apply();
+    });
+  }
+  function apply() {
+    const fr = st.preset === "free";
+    document.querySelectorAll(".free").forEach(e => e.classList.toggle("off", !fr));
+    if (!fr) { const P = PRESETS[st.preset]; st.m = P.m; st.rels = P.rels.map(r => r.slice()); }
+    else { st.rels = st.free.filter(p => p[0] != null && p[1] != null && (p[0] || p[1])).map(p => p.slice()); if (!st.rels.length) st.rels = [[1, 0]]; }
+    $("msel").value = String(st.m);
+    const N = st.m * st.m + 1, f = [...factorMap(N).keys()];
+    $("nlab").textContent = `f = x² + 1, m = ${st.m}, N = ${N} = ${f.join(" x ")}`;
+    build(); setStage(st.stage);
+  }
+  $("preset").onchange = e => { st.preset = e.target.value === "free" ? "free" : +e.target.value; if (st.preset === "free") { st.free = [...st.rels.map(r => r.slice()), [null, null], [null, null], [null, null]].slice(0, 4); renderPairs(); } st.stage = 0; apply(); };
+  $("msel").onchange = e => { st.m = +e.target.value; apply(); };
+  $("theme").onchange = e => { if (e.target.value) document.documentElement.setAttribute("data-theme", e.target.value); else document.documentElement.removeAttribute("data-theme"); draw(); };
+  const pop = $("viewPop"), btn = $("viewBtn");
+  btn.onclick = e => { e.stopPropagation(); const r = btn.getBoundingClientRect(); pop.style.left = Math.min(r.left, window.innerWidth - 260) + "px"; pop.style.top = (r.bottom + 6) + "px"; pop.classList.toggle("open"); };
+  document.addEventListener("click", e => { if (!pop.contains(e.target) && e.target !== btn) pop.classList.remove("open"); });
+  // rotate, zoom
+  const ptrs = new Map(); let pinchD = 0;
+  cv.addEventListener("pointerdown", ev => { cv.setPointerCapture(ev.pointerId); ptrs.set(ev.pointerId, [ev.clientX, ev.clientY]); if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinchD = Math.hypot(a[0] - b[0], a[1] - b[1]); } });
+  cv.addEventListener("pointermove", ev => {
+    if (!ptrs.has(ev.pointerId)) return;
+    const old = ptrs.get(ev.pointerId); ptrs.set(ev.pointerId, [ev.clientX, ev.clientY]);
+    if (ptrs.size === 2) { const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinchD) cam.zoom = Math.max(0.3, Math.min(8, cam.zoom * d / pinchD)); pinchD = d; draw(); return; }
+    cam.yaw += (ev.clientX - old[0]) * 0.01; cam.pitch = Math.max(-0.2, Math.min(1.5, cam.pitch + (ev.clientY - old[1]) * 0.01)); draw();
+  });
+  const up = ev => { ptrs.delete(ev.pointerId); pinchD = 0; };
+  cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
+  cv.addEventListener("wheel", ev => { ev.preventDefault(); cam.zoom = Math.max(0.3, Math.min(8, cam.zoom * Math.exp(-ev.deltaY * 0.0015))); draw(); }, { passive: false });
+  window.addEventListener("resize", draw);
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
+
+  // hash for testing / screenshots: #preset=0|1|free&m=8&rels=a,b;a,b&stage=0..3&yaw=&pitch=&dump=1
+  const H = new URLSearchParams(location.hash.slice(1));
+  if (H.has("preset")) st.preset = H.get("preset") === "free" ? "free" : +H.get("preset") || 0;
+  if (H.has("m") && MS.includes(+H.get("m"))) st.m = +H.get("m");
+  if (H.has("rels")) { st.free = H.get("rels").split(";").map(t => t.split(",").map(Number)); while (st.free.length < 4) st.free.push([null, null]); st.free = st.free.slice(0, 4); }
+  if (H.has("yaw")) cam.yaw = +H.get("yaw");
+  if (H.has("pitch")) cam.pitch = +H.get("pitch");
+  $("preset").value = String(st.preset);
+  if (st.preset === "free") renderPairs();
+  st.stage = +H.get("stage") || 0;
+  apply();
+  if (H.get("dump")) {
+    const out = {
+      m: M.m, N: M.N,
+      rels: M.R.map(r => ({ a: r.a, b: r.b, u: r.g.u, primes: r.g.list.map(f => f.pi), path: r.path, v: r.v, vf: r.vf })),
+      prodPath: M.prodPath, halfPath: M.halfPath, U: M.U, square: M.square, pblocks: M.pblocks, hblocks: M.hblocks,
+      P: String(M.P), Z: M.Z.map(String), X: String(M.X), delta: M.delta.map(String), x: String(M.x), y: String(M.y), gm: String(M.gm), gp: String(M.gp),
+      okDelta: M.okDelta, okX: M.okX, dm: String(M.dm),
+      imgs: M.R.map(r => r.steps.map(t => t.pi)), prodPis: M.prodSteps.map(t => t.pi), halfPis: M.halfSteps.map(t => t.pi),
+      side: $("side").innerText
+    };
+    const pre = document.createElement("pre"); pre.style.display = "none"; pre.textContent = "DUMP" + JSON.stringify(out) + "ENDDUMP"; document.body.appendChild(pre);
+  }
+})();
+</script>
+</body>
+</html>
