@@ -1,0 +1,35 @@
+rho solves 48-bit safe prime
+dlog.dlog_rho
+
+dlog_rho(2, 135130353480758, 195768787459139) = 191191325122672   [p 48 bits, 6.48 s with the profiler on]
+        hits    %  cryspy.dlog.dlog_rho
+                   def dlog_rho(g: int, h: int, p: int) -> int:
+           1    0      h %= p
+           1    0      n = order_of(g, p)
+           1    0      if h == 0 or pow(h, n, p) != 1:
+           1    0      def step(y, a, b):
+           1    0      while True:
+           1    0          a, b = random.randrange(n), random.randrange(n)
+           1    0          start = (pow(g, a, p) * pow(h, b, p) % p, a, b)
+           1    0          tortoise, hare = step(*start), step(*step(*start))
+   2,334,623    6          while tortoise[0] != hare[0]:
+   2,334,622   33              tortoise = step(*tortoise)
+   2,334,622   61              hare = step(*step(*hare))
+           1    0          _, a, b = tortoise
+           1    0          _, A, B = hare
+           1    0          u, v = (b - B) % n, (A - a) % n
+           1    0          d = gcd(u, n)
+           1    0          if v % d != 0 or d > 1000:
+           1    0          x0 = (v // d) * mult_inverse(u // d, n // d) % (n // d)
+           2    0          for i in range(d):
+           2    0              x = x0 + i * (n // d)
+           2    0              if pow(g, x, p) == h:
+           1    0                  return x
+
+        hits    %  cryspy.dlog.order_of
+                   def order_of(g: int, p: int) -> int:
+           1    0      n = p - 1
+           3   99      for q in factorize(p - 1):
+           2    0          while n % q == 0 and pow(g, n // q, p) == 1:
+           1    0      return n
+

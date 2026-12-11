@@ -1,0 +1,25 @@
+index_calculus fails 72-bit safe prime
+dlog.dlog_index_calculus
+
+dlog_index_calculus(2, 1852523337963541623429, 2653404369204181837787): slow   [p 72 bits, 300 s with the profiler on]
+        hits    %  cryspy.dlog.dlog_index_calculus
+                   def dlog_index_calculus(g: int, h: int, p: int, B: int | None = None) -> int:
+           1    0      h %= p
+           1    0      if h == 0:
+           1    0      if p < 20:
+           1    0      r = g if is_gen(g, p) else find_gen(p)
+           1  100      table = index_calculus_table(r, p, B)
+
+        hits    %  cryspy.dlog.index_calculus_table
+                   def index_calculus_table(g: int, p: int, B: int | None = None) -> dict[int, int]:
+           1    0      if B is None:
+           1    0          B = int(L(p) ** 0.5)
+           1    0      primes = [q for q in primes_under(max(B, 10)) if q < p]
+           1    0      systems = [EquationsMod(len(primes), q, e) for q, e in factorize(p - 1).items()]
+   4,066,752    1      while not all(s.solved() for s in systems):
+   4,066,752    2          y = random.randrange(p - 1)
+   4,066,752   96          e = is_smooth(pow(g, y, p), primes)
+   4,066,751    0          if e is not None:
+          12    0              for s in systems:
+           8    0                  s.add(e, y)
+

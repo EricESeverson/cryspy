@@ -1,0 +1,27 @@
+p_minus_1 fails 128-bit balanced
+factoring.factor_p_minus_1
+
+factor_p_minus_1(23420696...50090811 (39 digits)) = None   [128 bits, 40.6 s with the profiler on]
+        hits    %  cryspy.factoring.factor_p_minus_1
+                   def factor_p_minus_1(n: int, bound: int = 10**6) -> int | None:
+           1    0      if n % 2 == 0:
+           1    0      a = 2
+     999,999    0      for k in range(2, bound):
+     999,998    9          a = pow(a, k, n)                 # now a = 2^(k!) mod n
+     999,998   90          d = gcd(a - 1, n)
+     999,998    0          if d == n:
+     999,998    0          if d > 1:
+           1    0      return None
+
+        hits    %  cryspy.number_theory._gcd
+                   def _gcd(a: int, b: int) -> int:
+  78,922,943    1      if b == 0: return a
+  76,922,947   99      return _gcd(b, a % b)
+
+        hits    %  cryspy.number_theory.gcd
+                   def gcd(*args: int) -> int:
+     999,998    0      g = 0
+   2,999,994    1      for x in args:
+   1,999,996   98          g = _gcd(g, abs(x))
+     999,998    0      return g
+

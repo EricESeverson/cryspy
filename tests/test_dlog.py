@@ -13,8 +13,8 @@ from cryspy.dlog import (dlog_index_calculus, dlog_pohlig_hellman_iterative,
 ALL = [dlog_slow, dlog_window, dlog_split, dlog_pohlig_hellman_recursive,
        dlog_pohlig_hellman_iterative, dlog_rho, dlog_index_calculus]
 
-PROBLEMS = [(2, 67, 101), (3, 67, 401), (2, 7, 61), (5, 2000, 2017),
-            (2, 2000, 2027), (3, 64675, 65537), (2, 138662, 1000003),
+PROBLEMS = [(2, 67, 101), (3, 67, 401), (2, 7, 61), (2, 1000, 1979),
+            (2, 1000, 2069), (3, 64675, 65537), (2, 138662, 1000003),
             (4, 596, 1019), (100, 100, 101), (3, 1, 17)]
 
 

@@ -1,0 +1,69 @@
+quadratic_sieve fails 164-bit
+factoring.factor_quadratic_sieve
+
+factor_quadratic_sieve(14925358...58435833 (50 digits)): slow   [164 bits, 300 s with the profiler on]
+        hits    %  cryspy.factoring.factor_quadratic_sieve
+                   def factor_quadratic_sieve(n: int, B: int | None = None) -> int | None:
+           1    0      if n % 2 == 0:
+           1    0      if is_prime(n):
+           1    0      if B is None:
+           1    0          B = int(L(n) ** 0.5)
+           1   12      primes = wheel_primes(n, max(B, MIN_B))
+           1   88      return factor_with_relations(n, primes, sieve_candidates(n, primes))
+
+        hits    %  cryspy.factoring.L
+                   def L(x: int) -> float:
+           1   60      ln_x = math.log(x)
+           1   40      return math.exp(math.sqrt(ln_x * math.log(ln_x)))
+
+        hits    %  cryspy.factoring.factor_with_relations
+                   def factor_with_relations(n: int, primes: list[int], candidates) -> int | None:
+       5,019    0      for q in primes:
+       5,018    0          if n % q == 0 and q < n:
+           1    0      relations = []
+           1    0      need = len(primes) + 10              # pi(B), plus a little
+      15,113   80      for x, v in candidates:
+      15,112   20          e = is_smooth(v, primes) if v > 0 else None
+      15,112    0          if e is None:
+      14,825    0              continue
+         287    0          relations.append((x, e))
+         287    0          if len(relations) >= need:
+
+        hits    %  cryspy.factoring.is_smooth
+                   def is_smooth(a: int, primes: list[int]) -> list[int] | None:
+      15,112    0      exponents = []
+  75,847,128   23      for q in primes:
+  75,832,016   24          e = 0
+  75,973,585   27          while a % q == 0:
+     141,569    0              a //= q
+     141,569    0              e += 1
+  75,832,016   24          exponents.append(e)
+      15,112    0      if a == 1:
+         287    0          return exponents
+      14,825    0      return None
+
+        hits    %  cryspy.factoring.sieve_candidates
+                   def sieve_candidates(n: int, primes: list[int], width: int = 100000):
+           1   10      roots = {q: square_roots_mod(n, q) for q in primes}
+           1    0      slack = 2 * math.log(primes[-1])     # room for prime powers we skip
+           1    0      start = isqrt(n) + 1
+       1,236    0      while True:
+       1,236    1          logs = [0.0] * width             # logs[i] is for x = start + i
+   6,198,466    1          for q in primes:
+  18,590,456    2              for r in roots[q]:
+ 250,722,567   23                  for i in range((r - start) % q, width, q):
+ 238,329,342   25                      logs[i] += math.log(q)
+ 123,501,235   11          for i in range(width):
+ 123,500,000   11              x = start + i
+ 123,500,000   17              if logs[i] > math.log(x * x - n) - slack:
+      15,112    0                  yield x, x * x - n
+       1,235    0          start += width
+
+        hits    %  cryspy.factoring.square_roots_mod
+                   def square_roots_mod(n: int, q: int) -> list[int]:
+      15,116  100      return [r for r in range(q) if r * r % q == n % q]
+
+        hits    %  cryspy.factoring.wheel_primes
+                   def wheel_primes(n: int, B: int) -> list[int]:
+           1  100      return [q for q in primes_under(B) if square_roots_mod(n, q)]
+
