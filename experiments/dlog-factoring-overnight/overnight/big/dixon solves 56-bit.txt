@@ -1,0 +1,45 @@
+dixon solves 56-bit
+factoring.factor_dixon
+
+factor_dixon(68316881036952469): slow   [56 bits, 300 s with the profiler on]
+        hits    %  cryspy.factoring.factor_dixon
+                   def factor_dixon(n: int, B: int | None = None) -> int | None:
+           1    0      if n % 2 == 0:
+           1    0      if is_prime(n):
+           1    0      if B is None:
+           1    0          B = int(L(n) ** 0.5)
+           1    0      primes = primes_under(max(B, MIN_B))
+           1    0      def candidates():
+           1  100      return factor_with_relations(n, primes, candidates())
+
+        hits    %  cryspy.factoring.L
+                   def L(x: int) -> float:
+           1   60      ln_x = math.log(x)
+           1   40      return math.exp(math.sqrt(ln_x * math.log(ln_x)))
+
+        hits    %  cryspy.factoring.factor_with_relations
+                   def factor_with_relations(n: int, primes: list[int], candidates) -> int | None:
+          96    0      for q in primes:
+          95    0          if n % q == 0 and q < n:
+           1    0      relations = []
+           1    0      need = len(primes) + 10              # pi(B), plus a little
+   5,193,255    5      for x, v in candidates:
+   5,193,255   95          e = is_smooth(v, primes) if v > 0 else None
+   5,193,254    0          if e is None:
+   5,193,164    0              continue
+          90    0          relations.append((x, e))
+          90    0          if len(relations) >= need:
+
+        hits    %  cryspy.factoring.is_smooth
+                   def is_smooth(a: int, primes: list[int]) -> list[int] | None:
+   5,193,255    0      exponents = []
+ 498,552,449   23      for q in primes:
+ 493,359,195   24          e = 0
+ 508,269,328   26          while a % q == 0:
+  14,910,133    1              a //= q
+  14,910,133    1              e += 1
+ 493,359,195   24          exponents.append(e)
+   5,193,254    0      if a == 1:
+          90    0          return exponents
+   5,193,164    1      return None
+
