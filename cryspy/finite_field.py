@@ -198,8 +198,9 @@ class FiniteField:
             if exponent % 2 == 1:
                 result = self.multiply(result, base)
 
-            base = self.multiply(base, base)
             exponent //= 2
+            if exponent:
+                base = base.square(self.p).mod(self.f, self.p)
 
         return result
 
