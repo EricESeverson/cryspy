@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lattice Reduction v2</title>
+<title>Lattice Reduction v3</title>
 <style>
 :root {
   --bg: #fafaf7; --panel: #ffffff; --ink: #1d1d1f; --muted: #6b6b70;
@@ -67,18 +67,31 @@ canvas { display: block; border-radius: 10px; background: var(--bg); touch-actio
 .chip.start { font-family: system-ui, sans-serif; }
 .chip.cur { border-color: var(--accent); }
 .chip .h { color: var(--muted); margin-left: 6px; }
-#bestBox[hidden] { display: none; }
+#bestBox[hidden], #enterCard[hidden] { display: none; }
+#enterCard { margin: 16px 16px 0; }
+#enterTxt { font: 20px/1.4 ui-monospace, Menlo, monospace; width: 18em; max-width: 100%; height: 7.5em;
+  padding: 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.err { color: var(--c1); font-size: 15px; }
 </style>
 </head>
 <body>
 <header>
-  <h1>Lattice Reduction <span class="ver">v2</span></h1>
+  <h1>Lattice Reduction <span class="ver">v3</span></h1>
   <span class="seg"><span class="lbl">size</span><span id="sizes" class="seg"></span></span>
   <button id="newBtn">New matrix</button>
+  <button id="enterBtn">Enter basis</button>
   <button id="restartBtn">Restart</button>
   <button id="undoBtn">Undo</button>
   <button id="bestBtn">Show best basis</button>
 </header>
+
+<div class="card" id="enterCard" hidden>
+  <div class="lbl">One basis vector per line, integers separated by spaces or commas. Line 1 becomes b<sub>1</sub>, and so on (2 to 6 vectors).</div>
+  <textarea id="enterTxt" spellcheck="false"></textarea>
+  <div class="row" style="display:flex;gap:8px;align-items:center;margin-top:8px">
+    <button id="enterGo">Start with this basis</button><button id="enterCancel">Cancel</button><span id="enterErr" class="err"></span>
+  </div>
+</div>
 
 <main>
   <div class="card">
@@ -302,9 +315,9 @@ let n = 2, start, B, hist = [], best = null, showBest = false, tgt = null, pend 
 let yaw = 0.6, pitch = 0.35, zoom = 1, panX = 0, panY = 0;
 const distFrac = { 2: 1, 3: 0.35 };
 
-function newRound(size) {
+function newRound(size, given) {
   if (size) n = size;
-  start = badBasis(n); B = copyB(start); hist = []; best = null; showBest = false;
+  start = given ? copyB(given) : badBasis(n); B = copyB(start); hist = []; best = null; showBest = false;
   tgt = null; pend = 0; zoom = 1; panX = panY = 0;
   document.getElementById('distIn').value = Math.round(distFrac[n] * 100);
   setTimeout(() => { best = bestBasis(start); render(); }, 0);
@@ -566,6 +579,36 @@ function draw() {
   B.forEach((v, c) => { const p = P(v); arrow(o[0], o[1], p[0], p[1], cols[c], 3, false); });
   ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(o[0], o[1], 4, 0, 7); ctx.fill();
 }
+
+// ---------- typed basis ----------
+function parseBasis(txt) {
+  const lines = txt.split('\n').map(l => l.trim()).filter(l => l);
+  const m = lines.length;
+  if (m < 2 || m > 6) return { err: `Need 2 to 6 vectors (lines); got ${m}.` };
+  const vs = [];
+  for (let i = 0; i < m; i++) {
+    const parts = lines[i].replace(/[()\[\]]/g, ' ').split(/[\s,]+/).filter(x => x);
+    if (parts.length !== m) return { err: `Line ${i + 1} has ${parts.length} number${parts.length === 1 ? '' : 's'}; ${m} vectors need ${m} numbers each.` };
+    const v = parts.map(Number);
+    if (v.some(x => !Number.isInteger(x))) return { err: `Line ${i + 1}: use whole numbers only.` };
+    if (v.some(x => Math.abs(x) > 1e6)) return { err: `Line ${i + 1}: keep entries at most 1,000,000.` };
+    vs.push(v);
+  }
+  if (absDet(vs) === 0) return { err: 'These vectors are linearly dependent (det = 0), so they are not a basis.' };
+  return { B: vs };
+}
+document.getElementById('enterBtn').onclick = () => {
+  const c = document.getElementById('enterCard');
+  c.hidden = !c.hidden;
+  if (!c.hidden) { document.getElementById('enterTxt').value = start.map(v => v.join(' ')).join('\n'); document.getElementById('enterErr').textContent = ''; }
+};
+document.getElementById('enterCancel').onclick = () => { document.getElementById('enterCard').hidden = true; };
+document.getElementById('enterGo').onclick = () => {
+  const r = parseBasis(document.getElementById('enterTxt').value);
+  if (r.err) { document.getElementById('enterErr').textContent = r.err; return; }
+  document.getElementById('enterCard').hidden = true;
+  newRound(r.B.length, r.B);
+};
 
 // ---------- events ----------
 document.getElementById('sizes').addEventListener('click', e => { const s = e.target.closest('[data-size]'); if (s) newRound(+s.dataset.size); });
