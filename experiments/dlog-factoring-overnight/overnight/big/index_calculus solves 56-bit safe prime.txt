@@ -1,0 +1,40 @@
+index_calculus solves 56-bit safe prime
+dlog.dlog_index_calculus
+
+dlog_index_calculus(2, 11959942050788707, 45690713160417107) = 20637910434643650   [p 56 bits, 380 s with the profiler on]
+        hits    %  cryspy.dlog.dlog_index_calculus
+                   def dlog_index_calculus(g: int, h: int, p: int, B: int | None = None) -> int:
+           1    0      h %= p
+           1    0      if h == 0:
+           1    0      if p < 20:
+           1    0      r = g if is_gen(g, p) else find_gen(p)
+           1  100      table = index_calculus_table(r, p, B)
+           1    0      log_h = index_calculus_descent(r, h, p, table)
+           1    0      if r == g:
+           1    0          return log_h
+
+        hits    %  cryspy.dlog.index_calculus_descent
+                   def index_calculus_descent(g: int, h: int, p: int, table: dict[int, int]) -> int:
+           1    0      primes = sorted(table)
+      45,632    0      while True:
+      45,632    5          j = random.randrange(p - 1)
+      45,632   94          e = is_smooth(h * pow(g, -j, p) % p, primes)
+      45,632    0          if e is not None:
+           1    0              return (sum(a * table[q] for a, q in zip(e, primes)) + j) % (p - 1)
+
+        hits    %  cryspy.dlog.index_calculus_table
+                   def index_calculus_table(g: int, p: int, B: int | None = None) -> dict[int, int]:
+           1    0      if B is None:
+           1    0          B = int(L(p) ** 0.5)
+           1    0      primes = [q for q in primes_under(max(B, 10)) if q < p]
+           1    0      systems = [EquationsMod(len(primes), q, e) for q, e in factorize(p - 1).items()]
+   8,425,294    3      while not all(s.solved() for s in systems):
+   8,425,293    5          y = random.randrange(p - 1)
+   8,425,293   92          e = is_smooth(pow(g, y, p), primes)
+   8,425,293    0          if e is not None:
+         228    0              for s in systems:
+         152    0                  s.add(e, y)
+           1    0      logs = [s.answer() for s in systems]
+          75    0      return {q: crt(*((answer[i], s.m) for answer, s in zip(logs, systems)))[0]
+          75    0              for i, q in enumerate(primes)}
+
