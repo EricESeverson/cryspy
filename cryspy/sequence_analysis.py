@@ -358,47 +358,56 @@ def plot_bit_raster(
     values,
     bits_per_value=None,
     row_width=100,
-    title="Bit raster plot"
+    title="Bit raster plot",
+    max_rows=50
 ):
-    """Display a binary sequence as rows of black and white pixels.
+    """Display a binary sequence as a compact black-and-white raster.
 
     Args:
-        values: Binary symbols, or nonnegative integers if bits_per_value
-            is specified.
+        values: Binary symbols, or integers if bits_per_value is specified.
         bits_per_value: Number of bits used to encode each integer.
-            If None, values must already be binary.
-        row_width: Number of bits in each row.
+        row_width: Number of bits displayed per row.
         title: Plot title.
+        max_rows: Maximum number of rows displayed.
     """
     values = list(values)
 
-    if row_width <= 0:
-        raise ValueError("row_width must be positive.")
+    if row_width <= 0 or max_rows <= 0:
+        raise ValueError("row_width and max_rows must be positive.")
 
     if bits_per_value is not None:
         bits = integers_to_bits(values, bits_per_value)
     else:
         if any(value not in (0, 1, "0", "1") for value in values):
-            raise ValueError(
-                "Values must be binary when bits_per_value is None."
-            )
+            raise ValueError("Values must be binary.")
         bits = [int(value) for value in values]
 
     if not bits:
-        raise ValueError("Need at least one bit to make this plot.")
+        raise ValueError("Need at least one bit.")
 
-    # Pad the last row with zeros so every row has equal width.
+    # Only display enough bits to fill max_rows.
+    max_bits = row_width * max_rows
+    bits = bits[:max_bits]
+
+    # Pad the final row.
     padding = (-len(bits)) % row_width
     bits.extend([0] * padding)
 
     image = np.array(bits).reshape(-1, row_width)
 
-    plt.figure(figsize=(12, max(3, len(image) * 0.15)))
-    plt.imshow(image, cmap="gray_r", aspect="auto", interpolation="nearest")
+    plt.figure(figsize=(10, 4))
+    plt.imshow(
+        image,
+        cmap="gray_r",
+        aspect="auto",
+        interpolation="nearest"
+    )
     plt.xlabel("Bit position within row")
     plt.ylabel("Row")
     plt.title(title)
+    plt.tight_layout()
     plt.show()
+
 
 
 def plot_everything(
