@@ -4,11 +4,6 @@ import matplotlib.pyplot as plt
 from collections import Counter
 
 
-
-# ------------------------------------------------------------
-# 0. Entropy
-# ------------------------------------------------------------
-
 def shannon_entropy(values):
     """Calculate empirical Shannon entropy in bits per symbol.
 
@@ -31,10 +26,6 @@ def shannon_entropy(values):
     )
 
 
-# ------------------------------------------------------------
-# 1. Sequence plot
-# ------------------------------------------------------------
-
 def plot_sequence(values, title="Generated sequence"):
     """Plot the values in a generated sequence.
 
@@ -52,10 +43,6 @@ def plot_sequence(values, title="Generated sequence"):
     plt.grid(True)
     plt.show()
 
-
-# ------------------------------------------------------------
-# 2. Frequency plot
-# ------------------------------------------------------------
 
 def plot_frequencies(
     values,
@@ -89,10 +76,6 @@ def plot_frequencies(
     plt.grid(axis="y")
     plt.show()
 
-
-# ------------------------------------------------------------
-# 3. Bigram counts and heatmap
-# ------------------------------------------------------------
 
 def bigram_counts(values):
     """Count consecutive pairs in a sequence.
@@ -180,10 +163,6 @@ def plot_bigram_heatmap(
     plt.show()
 
 
-# ------------------------------------------------------------
-# 4. Autocorrelation plot
-# ------------------------------------------------------------
-
 def plot_autocorrelation(
     values,
     max_lag=50,
@@ -238,10 +217,6 @@ def plot_autocorrelation(
 
     return correlations
 
-
-# ------------------------------------------------------------
-# 5. Run-length distribution
-# ------------------------------------------------------------
 
 def run_lengths(values):
     """Find the lengths of consecutive runs of identical symbols.
@@ -300,10 +275,6 @@ def plot_run_lengths(
     plt.show()
 
 
-# ------------------------------------------------------------
-# 6. Convert integer outputs into bits
-# ------------------------------------------------------------
-
 def integers_to_bits(values, bits_per_value):
     """Convert nonnegative integers into a binary sequence.
 
@@ -329,27 +300,125 @@ def integers_to_bits(values, bits_per_value):
     return bits
 
 
-# ------------------------------------------------------------
-# 7. Plot everything together
-# ------------------------------------------------------------
 
-def plot_stuff(
+def plot_consecutive_outputs(values, title="Consecutive outputs"):
+    """Plot each output against the next output.
+
+    Args:
+        values: Iterable of numerical outputs.
+        title: Plot title.
+    """
+    values = list(values)
+
+    if len(values) < 2:
+        raise ValueError("Need at least two values to make this plot.")
+
+    x = values[:-1]
+    y = values[1:]
+
+    plt.figure(figsize=(7, 6))
+    plt.scatter(x, y, s=8)
+    plt.xlabel("Output x[n]")
+    plt.ylabel("Output x[n+1]")
+    plt.title(title)
+    plt.grid(True, alpha=0.3)
+    plt.show()
+
+
+def plot_3d_outputs(values, title="Three consecutive outputs"):
+    """Plot triples of consecutive outputs in three dimensions.
+
+    Args:
+        values: Iterable of numerical outputs.
+        title: Plot title.
+    """
+    values = list(values)
+
+    if len(values) < 3:
+        raise ValueError("Need at least three values to make this plot.")
+
+    x = values[:-2]
+    y = values[1:-1]
+    z = values[2:]
+
+    fig = plt.figure(figsize=(8, 6))
+    ax = fig.add_subplot(111, projection="3d")
+
+    ax.scatter(x, y, z, s=8)
+
+    ax.set_xlabel("Output x[n]")
+    ax.set_ylabel("Output x[n+1]")
+    ax.set_zlabel("Output x[n+2]")
+    ax.set_title(title)
+
+    plt.show()
+
+
+def plot_bit_raster(
+    values,
+    bits_per_value=None,
+    row_width=100,
+    title="Bit raster plot"
+):
+    """Display a binary sequence as rows of black and white pixels.
+
+    Args:
+        values: Binary symbols, or nonnegative integers if bits_per_value
+            is specified.
+        bits_per_value: Number of bits used to encode each integer.
+            If None, values must already be binary.
+        row_width: Number of bits in each row.
+        title: Plot title.
+    """
+    values = list(values)
+
+    if row_width <= 0:
+        raise ValueError("row_width must be positive.")
+
+    if bits_per_value is not None:
+        bits = integers_to_bits(values, bits_per_value)
+    else:
+        if any(value not in (0, 1, "0", "1") for value in values):
+            raise ValueError(
+                "Values must be binary when bits_per_value is None."
+            )
+        bits = [int(value) for value in values]
+
+    if not bits:
+        raise ValueError("Need at least one bit to make this plot.")
+
+    # Pad the last row with zeros so every row has equal width.
+    padding = (-len(bits)) % row_width
+    bits.extend([0] * padding)
+
+    image = np.array(bits).reshape(-1, row_width)
+
+    plt.figure(figsize=(12, max(3, len(image) * 0.15)))
+    plt.imshow(image, cmap="gray_r", aspect="auto", interpolation="nearest")
+    plt.xlabel("Bit position within row")
+    plt.ylabel("Row")
+    plt.title(title)
+    plt.show()
+
+
+def plot_everything(
     values,
     title="Generated sequence",
     possible_values=None,
     bits_per_value=None,
-    max_lag=50
+    max_lag=50,
+    row_width=100
 ):
-    """Display all the main visual randomness plots.
+    """Display the main statistical analyses and visualizations.
 
     Args:
         values: Generated sequence of integers or binary symbols.
         title: Name of the sequence.
         possible_values: Possible values for the frequency plot.
         bits_per_value: If supplied, convert integer outputs to this
-            many bits each for the bigram, autocorrelation, and
-            run-length plots.
+            many bits each for bit-level analysis.
         max_lag: Maximum autocorrelation lag.
+        row_width: Number of bits per row in the bit raster plot.
     """
     values = list(values)
 
@@ -357,10 +426,11 @@ def plot_stuff(
         print("Cannot analyze an empty sequence.")
         return
 
-    # Always plot the original numerical sequence and its frequencies.
+    # 1. Original sequence
     print("1. Sequence plot")
     plot_sequence(values, title)
 
+    # 2. Frequency distribution
     print("2. Frequency plot")
     plot_frequencies(
         values,
@@ -368,26 +438,36 @@ def plot_stuff(
         title=f"{title}: frequency distribution"
     )
 
-    # Choose the representation for bit-level analysis.
+    # 3. Shannon entropy
+    entropy = shannon_entropy(values)
+    print(f"3. Shannon entropy: {entropy:.4f} bits per symbol")
+
+    # Determine whether to analyze the sequence as bits or symbols.
     if bits_per_value is not None:
         analysis_values = integers_to_bits(values, bits_per_value)
         analysis_values = [str(bit) for bit in analysis_values]
         analysis_label = "Bit-level"
+        is_bit_sequence = True
+
     elif all(value in (0, 1, "0", "1") for value in values):
         analysis_values = [str(value) for value in values]
         analysis_label = "Bit-level"
+        is_bit_sequence = True
+
     else:
         analysis_values = values
         analysis_label = "Symbol-level"
+        is_bit_sequence = False
 
-    print("3. Bigram heatmap")
+    # 4. Bigram heatmap
+    print("4. Bigram heatmap")
     plot_bigram_heatmap(
         analysis_values,
         title=f"{title}: {analysis_label} bigrams"
     )
 
-    print("4. Autocorrelation plot")
-    # Convert binary symbols to numbers for autocorrelation.
+    # 5. Autocorrelation
+    print("5. Autocorrelation plot")
     numeric_values = [
         int(value) if value in ("0", "1") else value
         for value in analysis_values
@@ -398,11 +478,38 @@ def plot_stuff(
         title=f"{title}: autocorrelation"
     )
 
-    print("5. Run-length distribution")
+    # 6. Run-length distribution
+    print("6. Run-length distribution")
     plot_run_lengths(
         analysis_values,
         title=f"{title}: run-length distribution"
     )
 
-    print("Finished plotting!")
+    # 7. Consecutive-output scatter plot
+    print("7. Consecutive-output scatter plot")
+    plot_consecutive_outputs(
+        values,
+        title=f"{title}: consecutive outputs"
+    )
+
+    # 8. Three-dimensional output plot
+    print("8. Three-dimensional output plot")
+    plot_3d_outputs(
+        values,
+        title=f"{title}: 3D outputs"
+    )
+
+    # 9. Bit raster plot (only when we have a bit sequence)
+    if is_bit_sequence:
+        print("9. Bit raster plot")
+        plot_bit_raster(
+            analysis_values,
+            row_width=row_width,
+            title=f"{title}: bit raster"
+        )
+    else:
+        print("9. Bit raster plot skipped (no bit representation supplied).")
+
+    print("\nFinished analyzing and plotting!")
+
 
