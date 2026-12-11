@@ -1,6 +1,6 @@
 hi claude
 
-### request 1 idk
+### request 1: visualizer
 
 can you make a visualizer for elliptic curves in the style of eric severson?
 
@@ -24,7 +24,7 @@ color the things on the multiplication table in the same color as it was drawn o
 put this multiplication table under the grid
 make p variable
 
-### request 2 idkk
+### request 2: code
 
 fill out the EllipticPoint class in elliptic.py.
 implement the methods already inside it,
@@ -33,7 +33,26 @@ override the other functions, such as subtraction
 also do things like "multiplication" by integers
 also fix the docstrings
 
+### request 3: visualizer
 
+here are some issues:
+when P+Q=O, it shows P+Q and -(P+Q) on the same place, making them hard to read
+make the point at infinity in the Real curve tab be more obvious,
+say explicitly that you can move points here
+in the Over F_p tab, the grid and points look clickable, but they are not.
+this is bad because you have to scroll up to see the points
+that a specific grid cell corresponds to, which makes the grid cell change.
+the top bar is too compressed.
+if you have a negative decimal as one of the coefficients, the number clips out of the box
+move the equation part in the top bar to a line below it,
+so that the top bar doesn't change between different tabs.
+
+now add a graph for the x coordinate of the point when multiplied by n
+so like graph the x coordinate of nP against n
+add an option to find the log of a point,
+no need to include any visualizations of the log finding process
+take inspiration from https://eric-severson.netlify.app/cryptography/discrete-log/#window
+although you don't need anything that is more advanced than what is described
 
 
 thanks claude
