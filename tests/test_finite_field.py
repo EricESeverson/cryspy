@@ -1,4 +1,4 @@
-"""Tests for cryspy/finite_field.py, written against its current methods.
+"""Tests for cryspy.finite_field, written against its current methods.
 
 Polynomials are compared by their coeffs lists (lowest degree first, no
 trailing zeros), since Polynomial has no == yet.

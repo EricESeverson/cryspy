@@ -3,7 +3,7 @@ file with helper classes for finite fields
 """
 
 from itertools import product
-from . import number_theory as nt
+from .. import number_theory as nt
 
 class Polynomial:
     """

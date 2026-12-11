@@ -1,10 +1,10 @@
-"""How fast is cryspy/finite_field.py as the field gets bigger?
+"""How fast is finite-field arithmetic as the field gets bigger?
 
 Run from the top of the repo:
 
-    python finite_field_scaling.py            # default: 2 seconds per step
-    python finite_field_scaling.py --limit 10
-    python finite_field_scaling.py --compare is_irreducible_trial is_irreducible_rabin
+    python -m cryspy.finite_field.scaling            # default: 2 seconds per step
+    python -m cryspy.finite_field.scaling --limit 10
+    python -m cryspy.finite_field.scaling --compare is_irreducible_slow is_irreducible
 
 Comparison mode calls two Polynomial methods with the same inputs over F_2.
 It reports median times for known irreducible polynomials and for x^n.
@@ -30,16 +30,12 @@ Timing uses signal.alarm, which works on Mac, Linux and Colab.
 """
 
 import argparse
-import os
 import random
 import signal
-import sys
 import time
 from statistics import median
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-
-from cryspy.finite_field import FiniteField, Polynomial
+from . import FiniteField, Polynomial
 
 # Irreducible polynomials over F_2, as the exponents of their nonzero terms:
 # [8, 4, 3, 1, 0] means x^8 + x^4 + x^3 + x + 1.
