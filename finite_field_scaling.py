@@ -93,7 +93,7 @@ def field_without_check(p, f):
     F = object.__new__(FiniteField)
     F.p = p
     F.n = f.deg()
-    F.m = f
+    F.f = f
     F.size = p ** F.n
     return F
 

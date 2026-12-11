@@ -3,6 +3,7 @@ file with helper classes for finite fields
 """
 
 from itertools import product
+from . import number_theory as nt
 
 class Polynomial:
     """
@@ -15,7 +16,8 @@ class Polynomial:
         self._trim()
 
     def __str__(self) -> str:
-        return " + ".join(f"{c}x^{i}" for i, c in enumerate(self.coeffs[::-1]) if c != 0)
+        return " + ".join(f"{c}x^{i}" for i, c in enumerate(self.coeffs) if c != 0)
+
 
     def _trim(self):
         """remove unnecessary zero coefficients"""
@@ -118,7 +120,7 @@ class FiniteField:
     """
 
     def __init__(self, p: int, f: Polynomial):
-        if not cp.is_prime(p):
+        if not nt.is_prime(p):
             raise ValueError(f"{p} is not a prime number")
 
         f = f.mod_coeffs(p)
@@ -131,17 +133,17 @@ class FiniteField:
 
         self.p = p
         self.n = f.deg()
-        self.m = m
+        self.f = f
         self.size = pow(p, self.n)
 
     def element(self, coeffs: list[int]) -> Polynomial:
-        return Polynomial(coeffs).mod(self.m, self.p)
+        return Polynomial(coeffs).mod(self.f, self.p)
 
     def add(self, a: Polynomial, b: Polynomial) -> Polynomial:
-        return a.add(b, self.p).mod(self.m, self.p)
+        return a.add(b, self.p).mod(self.f, self.p)
 
     def multiply(self, a: Polynomial, b: Polynomial) -> Polynomial:
-        return a.multiply(b, self.p).mod(self.m, self.p)
+        return a.multiply(b, self.p).mod(self.f, self.p)
 
     def power(self, a: Polynomial, exponent: int) -> Polynomial:
         if exponent < 0:
