@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lattice Reduction v1</title>
+<title>Lattice Reduction v2</title>
 <style>
 :root {
   --bg: #fafaf7; --panel: #ffffff; --ink: #1d1d1f; --muted: #6b6b70;
@@ -44,7 +44,12 @@ main { display: flex; flex-wrap: wrap; gap: 16px; padding: 16px; align-items: fl
 .brk { border-left: 2px solid var(--ink); border-right: 2px solid var(--ink); }
 .ops { margin-top: 14px; display: grid; gap: 8px; }
 .ops .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.colbtn { min-width: 46px; font-weight: 600; }
+.mat th, .mat td.cell { cursor: pointer; }
+.mat .sel { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.mat.choosing td.cell:not(.sel):hover, .mat.choosing th:not(.sel):hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.opbtn { min-width: 64px; font-weight: 650; font-size: 20px; }
+.picbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.picbar input[type=range] { width: 180px; }
 .k { width: 3.2em; font: inherit; font-size: 17px; padding: 5px 6px; border-radius: 8px;
   border: 1px solid var(--line); background: var(--panel); color: var(--ink); text-align: center; }
 .measures { min-width: 250px; }
@@ -67,7 +72,7 @@ canvas { display: block; border-radius: 10px; background: var(--bg); touch-actio
 </head>
 <body>
 <header>
-  <h1>Lattice Reduction <span class="ver">v1</span></h1>
+  <h1>Lattice Reduction <span class="ver">v2</span></h1>
   <span class="seg"><span class="lbl">size</span><span id="sizes" class="seg"></span></span>
   <button id="newBtn">New matrix</button>
   <button id="restartBtn">Restart</button>
@@ -79,14 +84,12 @@ canvas { display: block; border-radius: 10px; background: var(--bg); touch-actio
   <div class="card">
     <table class="mat" id="matrix"></table>
     <div class="ops">
-      <div class="row"><span class="lbl">change column</span><span id="tgtBtns" class="seg"></span></div>
-      <div class="row"><span class="lbl">using column</span><span id="srcBtns" class="seg"></span>
-        <span class="lbl" style="margin-left:10px">times</span><input id="kIn" class="k" type="number" min="1" value="1"></div>
       <div class="row">
-        <button id="addBtn">+ add</button>
-        <button id="subBtn">&minus; subtract</button>
-        <span id="opText" class="note"></span>
+        <button id="addBtn" class="opbtn">+=</button>
+        <button id="subBtn" class="opbtn">&minus;=</button>
+        <span class="lbl" style="margin-left:10px">times</span><input id="kIn" class="k" type="number" min="1" value="1">
       </div>
+      <div id="opText" class="note"></div>
     </div>
   </div>
 
@@ -103,6 +106,10 @@ canvas { display: block; border-radius: 10px; background: var(--bg); touch-actio
   </div>
 
   <div class="card" id="picCard">
+    <div class="picbar">
+      <button id="zoomIn" title="zoom in">+</button><button id="zoomOut" title="zoom out">&minus;</button><button id="zoomFit">Fit</button>
+      <span class="lbl" style="margin-left:8px">dots within</span><input id="distIn" type="range" min="0" max="100" value="100"><span id="distOut" class="lbl"></span>
+    </div>
     <canvas id="pic" width="520" height="460"></canvas>
     <div class="note" id="picNote"></div>
   </div>
@@ -291,23 +298,32 @@ function badBasis(n) {
 
 // ---------- state ----------
 const COLORS = () => [1, 2, 3, 4, 5, 6].map(i => getComputedStyle(document.documentElement).getPropertyValue('--c' + i).trim());
-let n = 2, start, B, hist = [], best = null, showBest = false, tgt = 0, src = 1;
-let yaw = 0.6, pitch = 0.35;
+let n = 2, start, B, hist = [], best = null, showBest = false, tgt = null, pend = 0;
+let yaw = 0.6, pitch = 0.35, zoom = 1, panX = 0, panY = 0;
+const distFrac = { 2: 1, 3: 0.35 };
 
 function newRound(size) {
   if (size) n = size;
   start = badBasis(n); B = copyB(start); hist = []; best = null; showBest = false;
-  tgt = 0; src = 1;
+  tgt = null; pend = 0; zoom = 1; panX = panY = 0;
+  document.getElementById('distIn').value = Math.round(distFrac[n] * 100);
   setTimeout(() => { best = bestBasis(start); render(); }, 0);
   render();
 }
-function applyOp(sign) {
+function applyOp(sign, src) {
   let k = Math.abs(parseInt(document.getElementById('kIn').value, 10) || 1);
-  if (tgt === src) return;
+  if (tgt === null || tgt === src) return;
   const m = sign * k;
   B[tgt] = B[tgt].map((x, t) => x + m * B[src][t]);
   hist.push({ i: tgt, j: src, m, B: copyB(B), h: hadamard(B) });
+  pend = 0;   // the changed column stays selected for the next move
   render();
+}
+// Click a column: choose it to change; after += or -=, click the column to use.
+function clickColumn(c) {
+  if (pend && tgt !== null && c !== tgt) { applyOp(pend, c); return; }
+  if (pend && c === tgt) { pend = 0; render(); return; }
+  tgt = tgt === c ? null : c; pend = 0; render();
 }
 function undo() { hist.pop(); B = copyB(hist.length ? hist[hist.length - 1].B : start); render(); }
 function rewind(len) { hist = hist.slice(0, len); B = copyB(len ? hist[len - 1].B : start); render(); }
@@ -316,18 +332,18 @@ function rewind(len) { hist = hist.slice(0, len); B = copyB(len ? hist[len - 1].
 const fmt = (x, d = 3) => (Math.abs(x) >= 1e4 ? x.toExponential(2) : x.toFixed(d));
 function matrixHTML(M, cols, withHeads) {
   const sz = M.length;
+  const sel = c => (withHeads && c === tgt ? ' sel' : '');
   let h = '';
   if (withHeads) {
-    h += '<tr>' + M.map((_, c) => `<th style="color:${cols[c]}">b<sub>${c + 1}</sub></th>`).join('') + '</tr>';
+    h += '<tr>' + M.map((_, c) => `<th class="${sel(c)}" data-col="${c}" style="color:${cols[c]}">b<sub>${c + 1}</sub></th>`).join('') + '</tr>';
   }
   for (let r = 0; r < sz; r++) {
     h += '<tr>' + M.map((col, c) => {
-      const cls = (c === 0 ? 'brk ' : '') + '';
       const style = (c === 0 ? 'border-left:2px solid var(--ink);' : '') + (c === sz - 1 ? 'border-right:2px solid var(--ink);' : '') + `color:${cols[c]}`;
-      return `<td style="${style}">${col[r]}</td>`;
+      return withHeads ? `<td class="cell${sel(c)}" data-col="${c}" style="${style}">${col[r]}</td>` : `<td style="${style}">${col[r]}</td>`;
     }).join('') + '</tr>';
   }
-  if (withHeads) h += '<tr>' + M.map(col => `<td class="len">|b| = ${fmt(norm(col), 2)}</td>`).join('') + '</tr>';
+  if (withHeads) h += '<tr>' + M.map((col, c) => `<td class="len${sel(c)}" data-col="${c}">|b| = ${fmt(norm(col), 2)}</td>`).join('') + '</tr>';
   return h;
 }
 function measuresHTML(M) {
@@ -343,16 +359,17 @@ function render() {
   const cols = COLORS();
   document.getElementById('sizes').innerHTML = [2, 3, 4, 5, 6].map(s =>
     `<button class="${s === n ? 'on' : ''}" data-size="${s}">${s}&times;${s}</button>`).join('');
-  document.getElementById('matrix').innerHTML = matrixHTML(B, cols, true);
-  const btns = sel => B.map((_, c) =>
-    `<button class="colbtn ${c === sel ? 'on' : ''}" data-c="${c}" style="${c === sel ? '' : 'color:' + cols[c]}">b${c + 1}</button>`).join('');
-  document.getElementById('tgtBtns').innerHTML = btns(tgt);
-  document.getElementById('srcBtns').innerHTML = btns(src);
+  const mt = document.getElementById('matrix');
+  mt.innerHTML = matrixHTML(B, cols, true);
+  mt.classList.toggle('choosing', !!pend);
   const k = Math.abs(parseInt(document.getElementById('kIn').value, 10) || 1);
   const kk = k === 1 ? '' : k + '·';
-  document.getElementById('opText').textContent = tgt === src ? 'pick two different columns'
-    : `b${tgt + 1} ← b${tgt + 1} ± ${kk}b${src + 1}`;
-  document.getElementById('addBtn').disabled = document.getElementById('subBtn').disabled = tgt === src;
+  const addB = document.getElementById('addBtn'), subB = document.getElementById('subBtn');
+  addB.disabled = subB.disabled = tgt === null;
+  addB.classList.toggle('on', pend === 1); subB.classList.toggle('on', pend === -1);
+  document.getElementById('opText').textContent = tgt === null ? 'Click a column to choose the one to change.'
+    : !pend ? `b${tgt + 1} chosen. Click += or −=, then the column to use.`
+    : `b${tgt + 1} ${pend > 0 ? '+=' : '−='} ${kk}?   Click the column to use.`;
   document.getElementById('undoBtn').disabled = document.getElementById('restartBtn').disabled = hist.length === 0;
 
   const h = hadamard(B);
@@ -392,6 +409,31 @@ function render() {
 }
 
 // ---------- picture ----------
+// All lattice points v with |v| <= r, from a reduced basis R (list of columns). null if too many.
+function ballPoints(R, r, cap = 40000) {
+  const d = R.length;
+  const A = Array.from({ length: d }, (_, i) => R.map(col => col[i]).concat(Array.from({ length: d }, (_, j) => (i === j ? 1 : 0))));
+  for (let c = 0; c < d; c++) {
+    let p = c; for (let i = c + 1; i < d; i++) if (Math.abs(A[i][c]) > Math.abs(A[p][c])) p = i;
+    [A[c], A[p]] = [A[p], A[c]];
+    const v = A[c][c]; A[c] = A[c].map(x => x / v);
+    for (let i = 0; i < d; i++) if (i !== c) { const m = A[i][c]; A[i] = A[i].map((x, t) => x - m * A[c][t]); }
+  }
+  const inv = A.map(row => row.slice(d));            // inv[i] = row i of R^-1
+  const bnd = inv.map(row => Math.floor(r * norm(row) + 1e-9));
+  if (bnd.reduce((s, b) => s * (2 * b + 1), 1) > cap * 8) return null;
+  const out = [], co = bnd.map(b => -b);
+  while (true) {
+    const v = new Array(d).fill(0);
+    for (let i = 0; i < d; i++) for (let t = 0; t < d; t++) v[t] += co[i] * R[i][t];
+    if (dot(v, v) <= r * r + 1e-9) { out.push(v); if (out.length > cap) return null; }
+    let i = 0;
+    while (i < d && co[i] === bnd[i]) { co[i] = -bnd[i]; i++; }
+    if (i === d) break;
+    co[i]++;
+  }
+  return out;
+}
 const cv = document.getElementById('pic'), ctx = cv.getContext('2d');
 function setupCanvas() {
   const w = Math.min(560, window.innerWidth - 64), hgt = Math.round(w * 0.88);
@@ -421,32 +463,33 @@ function draw() {
   const cols = COLORS();
   const ghostB = showBest && best ? best.basis : null;
   if (n === 2) {
-    note.textContent = 'Dots: the lattice. It never changes; only the basis does. Shaded: the fundamental parallelogram, area = |det|.';
+    note.textContent = 'Scroll or +/− to zoom, drag to move. Dots: the lattice. It never changes; only the basis does. Shaded: the fundamental parallelogram, area = |det|.';
     const pts = [[0, 0], B[0], B[1], [B[0][0] + B[1][0], B[0][1] + B[1][1]]];
     if (ghostB) pts.push(ghostB[0], ghostB[1], [ghostB[0][0] + ghostB[1][0], ghostB[0][1] + ghostB[1][1]]);
     let x0 = Math.min(...pts.map(p => p[0])), x1 = Math.max(...pts.map(p => p[0]));
     let y0 = Math.min(...pts.map(p => p[1])), y1 = Math.max(...pts.map(p => p[1]));
-    const pad = 30, sc = Math.min((W - 2 * pad) / Math.max(x1 - x0, 1), (H - 2 * pad) / Math.max(y1 - y0, 1));
+    const pad = 30, sc = zoom * Math.min((W - 2 * pad) / Math.max(x1 - x0, 1), (H - 2 * pad) / Math.max(y1 - y0, 1));
     const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-    const X = x => W / 2 + (x - cx) * sc, Y = y => H / 2 - (y - cy) * sc;
+    const X = x => W / 2 + panX + (x - cx) * sc, Y = y => H / 2 + panY - (y - cy) * sc;
+    const wx = px => (px - W / 2 - panX) / sc + cx, wy = py => cy - (py - H / 2 - panY) / sc;
+    const Rmax = Math.max(...[[0, 0], [W, 0], [0, H], [W, H]].map(([px, py]) => Math.hypot(wx(px), wy(py))));
+    const f = +document.getElementById('distIn').value / 100, rDots = f * Rmax;
+    document.getElementById('distOut').textContent = f >= 1 ? 'all in view' : `|v| ≤ ${rDots.toFixed(1)}`;
     // axes
     ctx.strokeStyle = line; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(0, Y(0)); ctx.lineTo(W, Y(0)); ctx.moveTo(X(0), 0); ctx.lineTo(X(0), H); ctx.stroke();
     // lattice dots, enumerated over a reduced basis
     const R = best ? best.basis : greedy(lll(B));
-    const det = R[0][0] * R[1][1] - R[1][0] * R[0][1];
     const minLen = Math.min(norm(R[0]), norm(R[1])) * sc;
-    if (minLen >= 5) {
-      const corners = [[cx - W / 2 / sc, cy - H / 2 / sc], [cx + W / 2 / sc, cy - H / 2 / sc], [cx - W / 2 / sc, cy + H / 2 / sc], [cx + W / 2 / sc, cy + H / 2 / sc]];
-      const co = corners.map(([x, y]) => [(x * R[1][1] - y * R[1][0]) / det, (R[0][0] * y - R[0][1] * x) / det]);
-      const a0 = Math.floor(Math.min(...co.map(c => c[0]))) - 1, a1 = Math.ceil(Math.max(...co.map(c => c[0]))) + 1;
-      const b0 = Math.floor(Math.min(...co.map(c => c[1]))) - 1, b1 = Math.ceil(Math.max(...co.map(c => c[1]))) + 1;
+    const pts2 = minLen >= 4 ? ballPoints(R, rDots) : null;
+    if (pts2) {
       ctx.fillStyle = muted;
-      if ((a1 - a0) * (b1 - b0) < 60000) for (let a = a0; a <= a1; a++) for (let b = b0; b <= b1; b++) {
-        const px = X(a * R[0][0] + b * R[1][0]), py = Y(a * R[0][1] + b * R[1][1]);
+      for (const v of pts2) {
+        const px = X(v[0]), py = Y(v[1]);
         if (px > -5 && px < W + 5 && py > -5 && py < H + 5) { ctx.beginPath(); ctx.arc(px, py, Math.min(3, minLen / 5), 0, 7); ctx.fill(); }
       }
-    } else note.textContent = 'The lattice points are too close together to draw at this zoom. Shaded: the fundamental parallelogram, area = |det|.';
+      if (f < 1) { ctx.strokeStyle = line; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.arc(X(0), Y(0), rDots * sc, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+    } else note.textContent = 'Zoom in to see the lattice points (they are too close together here). Shaded: the fundamental parallelogram, area = |det|.';
     const para = (M, fill, stroke, dashed) => {
       ctx.beginPath(); ctx.moveTo(X(0), Y(0)); ctx.lineTo(X(M[0][0]), Y(M[0][1]));
       ctx.lineTo(X(M[0][0] + M[1][0]), Y(M[0][1] + M[1][1])); ctx.lineTo(X(M[1][0]), Y(M[1][1])); ctx.closePath();
@@ -461,14 +504,14 @@ function draw() {
     return;
   }
   // n === 3: orthographic projection, drag to rotate
-  note.textContent = 'Drag to rotate. Dots: lattice points near the origin (the same whatever basis you have). Shaded: the fundamental box, volume = |det|.';
+  note.textContent = 'Drag to rotate, scroll or +/− to zoom. Dots: lattice points within the chosen distance of the origin, fainter when farther (the same whatever basis you have). Shaded: the fundamental box, volume = |det|.';
   const cy_ = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
   const rot = ([x, y, z]) => { const x1 = cy_ * x + sy * y, y1 = -sy * x + cy_ * y; return [x1, cp * z - sp * y1, sp * z + cp * y1]; };
   const corner = (M, a, b, c) => [0, 1, 2].map(t => a * M[0][t] + b * M[1][t] + c * M[2][t]);
   const boxPts = M => { const ps = []; for (const a of [0, 1]) for (const b of [0, 1]) for (const c of [0, 1]) ps.push(corner(M, a, b, c)); return ps; };
   let all = boxPts(B); if (ghostB) all = all.concat(boxPts(ghostB));
   const rad = Math.max(...all.map(norm), 1);
-  const sc = Math.min(W, H) / 2 / rad * 0.9;
+  const sc = zoom * Math.min(W, H) / 2 / rad * 0.9;
   const P = p => { const r = rot(p); return [W / 2 + r[0] * sc, H / 2 - r[1] * sc, r[2]]; };
   // axes
   ctx.strokeStyle = line; ctx.lineWidth = 1;
@@ -478,12 +521,19 @@ function draw() {
   }
   // lattice points near the origin, from the reduced basis
   const R = best ? best.basis : greedy(lll(B));
-  const lp = [];
-  for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) lp.push(P(corner(R, a, b, c)));
-  lp.sort((u, v) => u[2] - v[2]);
-  ctx.fillStyle = muted;
-  for (const p of lp) { ctx.globalAlpha = 0.85; ctx.beginPath(); ctx.arc(p[0], p[1], 3.5, 0, 7); ctx.fill(); }
-  ctx.globalAlpha = 1;
+  const f = +document.getElementById('distIn').value / 100, rDots = f * 1.5 * rad;
+  document.getElementById('distOut').textContent = `|v| ≤ ${rDots.toFixed(1)}`;
+  const raw = ballPoints(R, rDots);
+  if (raw) {
+    const lp = raw.map(v => { const p = P(v); p.push(norm(v)); return p; });
+    lp.sort((u, v) => u[2] - v[2]);
+    ctx.fillStyle = muted;
+    for (const p of lp) {
+      ctx.globalAlpha = rDots > 0 ? 0.08 + 0.82 * Math.pow(1 - p[3] / rDots, 1.5) : 0.9;
+      ctx.beginPath(); ctx.arc(p[0], p[1], 3, 0, 7); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  } else note.textContent = 'Too many lattice points at this distance; move the slider down. Drag to rotate, scroll or +/− to zoom.';
   const edges = M => {
     const segs = [];
     for (let i = 0; i < 3; i++) for (const a of [0, 1]) for (const b of [0, 1]) {
@@ -519,21 +569,38 @@ function draw() {
 
 // ---------- events ----------
 document.getElementById('sizes').addEventListener('click', e => { const s = e.target.closest('[data-size]'); if (s) newRound(+s.dataset.size); });
-document.getElementById('tgtBtns').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) { tgt = +b.dataset.c; if (src === tgt) src = (tgt + 1) % n; render(); } });
-document.getElementById('srcBtns').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) { src = +b.dataset.c; render(); } });
+document.getElementById('matrix').addEventListener('click', e => { const c = e.target.closest('[data-col]'); if (c) clickColumn(+c.dataset.col); });
 document.getElementById('kIn').addEventListener('input', render);
-document.getElementById('addBtn').onclick = () => applyOp(1);
-document.getElementById('subBtn').onclick = () => applyOp(-1);
+document.getElementById('addBtn').onclick = () => { pend = pend === 1 ? 0 : 1; render(); };
+document.getElementById('subBtn').onclick = () => { pend = pend === -1 ? 0 : -1; render(); };
+document.getElementById('distIn').addEventListener('input', draw);
+function zoomBy(fac, sx, sy) {
+  const W = parseFloat(cv.style.width), H = parseFloat(cv.style.height);
+  const nz = Math.max(0.05, Math.min(200, zoom * fac)), r = nz / zoom;
+  if (n === 2 && sx !== undefined) { panX = sx - W / 2 - (sx - W / 2 - panX) * r; panY = sy - H / 2 - (sy - H / 2 - panY) * r; }
+  else { panX *= r; panY *= r; }
+  zoom = nz; draw();
+}
+document.getElementById('zoomIn').onclick = () => zoomBy(1.4);
+document.getElementById('zoomOut').onclick = () => zoomBy(1 / 1.4);
+document.getElementById('zoomFit').onclick = () => { zoom = 1; panX = panY = 0; draw(); };
+cv.addEventListener('wheel', e => {
+  e.preventDefault();
+  const b = cv.getBoundingClientRect();
+  zoomBy(Math.exp(-e.deltaY * 0.0015), e.clientX - b.left, e.clientY - b.top);
+}, { passive: false });
 document.getElementById('undoBtn').onclick = undo;
 document.getElementById('restartBtn').onclick = () => rewind(0);
 document.getElementById('newBtn').onclick = () => newRound();
 document.getElementById('bestBtn').onclick = () => { showBest = !showBest; render(); };
 document.getElementById('chips').addEventListener('click', e => { const c = e.target.closest('[data-len]'); if (c) rewind(+c.dataset.len); });
 let drag = null;
-cv.addEventListener('pointerdown', e => { if (n === 3) { drag = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); } });
+cv.addEventListener('pointerdown', e => { drag = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); });
 cv.addEventListener('pointermove', e => {
   if (!drag) return;
-  yaw += (e.clientX - drag[0]) * 0.01; pitch = Math.max(-1.5, Math.min(1.5, pitch + (e.clientY - drag[1]) * 0.01));
+  const dx = e.clientX - drag[0], dy = e.clientY - drag[1];
+  if (n === 3) { yaw += dx * 0.01; pitch = Math.max(-1.5, Math.min(1.5, pitch + dy * 0.01)); }
+  else { panX += dx; panY += dy; }
   drag = [e.clientX, e.clientY]; draw();
 });
 cv.addEventListener('pointerup', () => { drag = null; });
