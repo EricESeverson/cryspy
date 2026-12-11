@@ -1,0 +1,103 @@
+quadratic_sieve solves 130-bit
+factoring.factor_quadratic_sieve
+
+factor_quadratic_sieve(78170135...52887507 (39 digits)) = 23859185906479489051   [130 bits, 341 s with the profiler on]
+        hits    %  cryspy.factoring.factor_quadratic_sieve
+                   def factor_quadratic_sieve(n: int, B: int | None = None) -> int | None:
+           1    0      if n % 2 == 0:
+           1    0      if is_prime(n):
+           1    0      if B is None:
+           1    0          B = int(L(n) ** 0.5)
+           1    1      primes = wheel_primes(n, max(B, MIN_B))
+           1   99      return factor_with_relations(n, primes, sieve_candidates(n, primes))
+
+        hits    %  cryspy.factoring.L
+                   def L(x: int) -> float:
+           1   67      ln_x = math.log(x)
+           1   33      return math.exp(math.sqrt(ln_x * math.log(ln_x)))
+
+        hits    %  cryspy.factoring.factor_from_relations
+                   def factor_from_relations(n: int, relations: list[tuple[int, list[int]]],
+           1   97      for used in find_squares(relations):
+           1    0          X, total = 1, [0] * len(primes)
+         515    0          for i in used:
+         514    0              x, e = relations[i]
+         514    0              X = X * x % n
+         514    2              total = [a + b for a, b in zip(total, e)]
+           1    0          Y = 1
+       1,291    0          for q, t in zip(primes, total):
+       1,290    0              Y = Y * pow(q, t // 2, n) % n
+           1    0          d = gcd(X - Y, n)
+           1    0          if 1 < d < n:
+           1    0              return d
+
+        hits    %  cryspy.factoring.factor_with_relations
+                   def factor_with_relations(n: int, primes: list[int], candidates) -> int | None:
+       1,291    0      for q in primes:
+       1,290    0          if n % q == 0 and q < n:
+           1    0      relations = []
+           1    0      need = len(primes) + 10              # pi(B), plus a little
+      57,958   85      for x, v in candidates:
+      57,958   15          e = is_smooth(v, primes) if v > 0 else None
+      57,958    0          if e is None:
+      56,658    0              continue
+       1,300    0          relations.append((x, e))
+       1,300    0          if len(relations) >= need:
+           1    0              d = factor_from_relations(n, relations, primes)
+           1    0              if d is not None:
+           1    0                  return d
+
+        hits    %  cryspy.factoring.find_squares
+                   def find_squares(relations: list[tuple[int, list[int]]]):
+           1    0      pivots = {}                          # column -> (odd places, which relations)
+       1,225    0      for i, (_, e) in enumerate(relations):
+       1,225   11          odd = {j for j, a in enumerate(e) if a % 2}
+       1,225    0          used = {i}
+      31,677    1          while odd:
+      31,676   10              j = max(odd)
+      31,676    1              if j not in pivots:
+       1,224    0                  pivots[j] = (odd, used)
+       1,224    0                  break
+      30,452   25              odd = odd ^ pivots[j][0]
+      30,452   53              used = used ^ pivots[j][1]
+                           else:
+           1    0              yield used                   # these relations multiply to a square
+
+        hits    %  cryspy.factoring.is_smooth
+                   def is_smooth(a: int, primes: list[int]) -> list[int] | None:
+      57,958    0      exponents = []
+  74,823,778   23      for q in primes:
+  74,765,820   24          e = 0
+  75,280,886   27          while a % q == 0:
+     515,066    0              a //= q
+     515,066    0              e += 1
+  74,765,820   25          exponents.append(e)
+      57,958    0      if a == 1:
+       1,300    0          return exponents
+      56,658    0      return None
+
+        hits    %  cryspy.factoring.sieve_candidates
+                   def sieve_candidates(n: int, primes: list[int], width: int = 100000):
+           1    0      roots = {q: square_roots_mod(n, q) for q in primes}
+           1    0      slack = 2 * math.log(primes[-1])     # room for prime powers we skip
+           1    0      start = isqrt(n) + 1
+       1,498    0      while True:
+       1,498    1          logs = [0.0] * width             # logs[i] is for x = start + i
+   1,933,918    0          for q in primes:
+   5,795,762    0              for r in roots[q]:
+ 442,591,571   30                  for i in range((r - start) % q, width, q):
+ 438,728,229   34                      logs[i] += math.log(q)
+ 149,732,750   10          for i in range(width):
+ 149,731,253   10              x = start + i
+ 149,731,253   15              if logs[i] > math.log(x * x - n) - slack:
+      57,958    0                  yield x, x * x - n
+       1,497    0          start += width
+
+        hits    %  cryspy.factoring.square_roots_mod
+                   def square_roots_mod(n: int, q: int) -> list[int]:
+       3,830  100      return [r for r in range(q) if r * r % q == n % q]
+
+        hits    %  cryspy.factoring.wheel_primes
+                   def wheel_primes(n: int, B: int) -> list[int]:
+           1  100      return [q for q in primes_under(B) if square_roots_mod(n, q)]
+
