@@ -230,7 +230,10 @@ def run(f, args, time_limit=1.0):
         answer, status = f"raised {type(e).__name__}", "error"
     finally:
         if alarm:
-            signal.setitimer(signal.ITIMER_REAL, 0)
+            try:
+                signal.setitimer(signal.ITIMER_REAL, 0)
+            except TooSlow:     # the alarm went off just as f finished
+                signal.setitimer(signal.ITIMER_REAL, 0)
             signal.signal(signal.SIGALRM, old)
     seconds = time.perf_counter() - start
     if status == "ok" and seconds > time_limit:
