@@ -7,8 +7,8 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from prng import (blum_blum_shub, chacha20, chacha20_block, find_period,
-                  hash_based_generator, linear_feedback_shift_register,
-                  mersenne_twister)
+                  hash_based_generator, linear_feedback_shift_register, 
+                  linear_congruential_generator, mersenne_twister)
 
 
 def test_lfsr_maximal_period():
@@ -81,8 +81,11 @@ def test_find_period_with_tail():
 
 def test_find_period_on_an_lcg():
     # Brandon's notebook example: a = 5, c = 3, m = 2^10 has full period 1024.
-    x, values = 1, []
-    for _ in range(3000):
-        x = (5 * x + 3) % 2**10
-        values.append(x)
+    values = linear_congruential_generator(
+        seed=1,
+        a=5,
+        c=3,
+        m=2**10,
+        n=3000
+    )
     assert find_period(values) == (0, 1024)
