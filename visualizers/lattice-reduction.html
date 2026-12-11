@@ -1,0 +1,656 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lattice Reduction v3</title>
+<style>
+:root {
+  --bg: #fafaf7; --panel: #ffffff; --ink: #1d1d1f; --muted: #6b6b70;
+  --line: #d9d9de; --accent: #2f6fdf; --accent-ink: #ffffff; --good: #1d8a4a;
+  --ghost: #8a8a90; --chip: #eef0f4;
+  --c1: #d1453b; --c2: #2f6fdf; --c3: #1d8a4a; --c4: #b0751a; --c5: #8a4fc7; --c6: #0f8a8a;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #16171a; --panel: #1f2024; --ink: #ececf0; --muted: #a0a0a8;
+    --line: #3a3b41; --accent: #5b8ff0; --accent-ink: #0d0d10; --good: #4cc27c;
+    --ghost: #9a9aa2; --chip: #2a2c31;
+    --c1: #ef6b60; --c2: #6f9bf5; --c3: #4cc27c; --c4: #e0a24a; --c5: #b48ae8; --c6: #3fc0c0;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 18px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+  padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
+header h1 { font-size: 20px; margin: 0 12px 0 0; font-weight: 650; }
+.ver { color: var(--muted); font-weight: 400; font-size: 15px; }
+button { font: inherit; font-size: 17px; padding: 6px 12px; border-radius: 8px;
+  border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+button:disabled { opacity: .4; cursor: default; }
+.seg { display: inline-flex; gap: 4px; align-items: center; }
+.lbl { color: var(--muted); font-size: 15px; margin-right: 4px; }
+main { display: flex; flex-wrap: wrap; gap: 16px; padding: 16px; align-items: flex-start; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+.mat { border-collapse: collapse; font: 26px/1.25 ui-monospace, "SF Mono", Menlo, monospace; }
+.mat td { text-align: right; padding: 2px 12px; min-width: 2.6em; }
+.mat th { font: 600 17px system-ui, sans-serif; padding: 2px 8px 6px; }
+.mat td.len { font: 14px system-ui, sans-serif; color: var(--muted); padding-top: 8px; }
+.mat.small { font-size: 19px; }
+.mat.small th { font-size: 14px; }
+.brk { border-left: 2px solid var(--ink); border-right: 2px solid var(--ink); }
+.ops { margin-top: 14px; display: grid; gap: 8px; }
+.ops .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.mat th, .mat td.cell { cursor: pointer; }
+.mat .sel { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.mat.choosing td.cell:not(.sel):hover, .mat.choosing th:not(.sel):hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.opbtn { min-width: 64px; font-weight: 650; font-size: 20px; }
+.picbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.picbar input[type=range] { width: 180px; }
+.k { width: 3.2em; font: inherit; font-size: 17px; padding: 5px 6px; border-radius: 8px;
+  border: 1px solid var(--line); background: var(--panel); color: var(--ink); text-align: center; }
+.measures { min-width: 250px; }
+.measures .big { font-size: 40px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.measures table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.measures td { padding: 3px 8px 3px 0; }
+.measures td:first-child { color: var(--muted); }
+.note { color: var(--muted); font-size: 15px; max-width: 30em; }
+.win { color: var(--good); font-weight: 600; }
+canvas { display: block; border-radius: 10px; background: var(--bg); touch-action: none; }
+#history { padding: 0 16px 20px; }
+#chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.chip { font: 15px ui-monospace, Menlo, monospace; background: var(--chip); border: 1px solid var(--line);
+  border-radius: 6px; padding: 3px 8px; cursor: pointer; color: var(--ink); }
+.chip.start { font-family: system-ui, sans-serif; }
+.chip.cur { border-color: var(--accent); }
+.chip .h { color: var(--muted); margin-left: 6px; }
+#bestBox[hidden], #enterCard[hidden] { display: none; }
+#enterCard { margin: 16px 16px 0; }
+#enterTxt { font: 20px/1.4 ui-monospace, Menlo, monospace; width: 18em; max-width: 100%; height: 7.5em;
+  padding: 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.err { color: var(--c1); font-size: 15px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Lattice Reduction <span class="ver">v3</span></h1>
+  <span class="seg"><span class="lbl">size</span><span id="sizes" class="seg"></span></span>
+  <button id="newBtn">New matrix</button>
+  <button id="enterBtn">Enter basis</button>
+  <button id="restartBtn">Restart</button>
+  <button id="undoBtn">Undo</button>
+  <button id="bestBtn">Show best basis</button>
+</header>
+
+<div class="card" id="enterCard" hidden>
+  <div class="lbl">One basis vector per line, integers separated by spaces or commas. Line 1 becomes b<sub>1</sub>, and so on (2 to 6 vectors).</div>
+  <textarea id="enterTxt" spellcheck="false"></textarea>
+  <div class="row" style="display:flex;gap:8px;align-items:center;margin-top:8px">
+    <button id="enterGo">Start with this basis</button><button id="enterCancel">Cancel</button><span id="enterErr" class="err"></span>
+  </div>
+</div>
+
+<main>
+  <div class="card">
+    <table class="mat" id="matrix"></table>
+    <div class="ops">
+      <div class="row">
+        <button id="addBtn" class="opbtn">+=</button>
+        <button id="subBtn" class="opbtn">&minus;=</button>
+        <span class="lbl" style="margin-left:10px">times</span><input id="kIn" class="k" type="number" min="1" value="1">
+      </div>
+      <div id="opText" class="note"></div>
+    </div>
+  </div>
+
+  <div class="card measures">
+    <div class="lbl">Hadamard ratio</div>
+    <div class="big" id="hNow"></div>
+    <table id="mTable"></table>
+    <div id="winMsg" style="margin-top:8px"></div>
+    <div id="bestBox" hidden style="margin-top:14px">
+      <div class="lbl" id="bestTitle"></div>
+      <table class="mat small" id="bestMatrix"></table>
+      <table id="bestTable" style="margin-top:6px"></table>
+    </div>
+  </div>
+
+  <div class="card" id="picCard">
+    <div class="picbar">
+      <button id="zoomIn" title="zoom in">+</button><button id="zoomOut" title="zoom out">&minus;</button><button id="zoomFit">Fit</button>
+      <span class="lbl" style="margin-left:8px">dots within</span><input id="distIn" type="range" min="0" max="100" value="100"><span id="distOut" class="lbl"></span>
+    </div>
+    <canvas id="pic" width="520" height="460"></canvas>
+    <div class="note" id="picNote"></div>
+  </div>
+</main>
+
+<section id="history">
+  <span class="lbl">history</span>
+  <div id="chips"></div>
+</section>
+
+<script>
+// MATH-BEGIN
+const dot = (x, y) => x.reduce((s, xi, i) => s + xi * y[i], 0);
+const norm = v => Math.sqrt(dot(v, v));
+const copyB = B => B.map(c => c.slice());
+
+// Exact integer determinant (Bareiss, BigInt). B is a list of columns.
+function detBig(B) {
+  const n = B.length;
+  const M = [];
+  for (let r = 0; r < n; r++) { M.push([]); for (let c = 0; c < n; c++) M[r].push(BigInt(B[c][r])); }
+  let sign = 1n, prev = 1n;
+  for (let k = 0; k < n - 1; k++) {
+    if (M[k][k] === 0n) {
+      let p = k + 1;
+      while (p < n && M[p][k] === 0n) p++;
+      if (p === n) return 0n;
+      [M[k], M[p]] = [M[p], M[k]]; sign = -sign;
+    }
+    for (let i = k + 1; i < n; i++)
+      for (let j = k + 1; j < n; j++)
+        M[i][j] = (M[i][j] * M[k][k] - M[i][k] * M[k][j]) / prev;
+    prev = M[k][k];
+  }
+  return sign * M[n - 1][n - 1];
+}
+const absDet = B => { const d = detBig(B); return Number(d < 0n ? -d : d); };
+
+// Hadamard ratio (HPS 7.4): ( |det B| / (|b1| ... |bn|) )^(1/n), between 0 and 1.
+function logNormProd(B) { return B.reduce((s, c) => s + Math.log(norm(c)), 0); }
+function hadamard(B) {
+  const D = absDet(B);
+  if (D === 0) return 0;
+  return Math.exp((Math.log(D) - logNormProd(B)) / B.length);
+}
+
+// LLL on the columns (floating Gram-Schmidt; fine for these small entries).
+function lll(B0, delta = 0.99) {
+  const b = copyB(B0), n = b.length;
+  let bs, mu, Bn;
+  function gs() {
+    bs = []; mu = []; Bn = [];
+    for (let i = 0; i < n; i++) {
+      const v = b[i].slice(); mu.push(new Array(n).fill(0));
+      for (let j = 0; j < i; j++) {
+        mu[i][j] = dot(b[i], bs[j]) / Bn[j];
+        for (let t = 0; t < v.length; t++) v[t] -= mu[i][j] * bs[j][t];
+      }
+      bs.push(v); Bn.push(dot(v, v));
+    }
+  }
+  gs();
+  let k = 1, guard = 0;
+  while (k < n && guard++ < 100000) {
+    for (let j = k - 1; j >= 0; j--) {
+      const q = Math.round(mu[k][j]);
+      if (q !== 0) { for (let t = 0; t < n; t++) b[k][t] -= q * b[j][t]; gs(); }
+    }
+    if (Bn[k] >= (delta - mu[k][k - 1] ** 2) * Bn[k - 1]) k++;
+    else { [b[k], b[k - 1]] = [b[k - 1], b[k]]; gs(); k = Math.max(k - 1, 1); }
+  }
+  return b;
+}
+
+// Keep replacing a column by column +- other column while that makes it shorter.
+function greedy(B0) {
+  const b = copyB(B0), n = b.length;
+  let improved = true;
+  while (improved) {
+    improved = false;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      if (i === j) continue;
+      for (const s of [1, -1]) {
+        const v = b[i].map((x, t) => x + s * b[j][t]);
+        if (dot(v, v) < dot(b[i], b[i])) { b[i] = v; improved = true; }
+      }
+    }
+  }
+  return b;
+}
+
+function tidy(B) {
+  // shortest column first; first nonzero entry of each column positive
+  const b = copyB(B).sort((x, y) => dot(x, x) - dot(y, y));
+  return b.map(c => { const f = c.find(x => x !== 0); return f < 0 ? c.map(x => -x) : c; });
+}
+
+// The basis with the smallest product of column lengths (= largest Hadamard ratio).
+// n <= 4: search all lattice vectors with coefficients in [-R, R] over the LLL basis.
+// n >= 5: LLL, then the greedy pass.
+function bestBasis(B) {
+  const n = B.length, D = absDet(B);
+  const L = greedy(lll(B));
+  if (n >= 5) return { basis: tidy(L), method: "LLL" };
+  const R = { 2: 5, 3: 3, 4: 2 }[n];
+  const cands = [];
+  const coef = new Array(n).fill(-R);
+  while (true) {
+    const firstNZ = coef.find(c => c !== 0);
+    if (firstNZ !== undefined && firstNZ > 0) {
+      const v = new Array(n).fill(0);
+      for (let i = 0; i < n; i++) if (coef[i]) for (let t = 0; t < n; t++) v[t] += coef[i] * L[i][t];
+      cands.push({ v, ln: Math.log(norm(v)) });
+    }
+    let i = 0;
+    while (i < n && coef[i] === R) { coef[i] = -R; i++; }
+    if (i === n) break;
+    coef[i]++;
+  }
+  cands.sort((a, b) => a.ln - b.ln);
+  let best = L, bestLog = logNormProd(L);
+  const chosen = [];
+  function independent(vs) {
+    const bs = [];
+    for (const v of vs) {
+      const w = v.slice();
+      for (const u of bs) { const m = dot(v, u) / dot(u, u); for (let t = 0; t < n; t++) w[t] -= m * u[t]; }
+      if (dot(w, w) < 1e-9 * dot(v, v)) return false;
+      bs.push(w);
+    }
+    return true;
+  }
+  function dfs(start, logsum) {
+    if (chosen.length === n) {
+      if (absDet(chosen) === D && logsum < bestLog - 1e-12) { best = chosen.slice(); bestLog = logsum; }
+      return;
+    }
+    const rem = n - chosen.length;
+    for (let i = start; i < cands.length; i++) {
+      if (logsum + rem * cands[i].ln >= bestLog - 1e-12) break;
+      chosen.push(cands[i].v);
+      if (independent(chosen)) dfs(i + 1, logsum + cands[i].ln);
+      chosen.pop();
+    }
+  }
+  dfs(0, 0);
+  return { basis: tidy(best), method: "search" };
+}
+
+// Random start: a nearly orthogonal integer basis, scrambled by column operations.
+const randInt = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+function goodBasis(n) {
+  for (let tries = 0; tries < 1000; tries++) {
+    const B = [];
+    for (let c = 0; c < n; c++) {
+      const col = [];
+      for (let r = 0; r < n; r++) col.push(r === c ? (Math.random() < .5 ? -1 : 1) * randInt(3, 9) : randInt(-2, 2));
+      B.push(col);
+    }
+    if (absDet(B) !== 0 && hadamard(B) >= 0.75) return B;
+  }
+  return Array.from({ length: n }, (_, c) => Array.from({ length: n }, (_, r) => (r === c ? 5 : 0)));
+}
+const TARGET = { 2: 0.3, 3: 0.3, 4: 0.35, 5: 0.4, 6: 0.45 };
+const CAP = 99;
+function badBasis(n) {
+  let fallback = null, fbH = 2;
+  for (let attempt = 0; attempt < 400; attempt++) {
+    const B = goodBasis(n);
+    let steps = 0;
+    for (let tries = 0; tries < 400 && steps < 8 * n; tries++) {
+      const i = randInt(0, n - 1); let j = randInt(0, n - 2); if (j >= i) j++;
+      const k = [1, -1, 2, -2][randInt(0, 3)];
+      const v = B[i].map((x, t) => x + k * B[j][t]);
+      if (Math.max(...v.map(Math.abs)) > CAP) continue;
+      B[i] = v; steps++;
+      const h = hadamard(B);
+      if (steps >= n + 1 && h < TARGET[n]) return B;
+    }
+    const h = hadamard(B);
+    if (h < fbH) { fbH = h; fallback = copyB(B); }
+  }
+  return fallback;
+}
+// MATH-END
+
+// ---------- state ----------
+const COLORS = () => [1, 2, 3, 4, 5, 6].map(i => getComputedStyle(document.documentElement).getPropertyValue('--c' + i).trim());
+let n = 2, start, B, hist = [], best = null, showBest = false, tgt = null, pend = 0;
+let yaw = 0.6, pitch = 0.35, zoom = 1, panX = 0, panY = 0;
+const distFrac = { 2: 1, 3: 0.35 };
+
+function newRound(size, given) {
+  if (size) n = size;
+  start = given ? copyB(given) : badBasis(n); B = copyB(start); hist = []; best = null; showBest = false;
+  tgt = null; pend = 0; zoom = 1; panX = panY = 0;
+  document.getElementById('distIn').value = Math.round(distFrac[n] * 100);
+  setTimeout(() => { best = bestBasis(start); render(); }, 0);
+  render();
+}
+function applyOp(sign, src) {
+  let k = Math.abs(parseInt(document.getElementById('kIn').value, 10) || 1);
+  if (tgt === null || tgt === src) return;
+  const m = sign * k;
+  B[tgt] = B[tgt].map((x, t) => x + m * B[src][t]);
+  hist.push({ i: tgt, j: src, m, B: copyB(B), h: hadamard(B) });
+  pend = 0;   // the changed column stays selected for the next move
+  render();
+}
+// Click a column: choose it to change; after += or -=, click the column to use.
+function clickColumn(c) {
+  if (pend && tgt !== null && c !== tgt) { applyOp(pend, c); return; }
+  if (pend && c === tgt) { pend = 0; render(); return; }
+  tgt = tgt === c ? null : c; pend = 0; render();
+}
+function undo() { hist.pop(); B = copyB(hist.length ? hist[hist.length - 1].B : start); render(); }
+function rewind(len) { hist = hist.slice(0, len); B = copyB(len ? hist[len - 1].B : start); render(); }
+
+// ---------- rendering ----------
+const fmt = (x, d = 3) => (Math.abs(x) >= 1e4 ? x.toExponential(2) : x.toFixed(d));
+function matrixHTML(M, cols, withHeads) {
+  const sz = M.length;
+  const sel = c => (withHeads && c === tgt ? ' sel' : '');
+  let h = '';
+  if (withHeads) {
+    h += '<tr>' + M.map((_, c) => `<th class="${sel(c)}" data-col="${c}" style="color:${cols[c]}">b<sub>${c + 1}</sub></th>`).join('') + '</tr>';
+  }
+  for (let r = 0; r < sz; r++) {
+    h += '<tr>' + M.map((col, c) => {
+      const style = (c === 0 ? 'border-left:2px solid var(--ink);' : '') + (c === sz - 1 ? 'border-right:2px solid var(--ink);' : '') + `color:${cols[c]}`;
+      return withHeads ? `<td class="cell${sel(c)}" data-col="${c}" style="${style}">${col[r]}</td>` : `<td style="${style}">${col[r]}</td>`;
+    }).join('') + '</tr>';
+  }
+  if (withHeads) h += '<tr>' + M.map((col, c) => `<td class="len${sel(c)}" data-col="${c}">|b| = ${fmt(norm(col), 2)}</td>`).join('') + '</tr>';
+  return h;
+}
+function measuresHTML(M) {
+  const lens = M.map(norm), D = absDet(M);
+  const defect = Math.exp(logNormProd(M) - Math.log(D));
+  return `<tr><td>orthogonality defect</td><td>${fmt(defect, 3)}</td></tr>
+    <tr><td>shortest column</td><td>${fmt(Math.min(...lens), 2)}</td></tr>
+    <tr><td>longest column</td><td>${fmt(Math.max(...lens), 2)}</td></tr>
+    <tr><td>|det| (never changes)</td><td>${D}</td></tr>`;
+}
+
+function render() {
+  const cols = COLORS();
+  document.getElementById('sizes').innerHTML = [2, 3, 4, 5, 6].map(s =>
+    `<button class="${s === n ? 'on' : ''}" data-size="${s}">${s}&times;${s}</button>`).join('');
+  const mt = document.getElementById('matrix');
+  mt.innerHTML = matrixHTML(B, cols, true);
+  mt.classList.toggle('choosing', !!pend);
+  const k = Math.abs(parseInt(document.getElementById('kIn').value, 10) || 1);
+  const kk = k === 1 ? '' : k + '·';
+  const addB = document.getElementById('addBtn'), subB = document.getElementById('subBtn');
+  addB.disabled = subB.disabled = tgt === null;
+  addB.classList.toggle('on', pend === 1); subB.classList.toggle('on', pend === -1);
+  document.getElementById('opText').textContent = tgt === null ? 'Click a column to choose the one to change.'
+    : !pend ? `b${tgt + 1} chosen. Click += or −=, then the column to use.`
+    : `b${tgt + 1} ${pend > 0 ? '+=' : '−='} ${kk}?   Click the column to use.`;
+  document.getElementById('undoBtn').disabled = document.getElementById('restartBtn').disabled = hist.length === 0;
+
+  const h = hadamard(B);
+  document.getElementById('hNow').textContent = h.toFixed(4);
+  document.getElementById('mTable').innerHTML =
+    `<tr><td>at the start</td><td>${hadamard(start).toFixed(4)}</td></tr>` + measuresHTML(B);
+
+  const bb = document.getElementById('bestBtn');
+  bb.disabled = !best; bb.classList.toggle('on', showBest);
+  bb.textContent = showBest ? 'Hide best basis' : 'Show best basis';
+  let win = '';
+  if (best && hist.length) {
+    const hb = hadamard(best.basis);
+    if (h >= hb - 1e-9) win = best.method === 'search'
+      ? '<span class="win">As good as the best basis.</span>'
+      : '<span class="win">As good as the LLL basis.</span>';
+  }
+  document.getElementById('winMsg').innerHTML = win;
+  const box = document.getElementById('bestBox');
+  box.hidden = !(showBest && best);
+  if (showBest && best) {
+    document.getElementById('bestTitle').textContent = best.method === 'search'
+      ? 'Best basis (largest Hadamard ratio)' : 'LLL-reduced basis (best found, not guaranteed best)';
+    document.getElementById('bestMatrix').innerHTML = matrixHTML(best.basis, best.basis.map(() => 'var(--ink)'), false);
+    document.getElementById('bestTable').innerHTML =
+      `<tr><td>Hadamard ratio&nbsp;</td><td><b>${hadamard(best.basis).toFixed(4)}</b></td></tr>`;
+  }
+
+  const chips = ['<span class="chip start' + (hist.length === 0 ? ' cur' : '') + `" data-len="0">start<span class="h">${hadamard(start).toFixed(3)}</span></span>`];
+  hist.forEach((e, idx) => {
+    const a = Math.abs(e.m), op = (e.m > 0 ? '+' : '−') + ' ' + (a === 1 ? '' : a);
+    chips.push(`<span class="chip${idx === hist.length - 1 ? ' cur' : ''}" data-len="${idx + 1}" title="click to go back to this step">b${e.i + 1} ${op}b${e.j + 1}<span class="h">${e.h.toFixed(3)}</span></span>`);
+  });
+  document.getElementById('chips').innerHTML = chips.join('');
+
+  draw();
+}
+
+// ---------- picture ----------
+// All lattice points v with |v| <= r, from a reduced basis R (list of columns). null if too many.
+function ballPoints(R, r, cap = 40000) {
+  const d = R.length;
+  const A = Array.from({ length: d }, (_, i) => R.map(col => col[i]).concat(Array.from({ length: d }, (_, j) => (i === j ? 1 : 0))));
+  for (let c = 0; c < d; c++) {
+    let p = c; for (let i = c + 1; i < d; i++) if (Math.abs(A[i][c]) > Math.abs(A[p][c])) p = i;
+    [A[c], A[p]] = [A[p], A[c]];
+    const v = A[c][c]; A[c] = A[c].map(x => x / v);
+    for (let i = 0; i < d; i++) if (i !== c) { const m = A[i][c]; A[i] = A[i].map((x, t) => x - m * A[c][t]); }
+  }
+  const inv = A.map(row => row.slice(d));            // inv[i] = row i of R^-1
+  const bnd = inv.map(row => Math.floor(r * norm(row) + 1e-9));
+  if (bnd.reduce((s, b) => s * (2 * b + 1), 1) > cap * 8) return null;
+  const out = [], co = bnd.map(b => -b);
+  while (true) {
+    const v = new Array(d).fill(0);
+    for (let i = 0; i < d; i++) for (let t = 0; t < d; t++) v[t] += co[i] * R[i][t];
+    if (dot(v, v) <= r * r + 1e-9) { out.push(v); if (out.length > cap) return null; }
+    let i = 0;
+    while (i < d && co[i] === bnd[i]) { co[i] = -bnd[i]; i++; }
+    if (i === d) break;
+    co[i]++;
+  }
+  return out;
+}
+const cv = document.getElementById('pic'), ctx = cv.getContext('2d');
+function setupCanvas() {
+  const w = Math.min(560, window.innerWidth - 64), hgt = Math.round(w * 0.88);
+  const dpr = window.devicePixelRatio || 1;
+  cv.style.width = w + 'px'; cv.style.height = hgt + 'px';
+  cv.width = Math.round(w * dpr); cv.height = Math.round(hgt * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+function arrow(x0, y0, x1, y1, color, width, dashed) {
+  ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = width;
+  ctx.setLineDash(dashed ? [6, 5] : []);
+  ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.setLineDash([]);
+  const a = Math.atan2(y1 - y0, x1 - x0), s = 11;
+  ctx.beginPath(); ctx.moveTo(x1, y1);
+  ctx.lineTo(x1 - s * Math.cos(a - .4), y1 - s * Math.sin(a - .4));
+  ctx.lineTo(x1 - s * Math.cos(a + .4), y1 - s * Math.sin(a + .4)); ctx.closePath(); ctx.fill();
+}
+function draw() {
+  const W = parseFloat(cv.style.width), H = parseFloat(cv.style.height);
+  ctx.clearRect(0, 0, W, H);
+  const note = document.getElementById('picNote');
+  document.getElementById('picCard').style.display = n <= 3 ? '' : 'none';
+  if (n > 3) return;
+  const css = getComputedStyle(document.documentElement);
+  const ink = css.getPropertyValue('--ink').trim(), muted = css.getPropertyValue('--muted').trim(),
+    ghost = css.getPropertyValue('--ghost').trim(), line = css.getPropertyValue('--line').trim();
+  const cols = COLORS();
+  const ghostB = showBest && best ? best.basis : null;
+  if (n === 2) {
+    note.textContent = 'Scroll or +/− to zoom, drag to move. Dots: the lattice. It never changes; only the basis does. Shaded: the fundamental parallelogram, area = |det|.';
+    const pts = [[0, 0], B[0], B[1], [B[0][0] + B[1][0], B[0][1] + B[1][1]]];
+    if (ghostB) pts.push(ghostB[0], ghostB[1], [ghostB[0][0] + ghostB[1][0], ghostB[0][1] + ghostB[1][1]]);
+    let x0 = Math.min(...pts.map(p => p[0])), x1 = Math.max(...pts.map(p => p[0]));
+    let y0 = Math.min(...pts.map(p => p[1])), y1 = Math.max(...pts.map(p => p[1]));
+    const pad = 30, sc = zoom * Math.min((W - 2 * pad) / Math.max(x1 - x0, 1), (H - 2 * pad) / Math.max(y1 - y0, 1));
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    const X = x => W / 2 + panX + (x - cx) * sc, Y = y => H / 2 + panY - (y - cy) * sc;
+    const wx = px => (px - W / 2 - panX) / sc + cx, wy = py => cy - (py - H / 2 - panY) / sc;
+    const Rmax = Math.max(...[[0, 0], [W, 0], [0, H], [W, H]].map(([px, py]) => Math.hypot(wx(px), wy(py))));
+    const f = +document.getElementById('distIn').value / 100, rDots = f * Rmax;
+    document.getElementById('distOut').textContent = f >= 1 ? 'all in view' : `|v| ≤ ${rDots.toFixed(1)}`;
+    // axes
+    ctx.strokeStyle = line; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(0, Y(0)); ctx.lineTo(W, Y(0)); ctx.moveTo(X(0), 0); ctx.lineTo(X(0), H); ctx.stroke();
+    // lattice dots, enumerated over a reduced basis
+    const R = best ? best.basis : greedy(lll(B));
+    const minLen = Math.min(norm(R[0]), norm(R[1])) * sc;
+    const pts2 = minLen >= 4 ? ballPoints(R, rDots) : null;
+    if (pts2) {
+      ctx.fillStyle = muted;
+      for (const v of pts2) {
+        const px = X(v[0]), py = Y(v[1]);
+        if (px > -5 && px < W + 5 && py > -5 && py < H + 5) { ctx.beginPath(); ctx.arc(px, py, Math.min(3, minLen / 5), 0, 7); ctx.fill(); }
+      }
+      if (f < 1) { ctx.strokeStyle = line; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.arc(X(0), Y(0), rDots * sc, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+    } else note.textContent = 'Zoom in to see the lattice points (they are too close together here). Shaded: the fundamental parallelogram, area = |det|.';
+    const para = (M, fill, stroke, dashed) => {
+      ctx.beginPath(); ctx.moveTo(X(0), Y(0)); ctx.lineTo(X(M[0][0]), Y(M[0][1]));
+      ctx.lineTo(X(M[0][0] + M[1][0]), Y(M[0][1] + M[1][1])); ctx.lineTo(X(M[1][0]), Y(M[1][1])); ctx.closePath();
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      ctx.strokeStyle = stroke; ctx.lineWidth = 1.5; ctx.setLineDash(dashed ? [6, 5] : []); ctx.stroke(); ctx.setLineDash([]);
+    };
+    ctx.globalAlpha = 0.14; para(B, ink, ink, false); ctx.globalAlpha = 1;
+    para(B, null, muted, false);
+    if (ghostB) { para(ghostB, null, ghost, true); ghostB.forEach(v => arrow(X(0), Y(0), X(v[0]), Y(v[1]), ghost, 2, true)); }
+    B.forEach((v, c) => arrow(X(0), Y(0), X(v[0]), Y(v[1]), cols[c], 3, false));
+    ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(X(0), Y(0), 4, 0, 7); ctx.fill();
+    return;
+  }
+  // n === 3: orthographic projection, drag to rotate
+  note.textContent = 'Drag to rotate, scroll or +/− to zoom. Dots: lattice points within the chosen distance of the origin, fainter when farther (the same whatever basis you have). Shaded: the fundamental box, volume = |det|.';
+  const cy_ = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const rot = ([x, y, z]) => { const x1 = cy_ * x + sy * y, y1 = -sy * x + cy_ * y; return [x1, cp * z - sp * y1, sp * z + cp * y1]; };
+  const corner = (M, a, b, c) => [0, 1, 2].map(t => a * M[0][t] + b * M[1][t] + c * M[2][t]);
+  const boxPts = M => { const ps = []; for (const a of [0, 1]) for (const b of [0, 1]) for (const c of [0, 1]) ps.push(corner(M, a, b, c)); return ps; };
+  let all = boxPts(B); if (ghostB) all = all.concat(boxPts(ghostB));
+  const rad = Math.max(...all.map(norm), 1);
+  const sc = zoom * Math.min(W, H) / 2 / rad * 0.9;
+  const P = p => { const r = rot(p); return [W / 2 + r[0] * sc, H / 2 - r[1] * sc, r[2]]; };
+  // axes
+  ctx.strokeStyle = line; ctx.lineWidth = 1;
+  for (const e of [[1, 0, 0], [0, 1, 0], [0, 0, 1]]) {
+    const a = P(e.map(x => x * rad)), b = P(e.map(x => -x * rad));
+    ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+  }
+  // lattice points near the origin, from the reduced basis
+  const R = best ? best.basis : greedy(lll(B));
+  const f = +document.getElementById('distIn').value / 100, rDots = f * 1.5 * rad;
+  document.getElementById('distOut').textContent = `|v| ≤ ${rDots.toFixed(1)}`;
+  const raw = ballPoints(R, rDots);
+  if (raw) {
+    const lp = raw.map(v => { const p = P(v); p.push(norm(v)); return p; });
+    lp.sort((u, v) => u[2] - v[2]);
+    ctx.fillStyle = muted;
+    for (const p of lp) {
+      ctx.globalAlpha = rDots > 0 ? 0.08 + 0.82 * Math.pow(1 - p[3] / rDots, 1.5) : 0.9;
+      ctx.beginPath(); ctx.arc(p[0], p[1], 3, 0, 7); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  } else note.textContent = 'Too many lattice points at this distance; move the slider down. Drag to rotate, scroll or +/− to zoom.';
+  const edges = M => {
+    const segs = [];
+    for (let i = 0; i < 3; i++) for (const a of [0, 1]) for (const b of [0, 1]) {
+      const s = [0, 0, 0], e = [0, 0, 0]; const o = [0, 1, 2].filter(t => t !== i);
+      s[o[0]] = e[o[0]] = a; s[o[1]] = e[o[1]] = b; e[i] = 1;
+      segs.push([corner(M, ...s), corner(M, ...e)]);
+    }
+    return segs;
+  };
+  const faces = M => {
+    const fs = [];
+    for (let i = 0; i < 3; i++) for (const a of [0, 1]) {
+      const o = [0, 1, 2].filter(t => t !== i), q = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([u, v]) => { const s = [0, 0, 0]; s[i] = a; s[o[0]] = u; s[o[1]] = v; return corner(M, ...s); });
+      fs.push(q);
+    }
+    return fs;
+  };
+  ctx.fillStyle = ink; ctx.globalAlpha = 0.05;
+  for (const f of faces(B)) { ctx.beginPath(); f.map(P).forEach((p, k) => k ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); ctx.fill(); }
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = muted; ctx.lineWidth = 1.2;
+  for (const [s, e] of edges(B)) { const a = P(s), b = P(e); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
+  if (ghostB) {
+    ctx.strokeStyle = ghost; ctx.setLineDash([6, 5]);
+    for (const [s, e] of edges(ghostB)) { const a = P(s), b = P(e); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
+    ctx.setLineDash([]);
+    const o = P([0, 0, 0]); ghostB.forEach(v => { const p = P(v); arrow(o[0], o[1], p[0], p[1], ghost, 2, true); });
+  }
+  const o = P([0, 0, 0]);
+  B.forEach((v, c) => { const p = P(v); arrow(o[0], o[1], p[0], p[1], cols[c], 3, false); });
+  ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(o[0], o[1], 4, 0, 7); ctx.fill();
+}
+
+// ---------- typed basis ----------
+function parseBasis(txt) {
+  const lines = txt.split('\n').map(l => l.trim()).filter(l => l);
+  const m = lines.length;
+  if (m < 2 || m > 6) return { err: `Need 2 to 6 vectors (lines); got ${m}.` };
+  const vs = [];
+  for (let i = 0; i < m; i++) {
+    const parts = lines[i].replace(/[()\[\]]/g, ' ').split(/[\s,]+/).filter(x => x);
+    if (parts.length !== m) return { err: `Line ${i + 1} has ${parts.length} number${parts.length === 1 ? '' : 's'}; ${m} vectors need ${m} numbers each.` };
+    const v = parts.map(Number);
+    if (v.some(x => !Number.isInteger(x))) return { err: `Line ${i + 1}: use whole numbers only.` };
+    if (v.some(x => Math.abs(x) > 1e6)) return { err: `Line ${i + 1}: keep entries at most 1,000,000.` };
+    vs.push(v);
+  }
+  if (absDet(vs) === 0) return { err: 'These vectors are linearly dependent (det = 0), so they are not a basis.' };
+  return { B: vs };
+}
+document.getElementById('enterBtn').onclick = () => {
+  const c = document.getElementById('enterCard');
+  c.hidden = !c.hidden;
+  if (!c.hidden) { document.getElementById('enterTxt').value = start.map(v => v.join(' ')).join('\n'); document.getElementById('enterErr').textContent = ''; }
+};
+document.getElementById('enterCancel').onclick = () => { document.getElementById('enterCard').hidden = true; };
+document.getElementById('enterGo').onclick = () => {
+  const r = parseBasis(document.getElementById('enterTxt').value);
+  if (r.err) { document.getElementById('enterErr').textContent = r.err; return; }
+  document.getElementById('enterCard').hidden = true;
+  newRound(r.B.length, r.B);
+};
+
+// ---------- events ----------
+document.getElementById('sizes').addEventListener('click', e => { const s = e.target.closest('[data-size]'); if (s) newRound(+s.dataset.size); });
+document.getElementById('matrix').addEventListener('click', e => { const c = e.target.closest('[data-col]'); if (c) clickColumn(+c.dataset.col); });
+document.getElementById('kIn').addEventListener('input', render);
+document.getElementById('addBtn').onclick = () => { pend = pend === 1 ? 0 : 1; render(); };
+document.getElementById('subBtn').onclick = () => { pend = pend === -1 ? 0 : -1; render(); };
+document.getElementById('distIn').addEventListener('input', draw);
+function zoomBy(fac, sx, sy) {
+  const W = parseFloat(cv.style.width), H = parseFloat(cv.style.height);
+  const nz = Math.max(0.05, Math.min(200, zoom * fac)), r = nz / zoom;
+  if (n === 2 && sx !== undefined) { panX = sx - W / 2 - (sx - W / 2 - panX) * r; panY = sy - H / 2 - (sy - H / 2 - panY) * r; }
+  else { panX *= r; panY *= r; }
+  zoom = nz; draw();
+}
+document.getElementById('zoomIn').onclick = () => zoomBy(1.4);
+document.getElementById('zoomOut').onclick = () => zoomBy(1 / 1.4);
+document.getElementById('zoomFit').onclick = () => { zoom = 1; panX = panY = 0; draw(); };
+cv.addEventListener('wheel', e => {
+  e.preventDefault();
+  const b = cv.getBoundingClientRect();
+  zoomBy(Math.exp(-e.deltaY * 0.0015), e.clientX - b.left, e.clientY - b.top);
+}, { passive: false });
+document.getElementById('undoBtn').onclick = undo;
+document.getElementById('restartBtn').onclick = () => rewind(0);
+document.getElementById('newBtn').onclick = () => newRound();
+document.getElementById('bestBtn').onclick = () => { showBest = !showBest; render(); };
+document.getElementById('chips').addEventListener('click', e => { const c = e.target.closest('[data-len]'); if (c) rewind(+c.dataset.len); });
+let drag = null;
+cv.addEventListener('pointerdown', e => { drag = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const dx = e.clientX - drag[0], dy = e.clientY - drag[1];
+  if (n === 3) { yaw += dx * 0.01; pitch = Math.max(-1.5, Math.min(1.5, pitch + dy * 0.01)); }
+  else { panX += dx; panY += dy; }
+  drag = [e.clientX, e.clientY]; draw();
+});
+cv.addEventListener('pointerup', () => { drag = null; });
+window.addEventListener('resize', () => { setupCanvas(); draw(); });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
+setupCanvas();
+newRound(2);
+</script>
+</body>
+</html>
