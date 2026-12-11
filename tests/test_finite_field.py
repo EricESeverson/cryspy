@@ -215,3 +215,21 @@ def test_aes_example():
 def test_constructor_rejects(p, f):
     with pytest.raises(ValueError):
         FiniteField(p, f)
+
+
+# ---------------------------------------------------------------- scaling helpers (issue #70)
+
+def test_field_cases_up_to_256():
+    from cryspy.finite_field.scaling import field_cases
+    cases = field_cases(256)
+    assert all(n >= 2 and p ** n <= 256 for p, n in cases)
+    assert {(2, 8), (3, 2), (5, 3), (7, 2), (13, 2)} <= set(cases)
+    assert (17, 2) not in cases
+    assert field_cases(256, {3}) == [(3, 2), (3, 3), (3, 4), (3, 5)]
+
+
+def test_time_irreducibility_checks_both_methods():
+    from cryspy.finite_field.scaling import time_irreducibility
+    records = time_irreducibility(["is_irreducible_slow", "is_irreducible"], [(3, 2)], limit=2)
+    assert len(records) == 4                     # 2 methods x 2 inputs
+    assert all(r["seconds"] is not None and r["q"] == 9 for r in records)

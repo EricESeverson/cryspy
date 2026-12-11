@@ -33,8 +33,10 @@ import argparse
 import random
 import signal
 import time
+from itertools import product
 from statistics import median
 
+from ..number_theory import is_prime
 from . import FiniteField, Polynomial
 
 # Irreducible polynomials over F_2, as the exponents of their nonzero terms:
@@ -146,6 +148,83 @@ def compare_irreducibility(names, limit):
                 f"{value:>{max(12, len(name))}}" for value, name in zip(row, names)
             )
             print(f"{n:4}  {label:12}  {cells}", flush=True)
+
+
+# ---------------------------------------------------------------------------
+# Irreducibility timings over several base primes (issue #70; plotted by
+# python -m cryspy.finite_field.plotting).
+# ---------------------------------------------------------------------------
+
+def first_irreducible(p, n):
+    """The first monic irreducible degree-n polynomial over F_p, counting
+    through the lower coefficients, so every run uses the same one."""
+    for low in product(range(p), repeat=n):
+        f = Polynomial(list(reversed(low)) + [1])
+        if f.is_irreducible(p):
+            return f
+
+
+def field_cases(max_size=256, primes=None):
+    """Every (p, n) with p prime, n >= 2 and p^n <= max_size, smallest q first."""
+    cases = []
+    p = 2
+    while p * p <= max_size:
+        if is_prime(p) and (primes is None or p in primes):
+            n = 2
+            while p ** n <= max_size:
+                cases.append((p, n))
+                n += 1
+        p += 1
+    return sorted(cases, key=lambda case: case[0] ** case[1])
+
+
+def time_irreducibility(names, cases, limit, repeats=3):
+    """Check and time Polynomial methods on the same inputs for each (p, n).
+
+    Inputs: a known irreducible polynomial and the reducible x^n. Returns one
+    dict per (method, input, p, n) with keys method, input, p, n, q,
+    polynomial and seconds (the median of `repeats` runs, or None if a run
+    went past the limit).
+    """
+    methods = {name: getattr(Polynomial, name) for name in names}
+    records = []
+    for p, n in cases:
+        inputs = (
+            ("irreducible", first_irreducible(p, n), True),
+            ("reducible", Polynomial([0] * n + [1]), False),
+        )
+        for label, f, expected in inputs:
+            for name, method in methods.items():
+                samples = []
+                for _ in range(repeats):
+                    answers = []
+                    seconds = timed(lambda: answers.append(method(f, p)), limit)
+                    if seconds is None:
+                        samples = None
+                        break
+                    if answers[0] != expected:
+                        raise ValueError(
+                            f"{name} returned {answers[0]!r} for {f} over F_{p}; "
+                            f"expected {expected}"
+                        )
+                    samples.append(seconds)
+                records.append({
+                    "method": name, "input": label, "p": p, "n": n, "q": p ** n,
+                    "polynomial": str(f),
+                    "seconds": None if samples is None else median(samples),
+                })
+    return records
+
+
+def print_irreducibility_table(records, limit):
+    names = list(dict.fromkeys(r["method"] for r in records))
+    print(f"{'q':>5} {'p':>3} {'n':>2}  {'input':<12} " + "  ".join(f"{name:>20}" for name in names))
+    rows = {}
+    for r in records:
+        rows.setdefault((r["q"], r["p"], r["n"], r["input"]), {})[r["method"]] = r["seconds"]
+    for (q, p, n, label), times in rows.items():
+        cells = "  ".join(f"{show(times[name], limit):>20}" for name in names)
+        print(f"{q:>5} {p:>3} {n:>2}  {label:<12} {cells}")
 
 
 def main():
