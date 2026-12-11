@@ -1,0 +1,361 @@
+[A] 42 family tasks
+[A] dlog|dlog.dlog_slow|small and odd shapes: 10/10
+[A] dlog|dlog.dlog_slow|index calculus: 0/3
+[A] dlog|dlog.dlog_slow|safe primes: 5/9
+[A] dlog|dlog.dlog_window|small and odd shapes: 10/10
+[A] dlog|dlog.dlog_window|safe primes: 9/9
+[A] dlog|dlog.dlog_slow|smooth p - 1: 0/12
+[A] dlog|dlog.dlog_slow|g of small order: 4/9
+[A] dlog|dlog.dlog_slow|short exponent: 3/9
+[A] dlog|dlog.dlog_window|index calculus: 1/3
+[A] dlog|dlog.dlog_split|small and odd shapes: 10/10
+[A] dlog|dlog.dlog_window|g of small order: 0/9
+[A] dlog|dlog.dlog_window|short exponent: 0/9
+[A] dlog|dlog.dlog_window|smooth p - 1: 0/12
+[A] dlog|dlog.dlog_split|safe primes: 4/9
+[A] dlog|dlog.dlog_split|index calculus: 0/3
+[A] dlog|dlog.dlog_split|g of small order: 2/9
+[A] dlog|dlog.dlog_pohlig_hellman_recursive|small and odd shapes: 10/10
+[A] dlog|dlog.dlog_pohlig_hellman_recursive|safe primes: 9/9
+[A] dlog|dlog.dlog_split|short exponent: 2/9
+[A] dlog|dlog.dlog_pohlig_hellman_recursive|smooth p - 1: 11/12
+[A] dlog|dlog.dlog_split|smooth p - 1: 3/12
+[A] dlog|dlog.dlog_pohlig_hellman_recursive|index calculus: 1/3
+[A] dlog|dlog.dlog_pohlig_hellman_iterative|small and odd shapes: 10/10
+[A] dlog|dlog.dlog_pohlig_hellman_recursive|g of small order: 8/9
+[A] dlog|dlog.dlog_pohlig_hellman_iterative|safe primes: 9/9
+[A] dlog|dlog.dlog_pohlig_hellman_iterative|smooth p - 1: 11/12
+[A] dlog|dlog.dlog_pohlig_hellman_recursive|short exponent: 0/9
+[A] dlog|dlog.dlog_pohlig_hellman_iterative|g of small order: 8/9
+[A] dlog|dlog.dlog_rho|small and odd shapes: 10/10
+[A] dlog|dlog.dlog_rho|safe primes: 9/9
+[A] dlog|dlog.dlog_pohlig_hellman_iterative|index calculus: 1/3
+[A] dlog|dlog.dlog_pohlig_hellman_iterative|short exponent: 0/9
+[A] dlog|dlog.dlog_rho|index calculus: 1/3
+[A] dlog|dlog.dlog_rho|smooth p - 1: 0/12
+[A] dlog|dlog.dlog_index_calculus|small and odd shapes: 10/10
+[A] dlog|dlog.dlog_index_calculus|safe primes: 9/9
+[A] dlog|dlog.dlog_rho|g of small order: 8/9
+[A] dlog|dlog.dlog_rho|short exponent: 0/9
+[A] dlog|dlog.dlog_index_calculus|index calculus: 2/3
+[A] dlog|dlog.dlog_index_calculus|g of small order: 0/9
+[A] dlog|dlog.dlog_index_calculus|short exponent: 0/9
+[A] 1 family tasks
+[A] dlog|dlog.dlog_index_calculus|smooth p - 1: 0/12
+[A] 54 family tasks
+[A] factor|number_theory.factor|small and odd shapes: 13/14
+[A] factor|number_theory.factor|one small factor: 6/13
+[A] factor|number_theory.factor|balanced: 5/14
+[A] factor|number_theory.factor_rho|small and odd shapes: 14/14
+[A] factor|number_theory.factor|close primes: 0/11
+[A] factor|number_theory.factor|smooth p - 1: 0/10
+[A] factor|number_theory.factor_rho|balanced: 10/14
+[A] factor|number_theory.factor_rho|one small factor: 10/13
+[A] factor|number_theory.factor_rho|close primes: 0/11
+[A] factor|number_theory.factor_rho|smooth p - 1: 0/10
+[A] factor|number_theory.factor_diff_squares|one small factor: 0/13
+[A] factor|number_theory.factor_diff_squares|small and odd shapes: 9/14
+[A] factor|number_theory.factor_diff_squares|close primes: 10/11
+[A] factor|number_theory.factor_diff_squares|balanced: 5/14
+[A] factor|number_theory.factor_diff_squares|smooth p - 1: 0/10
+[A] factor|number_theory.factorize|small and odd shapes: 14/14
+[A] factor|number_theory.factorize|one small factor: 10/13
+[A] factor|number_theory.factorize|balanced: 10/14
+[A] factor|number_theory.factorize|close primes: 0/11
+[A] factor|number_theory.factorize|smooth p - 1: 0/10
+[A] factor|number_theory.factor_rho|puzzles: 2/6
+[A] factor|factoring.factor_p_minus_1|small and odd shapes: 13/14
+[A] factor|factoring.factor_p_minus_1|one small factor: 6/13
+[A] factor|factoring.factor_p_minus_1|balanced: 8/14
+[A] factor|number_theory.factor|puzzles: 1/6
+[A] factor|factoring.factor_p_minus_1|smooth p - 1: 6/10
+[A] factor|factoring.factor_p_minus_1|close primes: 0/11
+[A] factor|factoring.factor_p_minus_1|puzzles: 2/6
+[A] factor|factoring.factor_lehmer_sieve|small and odd shapes: 11/14
+[A] factor|factoring.factor_lehmer_sieve|one small factor: 0/13
+[A] factor|factoring.factor_lehmer_sieve|close primes: 11/11
+[A] factor|factoring.factor_lehmer_sieve|balanced: 6/14
+[A] factor|factoring.factor_lehmer_sieve|smooth p - 1: 0/10
+[A] factor|factoring.factor_dixon|small and odd shapes: 11/14
+[A] factor|number_theory.factor_diff_squares|puzzles: 1/6
+[A] factor|factoring.factor_dixon|one small factor: 4/13
+[A] factor|factoring.factor_dixon|balanced: 5/14
+[A] factor|number_theory.factorize|puzzles: 2/6
+[A] factor|factoring.factor_dixon|close primes: 0/11
+[A] factor|factoring.factor_dixon_near_sqrt|small and odd shapes: 12/14
+[A] factor|factoring.factor_dixon|smooth p - 1: 0/10
+[A] factor|factoring.factor_dixon_near_sqrt|one small factor: 0/13
+[A] factor|factoring.factor_dixon_near_sqrt|balanced: 8/14
+[A] factor|factoring.factor_dixon_near_sqrt|close primes: 0/11
+[A] factor|factoring.factor_dixon_near_sqrt|smooth p - 1: 0/10
+[A] factor|factoring.factor_quadratic_sieve|small and odd shapes: 12/14
+[A] factor|factoring.factor_quadratic_sieve|one small factor: 0/13
+[A] factor|factoring.factor_quadratic_sieve|balanced: 12/14
+[A] factor|factoring.factor_quadratic_sieve|close primes: 0/11
+[A] factor|factoring.factor_quadratic_sieve|smooth p - 1: 0/10
+[A] factor|factoring.factor_lehmer_sieve|puzzles: 1/6
+[A] factor|factoring.factor_dixon|puzzles: 0/6
+[A] factor|factoring.factor_dixon_near_sqrt|puzzles: 0/6
+[A] factor|factoring.factor_quadratic_sieve|puzzles: 1/6
+phase A done in 9311 s
+[C] number_theory.factor_rho
+[C] factoring.factor_p_minus_1
+[C] factoring.factor_lehmer_sieve
+[C] factoring.factor_dixon
+[C] factoring.factor_dixon_near_sqrt
+[C] factoring.factor_quadratic_sieve
+[C] dlog.dlog_window
+[C] dlog.dlog_pohlig_hellman_recursive
+[C] dlog.dlog_pohlig_hellman_iterative
+[C] dlog.dlog_rho
+[C] dlog.dlog_index_calculus
+phase C done in 163 s
+[B] 147 tasks (0 already done)
+[B] factoring.factor_dixon|12|0.3: ok 0.0641s
+[B] factoring.factor_dixon|12|0.4: ok 0.0731s
+[B] factoring.factor_dixon|12|0.5: ok 0.0732s
+[B] factoring.factor_dixon|12|0.6: ok 0.0664s
+[B] factoring.factor_dixon|12|0.7: ok 0.0914s
+[B] factoring.factor_dixon|12|0.85: ok 0.1607s
+[B] factoring.factor_dixon|12|1.0: ok 0.5689s
+[B] factoring.factor_dixon|15|0.3: ok 0.7125s
+[B] factoring.factor_dixon|15|0.4: ok 0.7467s
+[B] factoring.factor_dixon|15|0.5: ok 0.7353s
+[B] factoring.factor_dixon|15|0.6: ok 0.7646s
+[B] factoring.factor_dixon|15|0.7: ok 0.71s
+[B] factoring.factor_dixon|15|0.85: ok 1.6172s
+[B] factoring.factor_dixon|15|1.0: ok 8.0264s
+[B] factoring.factor_dixon|18|0.6: ok 11.218s
+[B] factoring.factor_dixon|18|0.3: ok 20.6009s
+[B] factoring.factor_dixon|18|0.4: ok 20.8521s
+[B] factoring.factor_dixon|18|0.5: ok 21.2162s
+[B] factoring.factor_dixon|18|0.7: ok 9.7221s
+[B] factoring.factor_dixon|18|0.85: ok 27.5366s
+[B] factoring.factor_dixon|18|1.0: ok 176.3691s
+[B] factoring.factor_dixon|21|0.6: ok 182.0707s
+[B] factoring.factor_dixon|21|0.7: ok 188.7917s
+[B] factoring.factor_dixon|21|0.3: slow 600.0021s
+[B] factoring.factor_dixon|21|0.4: slow 600.0021s
+[B] factoring.factor_dixon_near_sqrt|16|0.3: ok 0.0459s
+[B] factoring.factor_dixon_near_sqrt|16|0.4: ok 0.0448s
+[B] factoring.factor_dixon_near_sqrt|16|0.5: ok 0.0445s
+[B] factoring.factor_dixon_near_sqrt|16|0.6: ok 0.0407s
+[B] factoring.factor_dixon_near_sqrt|16|0.7: ok 0.0863s
+[B] factoring.factor_dixon_near_sqrt|16|0.85: ok 1.0566s
+[B] factoring.factor_dixon|21|0.5: slow 600.0021s
+[B] factoring.factor_dixon_near_sqrt|20|0.3: ok 2.9494s
+[B] factoring.factor_dixon_near_sqrt|20|0.4: ok 3.0765s
+[B] factoring.factor_dixon_near_sqrt|16|1.0: ok 24.627s
+[B] factoring.factor_dixon_near_sqrt|20|0.5: ok 1.8785s
+[B] factoring.factor_dixon_near_sqrt|20|0.6: ok 0.5814s
+[B] factoring.factor_dixon_near_sqrt|20|0.7: ok 1.3188s
+[B] factoring.factor_dixon_near_sqrt|20|0.85: ok 20.7022s
+[B] factoring.factor_dixon|21|0.85: slow 600.0386s
+[B] factoring.factor_dixon|21|1.0: slow 600.1685s
+[B] factoring.factor_dixon_near_sqrt|24|0.5: ok 17.5674s
+[B] factoring.factor_dixon_near_sqrt|24|0.6: ok 6.6899s
+[B] factoring.factor_dixon_near_sqrt|20|1.0: slow 600.1516s
+[B] factoring.factor_dixon_near_sqrt|24|0.7: ok 15.7478s
+[B] factoring.factor_dixon_near_sqrt|24|0.3: slow 600.0021s
+[B] factoring.factor_dixon_near_sqrt|24|0.85: ok 326.8247s
+[B] factoring.factor_dixon_near_sqrt|24|0.4: slow 600.0021s
+[B] factoring.factor_dixon_near_sqrt|28|0.5: ok 84.1691s
+[B] factoring.factor_dixon_near_sqrt|24|1.0: slow 600.0034s
+[B] factoring.factor_dixon_near_sqrt|28|0.3: slow 600.0021s
+[B] factoring.factor_dixon_near_sqrt|28|0.6: ok 42.491s
+[B] factoring.factor_dixon_near_sqrt|28|0.7: ok 128.5751s
+[B] factoring.factor_quadratic_sieve|20|0.3: ok 0.3494s
+[B] factoring.factor_quadratic_sieve|20|0.4: ok 0.3671s
+[B] factoring.factor_quadratic_sieve|20|0.5: ok 0.1673s
+[B] factoring.factor_quadratic_sieve|20|0.6: ok 0.0731s
+[B] factoring.factor_quadratic_sieve|20|0.7: ok 0.5277s
+[B] factoring.factor_quadratic_sieve|20|0.85: ok 18.2403s
+[B] factoring.factor_dixon_near_sqrt|28|0.4: slow 600.0022s
+[B] factoring.factor_dixon_near_sqrt|28|0.85: slow 600.0015s
+[B] factoring.factor_dixon_near_sqrt|28|1.0: slow 600.0068s
+[B] factoring.factor_quadratic_sieve|25|0.5: ok 2.369s
+[B] factoring.factor_quadratic_sieve|25|0.6: ok 0.7338s
+[B] factoring.factor_quadratic_sieve|25|0.7: ok 7.7458s
+[B] factoring.factor_quadratic_sieve|20|1.0: slow 600.0026s
+[B] factoring.factor_quadratic_sieve|25|0.3: slow 600.0028s
+[B] factoring.factor_quadratic_sieve|25|0.85: ok 464.3476s
+[B] factoring.factor_quadratic_sieve|25|0.4: slow 600.0015s
+[B] factoring.factor_quadratic_sieve|30|0.5: ok 1.4642s
+[B] factoring.factor_quadratic_sieve|30|0.6: ok 5.5457s
+[B] factoring.factor_quadratic_sieve|30|0.4: ok 219.0778s
+[B] factoring.factor_quadratic_sieve|30|0.7: ok 117.382s
+[B] factoring.factor_quadratic_sieve|25|1.0: slow 600.0027s
+[B] factoring.factor_quadratic_sieve|30|0.3: slow 600.0027s
+[B] factoring.factor_quadratic_sieve|30|0.85: slow 600.0032s
+[B] factoring.factor_quadratic_sieve|30|1.0: slow 600.0115s
+[B] factoring.factor_quadratic_sieve|35|0.5: ok 12.8473s
+[B] factoring.factor_quadratic_sieve|35|0.3: slow 600.0026s
+[B] factoring.factor_quadratic_sieve|35|0.6: ok 32.7612s
+[B] factoring.factor_quadratic_sieve|35|0.4: slow 600.0023s
+[B] factoring.factor_quadratic_sieve|35|0.7: slow 600.0027s
+[B] factoring.factor_quadratic_sieve|35|0.85: slow 600.0078s
+[B] factoring.factor_quadratic_sieve|35|1.0: slow 600.0407s
+[B] factoring.factor_quadratic_sieve|40|0.5: ok 76.9413s
+[B] factoring.factor_quadratic_sieve|40|0.3: slow 600.0024s
+[B] factoring.factor_quadratic_sieve|40|0.6: ok 214.9945s
+[B] factoring.factor_quadratic_sieve|40|0.4: slow 600.0024s
+[B] ic|32|0.3|0: ok 4.3979s
+[B] ic|32|0.3|1: ok 4.0145s
+[B] ic|32|0.4|0: ok 0.709s
+[B] ic|32|0.4|1: ok 0.4837s
+[B] ic|32|0.5|0: ok 0.1194s
+[B] ic|32|0.5|1: ok 0.1443s
+[B] ic|32|0.6|0: ok 0.0485s
+[B] ic|32|0.6|1: ok 0.0638s
+[B] ic|32|0.7|0: ok 0.061s
+[B] ic|32|0.7|1: ok 0.0463s
+[B] ic|32|0.85|0: ok 0.2051s
+[B] ic|32|0.85|1: ok 0.3293s
+[B] ic|32|1.0|0: ok 1.2413s
+[B] ic|32|1.0|1: ok 1.7301s
+[B] factoring.factor_quadratic_sieve|40|0.7: slow 600.0031s
+[B] ic|40|0.3|0: ok 119.398s
+[B] ic|40|0.4|0: ok 13.6828s
+[B] ic|40|0.4|1: ok 12.8214s
+[B] ic|40|0.5|0: ok 1.0542s
+[B] ic|40|0.5|1: ok 1.336s
+[B] ic|40|0.6|0: ok 0.4718s
+[B] ic|40|0.6|1: ok 0.6459s
+[B] ic|40|0.7|0: ok 0.7333s
+[B] ic|40|0.7|1: ok 0.9446s
+[B] ic|40|0.85|0: ok 4.206s
+[B] ic|40|0.85|1: ok 2.307s
+[B] factoring.factor_quadratic_sieve|40|0.85: slow 600.0096s
+[B] ic|40|1.0|0: ok 27.4568s
+[B] ic|40|1.0|1: ok 32.0692s
+[B] ic|40|0.3|1: ok 158.8741s
+[B] factoring.factor_quadratic_sieve|40|1.0: slow 600.1353s
+[B] ic|48|0.4|0: ok 105.6837s
+[B] ic|48|0.4|1: ok 106.0201s
+[B] ic|48|0.5|1: ok 10.0578s
+[B] ic|48|0.5|0: ok 16.1415s
+[B] ic|48|0.6|0: ok 4.6691s
+[B] ic|48|0.6|1: ok 4.2763s
+[B] ic|48|0.7|0: ok 7.3537s
+[B] ic|48|0.7|1: ok 6.8652s
+[B] ic|48|0.85|0: ok 27.1809s
+[B] ic|48|0.85|1: ok 35.181s
+[B] ic|48|1.0|0: ok 351.0864s
+[B] ic|48|1.0|1: ok 353.4444s
+[B] ic|48|0.3|0: slow 600.0022s
+[B] ic|48|0.3|1: slow 600.0022s
+[B] ic|56|0.3|0: slow 600.0022s
+[B] ic|56|0.3|1: slow 600.0022s
+[B] ic|56|0.4|0: slow 600.0021s
+[B] ic|56|0.5|0: ok 48.9882s
+[B] ic|56|0.4|1: slow 600.0021s
+[B] ic|56|0.5|1: ok 56.9469s
+[B] ic|56|0.6|0: ok 29.2035s
+[B] ic|56|0.6|1: ok 29.613s
+[B] ic|56|0.7|0: ok 38.6404s
+[B] ic|56|0.7|1: ok 31.4359s
+[B] ic|56|0.85|0: ok 222.2093s
+[B] ic|56|0.85|1: ok 232.0813s
+[B] ic|56|1.0|0: slow 600.0525s
+[B] ic|56|1.0|1: slow 600.0504s
+phase B done in 7062 s
+[D] 80 tasks (0 already done)
+[D] rho|14|0: ok 0.0041s
+[D] rho|14|1: ok 0.0029s
+[D] rho|14|2: ok 0.0029s
+[D] rho|14|3: ok 0.0029s
+[D] rho|14|4: ok 0.0068s
+[D] rho|14|5: ok 0.0067s
+[D] rho|14|6: ok 0.0067s
+[D] rho|14|7: ok 0.0057s
+[D] rho|14|8: ok 0.0072s
+[D] rho|14|9: ok 0.0069s
+[D] rho|16|0: ok 0.013s
+[D] rho|16|1: ok 0.0131s
+[D] rho|16|2: ok 0.0123s
+[D] rho|16|3: ok 0.0124s
+[D] rho|16|4: ok 0.0383s
+[D] rho|16|5: ok 0.0123s
+[D] rho|16|6: ok 0.0348s
+[D] rho|16|7: ok 0.025s
+[D] rho|16|8: ok 0.0264s
+[D] rho|16|9: ok 0.0133s
+[D] dixon|12|0: ok 0.1285s
+[D] dixon|12|1: ok 0.1127s
+[D] dixon|12|2: ok 0.1122s
+[D] dixon|12|3: ok 0.135s
+[D] dixon|12|4: ok 0.1023s
+[D] dixon|12|5: ok 0.0909s
+[D] dixon|12|6: ok 0.0987s
+[D] dixon|12|7: ok 0.0987s
+[D] dixon|12|8: ok 0.116s
+[D] dixon|12|9: ok 0.115s
+[D] dixon|15|1: ok 1.3875s
+[D] dixon|15|0: ok 1.4725s
+[D] dixon|15|2: ok 1.3685s
+[D] dixon|15|3: ok 1.3662s
+[D] dixon|15|4: ok 1.366s
+[D] dixon|15|7: ok 1.3346s
+[D] dixon|15|5: ok 1.5709s
+[D] dixon|15|6: ok 1.5194s
+[D] dlogrho|28|0: ok 0.0052s
+[D] dlogrho|28|1: ok 0.0052s
+[D] dlogrho|28|2: ok 0.0104s
+[D] dlogrho|28|3: ok 0.0081s
+[D] dlogrho|28|4: ok 0.0028s
+[D] dlogrho|28|5: ok 0.0081s
+[D] dlogrho|28|6: ok 0.0047s
+[D] dlogrho|28|7: ok 0.0088s
+[D] dixon|15|8: ok 1.3428s
+[D] dlogrho|28|8: ok 0.0044s
+[D] dlogrho|28|9: ok 0.0085s
+[D] dixon|15|9: ok 1.3514s
+[D] dlogrho|32|0: ok 0.0324s
+[D] dlogrho|32|1: ok 0.035s
+[D] dlogrho|32|2: ok 0.063s
+[D] dlogrho|32|3: ok 0.0369s
+[D] dlogrho|32|4: ok 0.1091s
+[D] dlogrho|32|5: ok 0.0373s
+[D] dlogrho|32|6: ok 0.0378s
+[D] dlogrho|32|7: ok 0.0386s
+[D] dlogrho|32|8: ok 0.1133s
+[D] dlogrho|32|9: ok 0.0479s
+[D] ic|40|0: ok 1.1997s
+[D] ic|40|2: ok 0.9588s
+[D] ic|40|3: ok 0.8945s
+[D] ic|40|1: ok 1.3645s
+[D] ic|40|6: ok 0.6258s
+[D] ic|40|5: ok 0.8184s
+[D] ic|40|7: ok 0.9689s
+[D] ic|40|4: ok 1.8777s
+[D] ic|40|9: ok 0.974s
+[D] ic|40|8: ok 1.3125s
+[D] ic|48|0: ok 9.608s
+[D] ic|48|3: ok 12.0129s
+[D] ic|48|2: ok 13.2623s
+[D] ic|48|1: ok 15.9964s
+[D] ic|48|4: ok 9.9794s
+[D] ic|48|5: ok 7.2017s
+[D] ic|48|7: ok 7.6162s
+[D] ic|48|6: ok 11.7641s
+[D] ic|48|8: ok 10.9953s
+[D] ic|48|9: ok 12.2674s
+phase D done in 42 s
+[E] 16 tasks (0 already done)
+[E] qs|40: ok 43.2543s
+[E] near|24: ok 0.7369s
+[E] qs|35: ok 47.8718s
+[E] qs|45: ok 121.4046s
+[E] rho|22: ok 0.8559s
+[E] rho|24: ok 2.025s
+[E] rho|26: ok 10.096s
+[E] ic|56: ok 73.0824s
+[E] ic|60: ok 219.71s
+[E] near|28: ok 388.4804s
+[E] dlogrho|40: ok 0.4828s
+[E] near|32: ok 385.6591s
+[E] dlogrho|48: ok 1.5923s
+[E] dlogrho|44: ok 4.6924s
+[E] ic|64: ok 479.1154s
+[E] qs|50: ok 1139.644s
+phase E done in 1140 s
