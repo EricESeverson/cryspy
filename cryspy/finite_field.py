@@ -47,84 +47,42 @@ class Polynomial:
 
         result = [0] * (self.deg() + other.deg() + 1)
 
-        terms = [(j, b) for j, b in enumerate(other.coeffs) if b]
         for i, a in enumerate(self.coeffs):
-            if a:
-                for j, b in terms:
-                    result[i + j] = (result[i + j] + a * b) % p
+            for j, b in enumerate(other.coeffs):
+                result[i + j] = (result[i + j] + a * b) % p
 
         return Polynomial(result)
 
-    def square(self, p: int):
-        """Return this polynomial squared over F_p."""
-        if p != 2:
-            return self.multiply(self, p)
-        coeffs = [0] * max(0, 2 * self.deg() + 1)
-        coeffs[::2] = [c % 2 for c in self.coeffs]
-        return Polynomial(coeffs)
-
-    def _divide(self, divisor, p: int, keep_quotient: bool):
-        divisor = divisor.mod_coeffs(p)
-        if not divisor.coeffs:
+    def divmod(self, divisor, p: int):
+        """
+        return q and r under poly division mod p
+        """
+        if divisor.deg() == -1:
             raise ZeroDivisionError("cannot divide by the zero polynomial")
 
         remainder = self.mod_coeffs(p)
-        shift = remainder.deg() - divisor.deg()
-        quotient = [0] * (shift + 1) if keep_quotient else None
-        if shift < 0:
-            return quotient, remainder
+        divisor = divisor.mod_coeffs(p)
+        quotient = [0] * max(0, self.deg() - divisor.deg() + 1)
 
-        lead = divisor.coeffs[-1]
-        lead_inverse = 1 if lead == 1 else pow(lead, -1, p)
-        terms = [(i, c) for i, c in enumerate(divisor.coeffs[:-1]) if c]
-        while shift >= 0:
-            factor = (remainder.coeffs.pop() * lead_inverse) % p
-            if quotient is not None:
-                quotient[shift] = factor
-
-            for i, c in terms:
-                index = i + shift
-                remainder.coeffs[index] = (remainder.coeffs[index] - factor * c) % p
-
-            remainder._trim()
+        while remainder.deg() >= divisor.deg():
             shift = remainder.deg() - divisor.deg()
 
-        return quotient, remainder
+            # cancel the leading term of the remainder
+            factor = (remainder.coeffs[-1] * pow(divisor.coeffs[-1], -1, p)) % p
+            quotient[shift] = factor
 
-    def divmod(self, divisor, p: int):
-        """Return the quotient and remainder over F_p."""
-        quotient, remainder = self._divide(divisor, p, keep_quotient=True)
+            for i, c in enumerate(divisor.coeffs):
+                remainder.coeffs[i + shift] = (remainder.coeffs[i + shift] - factor * c) % p
+
+            remainder._trim()
+
         return Polynomial(quotient), remainder
 
     def mod(self, divisor, p: int):
-        """Return the remainder over F_p."""
-        return self._divide(divisor, p, keep_quotient=False)[1]
-
-    def gcd(self, other, p: int):
-        """Return the monic polynomial GCD over F_p, or zero for two zeros."""
-        a, b = self.mod_coeffs(p), other.mod_coeffs(p)
-        while b.coeffs:
-            a, b = b, a.mod(b, p)
-        if not a.coeffs or a.coeffs[-1] == 1:
-            return a
-        return a.multiply(Polynomial([pow(a.coeffs[-1], -1, p)]), p)
-
-    def extended_gcd(self, other, p: int):
-        """Return (g, s, t) with g = s*self + t*other over F_p and g monic if nonzero."""
-        a, b = self.mod_coeffs(p), other.mod_coeffs(p)
-        s, next_s = Polynomial([1]), Polynomial([])
-        t, next_t = Polynomial([]), Polynomial([1])
-        while b.coeffs:
-            quotient, remainder = a.divmod(b, p)
-            a, b = b, remainder
-            negative_quotient = Polynomial([-c for c in quotient.coeffs])
-            s, next_s = next_s, s.add(negative_quotient.multiply(next_s, p), p)
-            t, next_t = next_t, t.add(negative_quotient.multiply(next_t, p), p)
-
-        if a.coeffs and a.coeffs[-1] != 1:
-            scale = Polynomial([pow(a.coeffs[-1], -1, p)])
-            a, s, t = (poly.multiply(scale, p) for poly in (a, s, t))
-        return a, s, t
+        """
+        returns r under poly division mod p
+        """
+        return self.divmod(divisor, p)[1]
 
     def is_irreducible(self, p: int) -> bool:
         """
