@@ -1,3 +1,25 @@
+12/11/2026
+yo @ claude
+
+Build an interactive ChaCha20 visualizer that teaches how the block function works.
+
+Include:
+
+1. **Initial state:** Display the 4×4 grid of 16 words, showing the constants, key, counter, and nonce.
+2. **Quarter round:** Animate the addition, XOR, and bit rotation operations. Show how each of the four values changes step by step.
+3. **20 rounds:** Highlight which four cells are being mixed during column and diagonal rounds.
+4. **Final output:** Show the feed-forward addition and resulting 64 bytes in hexadecimal.
+
+Add controls to advance one operation, one round, or run the entire algorithm.
+
+Prioritize mathematical accuracy over visual effects. Use actual ChaCha20 calculations, not fake animations, and verify the results against a known test vector.
+
+Make the interface clean, intuitive, and understandable to someone learning ChaCha20 for the first time. Also include some other stuff if you want if im forgetting
+
+
+
+
+
 Linear congruetional generator
 Linear Feedback Shift Register
 Mersenne twister
