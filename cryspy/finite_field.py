@@ -1,0 +1,169 @@
+"""
+file with helper classes for finite fields
+"""
+
+from itertools import product
+
+class Polynomial:
+    """
+    polynomial with integer coefficients.
+    ith value in coeffs is the coefficient of x^i.
+    """
+
+    def __init__(self, coeffs: list[int]):
+        self.coeffs = list(coeffs)
+        self._trim()
+
+    def __str__(self) -> str:
+        return " + ".join(f"{c}x^{i}" for i, c in enumerate(self.coeffs[::-1]) if c != 0)
+
+    def _trim(self):
+        """remove unnecessary zero coefficients"""
+        while self.coeffs and self.coeffs[-1] == 0:
+            self.coeffs.pop()
+
+    def deg(self) -> int:
+        return len(self.coeffs) - 1
+
+    def mod_coeffs(self, p: int):
+        return Polynomial([c % p for c in self.coeffs])
+
+    def add(self, other, p: int):
+        size = max(len(self.coeffs), len(other.coeffs))
+        result = []
+
+        for i in range(size):
+            a = self.coeffs[i] if i < len(self.coeffs) else 0
+            b = other.coeffs[i] if i < len(other.coeffs) else 0
+            result.append((a + b) % p)
+
+        return Polynomial(result)
+
+    def multiply(self, other, p: int):
+        if self.deg() == -1 or other.deg() == -1:
+            return Polynomial([])
+
+        result = [0] * (self.deg() + other.deg() + 1)
+
+        for i, a in enumerate(self.coeffs):
+            for j, b in enumerate(other.coeffs):
+                result[i + j] = (result[i + j] + a * b) % p
+
+        return Polynomial(result)
+
+    def divmod(self, divisor, p: int):
+        """
+        return q and r under poly division mod p
+        """
+        if divisor.deg() == -1:
+            raise ZeroDivisionError("cannot divide by the zero polynomial")
+
+        remainder = self.mod_coeffs(p)
+        divisor = divisor.mod_coeffs(p)
+        quotient = [0] * max(0, self.deg() - divisor.deg() + 1)
+
+        while remainder.deg() >= divisor.deg():
+            shift = remainder.deg() - divisor.deg()
+
+            # cancel the leading term of the remainder
+            factor = (remainder.coeffs[-1] * pow(divisor.coeffs[-1], -1, p)) % p
+            quotient[shift] = factor
+
+            for i, c in enumerate(divisor.coeffs):
+                remainder.coeffs[i + shift] = (remainder.coeffs[i + shift] - factor * c) % p
+
+            remainder._trim()
+
+        return Polynomial(quotient), remainder
+
+    def mod(self, divisor, p: int):
+        """
+        returns r under poly division mod p
+        """
+        return self.divmod(divisor, p)[1]
+
+    def is_irreducible(self, p: int) -> bool:
+        """
+        Check whether this polynomial is irreducible over Fp.
+
+        slowest implementation, uses trial division by all monic polynomials of degree <= 1/2 * poly degree
+        """
+        f = self.mod_coeffs(p)
+        n = f.deg()
+
+        if n <= 0:
+            return False
+
+        if n == 1:
+            return True
+
+        # make f monic.
+        leading_inverse = pow(f.coeffs[-1], -1, p)
+        f = Polynomial([(c * leading_inverse) % p for c in f.coeffs])
+
+        for d in range(1, n // 2 + 1):
+            for lower_coeffs in product(range(p), repeat=d):
+                candidate = Polynomial(list(lower_coeffs) + [1])
+                _, remainder = f.divmod(candidate, p)
+
+                if remainder.deg() == -1:
+                    return False
+
+        return True
+
+
+class FiniteField:
+    """
+    finite field F_(p^n) constructed using an irreducible polynomial
+    """
+
+    def __init__(self, p: int, f: Polynomial):
+        if not cp.is_prime(p):
+            raise ValueError(f"{p} is not a prime number")
+
+        f = f.mod_coeffs(p)
+
+        if f.coeffs[-1] != 1:
+            raise ValueError("f must be monic")
+
+        if not f.is_irreducible(p):
+            raise ValueError("f must be irreducible over F_p")
+
+        self.p = p
+        self.n = f.deg()
+        self.m = m
+        self.size = pow(p, self.n)
+
+    def element(self, coeffs: list[int]) -> Polynomial:
+        return Polynomial(coeffs).mod(self.m, self.p)
+
+    def add(self, a: Polynomial, b: Polynomial) -> Polynomial:
+        return a.add(b, self.p).mod(self.m, self.p)
+
+    def multiply(self, a: Polynomial, b: Polynomial) -> Polynomial:
+        return a.multiply(b, self.p).mod(self.m, self.p)
+
+    def power(self, a: Polynomial, exponent: int) -> Polynomial:
+        if exponent < 0:
+            return self.power(self.inverse(a), -exponent)
+
+        result = self.element([1])
+        base = self.element(a.coeffs)
+
+        while exponent > 0:
+            if exponent % 2 == 1:
+                result = self.multiply(result, base)
+
+            base = self.multiply(base, base)
+            exponent //= 2
+
+        return result
+
+    def inverse(self, a: Polynomial) -> Polynomial:
+        a = self.element(a.coeffs)
+
+        if a.deg() == -1:
+            raise ZeroDivisionError("zero has no multiplicative inverse")
+
+        # nonzero element has a^(q-1) = 1.
+        return self.power(a, self.size - 2)
