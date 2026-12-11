@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ChaCha20 Block v1</title>
+<style>
+:root {
+  --bg: #fafaf7; --panel: #ffffff; --ink: #1d1d1f; --muted: #6b6b70; --line: #d9d9de;
+  --const: #e8e2f7; --key: #dcebfa; --counter: #fbe5cc; --nonce: #d9f2df;
+  --active: #c0392b; --qr: #f4b400; --wrap: #8e44ad; --on: #1d1d1f; --diff: #e74c3c;
+  --good: #1e8449; --bad: #c0392b;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 18px; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+#toolbar { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+#toolbar .title { font-weight: 700; margin-right: 8px; }
+#toolbar .ver { color: var(--muted); font-weight: 400; font-size: 14px; }
+button { font: inherit; font-size: 16px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px;
+  background: #fff; cursor: pointer; }
+button:hover { background: #f0f0f3; }
+button:disabled { opacity: .4; cursor: default; }
+button.primary { background: #1d1d1f; color: #fff; border-color: #1d1d1f; }
+.sep { width: 1px; height: 28px; background: var(--line); margin: 0 4px; }
+.spacer { flex: 1; }
+.pop { position: relative; }
+.pop > .panel { display: none; position: absolute; right: 0; top: 42px; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 10px; padding: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.12); width: 460px; max-width: 92vw; font-size: 16px; }
+.pop.open > .panel { display: block; }
+.panel label { display: block; margin: 8px 0 4px; color: var(--muted); font-size: 14px; }
+.panel input[type=text], .panel input[type=number] { width: 100%; font: inherit; font-family: ui-monospace, Menlo, monospace;
+  font-size: 14px; padding: 6px; border: 1px solid var(--line); border-radius: 6px; }
+.panel .row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.err { color: var(--bad); font-size: 14px; min-height: 1em; }
+main { max-width: 1250px; margin: 0 auto; padding: 16px; }
+#status { font-size: 20px; margin: 4px 0 14px; }
+#status b { font-weight: 700; }
+.cols { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+.grid { display: grid; grid-template-columns: repeat(4, 132px); gap: 6px; }
+.ff .grid { grid-template-columns: repeat(4, auto); }
+.cell { position: relative; background: #fff; border: 2px solid var(--line); border-radius: 8px; padding: 8px 6px 6px;
+  text-align: center; padding-top: 16px; transition: background .15s; }
+.cell .w { font-size: 20px; }
+.cell .sub { font-size: 12px; color: var(--muted); }
+.cell .idx { position: absolute; left: 5px; top: 2px; font-size: 11px; color: var(--muted); }
+.cell .role { position: absolute; right: 6px; top: 1px; font-size: 13px; font-weight: 700; color: var(--qr); }
+.cell .dbits { display: block; font-size: 12px; color: var(--diff); }
+.cell.c { background: var(--const); } .cell.k { background: var(--key); }
+.cell.n { background: var(--nonce); } .cell.t { background: var(--counter); }
+.cell.mixed { background: #fff; }
+.cell.inqr { border-color: var(--qr); }
+.cell.target { border-color: var(--active); box-shadow: 0 0 0 2px var(--active); }
+.cell.source { border-style: dashed; border-color: var(--active); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 10px; font-size: 14px; color: var(--muted); }
+.legend span::before { content: ""; display: inline-block; width: 14px; height: 14px; border-radius: 3px; margin-right: 5px;
+  vertical-align: -2px; background: var(--sw); border: 1px solid var(--line); }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+#oppanel { flex: 1 1 560px; min-width: 0; }
+#oppanel h3, .card h3 { margin: 0 0 8px; font-size: 20px; }
+.qrlist { font-size: 15px; color: var(--muted); margin-bottom: 10px; }
+.qrlist .cur { color: var(--ink); font-weight: 700; }
+.oplist { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 10px; font-size: 15px; margin: 6px 0 12px; }
+.oplist div { padding: 2px 6px; border-radius: 5px; color: var(--muted); }
+.oplist div.done { color: var(--ink); }
+.oplist div.now { background: var(--active); color: #fff; }
+.bits { display: grid; grid-template-columns: 90px auto auto; gap: 4px 10px; align-items: center; font-size: 15px; }
+.bits .lab { color: var(--muted); text-align: right; }
+.bitrow { white-space: nowrap; }
+.bitrow span { display: inline-block; width: 10px; text-align: center; }
+.bitrow span.g { margin-right: 6px; }
+.bitrow span.hl.hl { background: #fde2df; color: var(--active); font-weight: 700; border-radius: 2px; }
+.bitrow span.wrap.wrap { background: #efe3f6; border-radius: 2px; color: var(--wrap); font-weight: 700; }
+.bitrow span.one { color: var(--on); }
+.bitrow span.zero { color: #a5a5ab; }
+.hex { font-size: 15px; }
+.note { color: var(--muted); font-size: 15px; margin-top: 10px; line-height: 1.4; }
+#final { margin-top: 24px; display: none; }
+.ff { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+.ff .op { font-size: 28px; color: var(--muted); }
+.ff .grid .cell { min-width: 92px; padding: 6px 4px; }
+.ff .grid .cell .w { font-size: 16px; }
+.bytes { font-size: 16px; line-height: 1.7; margin-top: 12px; word-break: break-all; }
+.bytes .b { padding: 0 2px; border-radius: 3px; }
+.bytes .b:hover, .bytes .b.hov { background: #fde2df; }
+.check { margin-top: 10px; font-weight: 600; }
+.check.ok { color: var(--good); } .check.no { color: var(--muted); font-weight: 400; }
+#diffbar { margin-top: 10px; font-size: 15px; display: none; }
+#diffbar .meter { display: inline-block; width: 220px; height: 10px; background: #eee; border-radius: 5px; vertical-align: middle; margin: 0 8px; overflow: hidden; }
+#diffbar .meter i { display: block; height: 100%; background: var(--diff); }
+#selftest { font-size: 14px; }
+</style>
+</head>
+<body>
+<div id="toolbar">
+  <span class="title">ChaCha20 block function <span class="ver">v1</span></span>
+  <button id="bReset" title="Back to the initial state">⟲ Start</button>
+  <button id="bBack" title="Undo one operation">◀ op</button>
+  <span class="sep"></span>
+  <button id="bOp" class="primary" title="One add, XOR or rotate">op ▶</button>
+  <button id="bQR" title="Finish this quarter round">quarter round ▶</button>
+  <button id="bRound" title="Finish this round (4 quarter rounds)">round ▶</button>
+  <button id="bPlay" title="Animate operations">▶ play</button>
+  <button id="bEnd" title="All 20 rounds and the final addition">all 20 rounds ⏭</button>
+  <span class="spacer"></span>
+  <div class="pop" id="popInputs"><button>Inputs</button>
+    <div class="panel">
+      <label>Key (32 bytes, hex)</label>
+      <input type="text" id="inKey">
+      <label>Block counter (0 to 4294967295)</label>
+      <input type="number" id="inCounter" min="0" max="4294967295">
+      <label>Nonce (12 bytes, hex)</label>
+      <input type="text" id="inNonce">
+      <div class="row"><button id="bApply" class="primary">Use these</button><button id="bRFC">RFC 8439 example</button><button id="bRandom">Random</button></div>
+      <div class="err" id="inErr"></div>
+      <div class="note">Bytes go into words little-endian: bytes 00 01 02 03 make the word 0x03020100.</div>
+    </div>
+  </div>
+  <div class="pop" id="popView"><button>View</button>
+    <div class="panel">
+      <div class="row"><input type="checkbox" id="vDec"><label for="vDec" style="margin:0;color:inherit">Show words in decimal under the hex</label></div>
+      <div class="row"><input type="checkbox" id="vDiff"><label for="vDiff" style="margin:0;color:inherit">Compare with a twin state: one input bit flipped</label></div>
+      <label>Bit to flip in the twin (0 to 255 of the key, or "c" for counter bit 0)</label>
+      <input type="text" id="vFlip" value="0">
+      <label>Play speed</label>
+      <input type="range" id="vSpeed" min="1" max="60" value="8" style="width:100%">
+      <div class="note" id="selftest"></div>
+    </div>
+  </div>
+</div>
+
+<main>
+  <div id="status"></div>
+  <div class="cols">
+    <div>
+      <div class="grid" id="grid"></div>
+      <div class="legend">
+        <span style="--sw:var(--const)">constant</span><span style="--sw:var(--key)">key</span>
+        <span style="--sw:var(--counter)">counter</span><span style="--sw:var(--nonce)">nonce</span>
+        <span style="--sw:#fff">changed by a round</span>
+      </div>
+      <div id="diffbar"></div>
+    </div>
+    <div class="card" id="oppanel"></div>
+  </div>
+  <div class="card" id="final">
+    <h3>Final step: add the initial state back in (mod 2<sup>32</sup>)</h3>
+    <div class="ff">
+      <div><div class="sub">initial state</div><div class="grid" id="gInit"></div></div>
+      <div class="op">+</div>
+      <div><div class="sub">after 20 rounds</div><div class="grid" id="gMix"></div></div>
+      <div class="op">=</div>
+      <div><div class="sub">output words</div><div class="grid" id="gOut"></div></div>
+    </div>
+    <div class="note">Without this addition the 20 rounds could simply be run backwards: every step is invertible. Adding the secret initial state back in is what stops that.</div>
+    <h3 style="margin-top:16px">Keystream block: 64 bytes (each word written little-endian)</h3>
+    <div class="bytes mono" id="bytes"></div>
+    <div class="check" id="check"></div>
+  </div>
+</main>
+
+<script id="core">
+// ---------- ChaCha20 core (RFC 8439) ----------
+const rotl = (x, n) => ((x << n) | (x >>> (32 - n))) >>> 0;
+const COLUMN = [[0,4,8,12],[1,5,9,13],[2,6,10,14],[3,7,11,15]];
+const DIAG   = [[0,5,10,15],[1,6,11,12],[2,7,8,13],[3,4,9,14]];
+// The 12 operations of a quarter round on (a, b, c, d).
+const QR_OPS = [
+  ['add','a','b'], ['xor','d','a'], ['rot','d',16],
+  ['add','c','d'], ['xor','b','c'], ['rot','b',12],
+  ['add','a','b'], ['xor','d','a'], ['rot','d',8],
+  ['add','c','d'], ['xor','b','c'], ['rot','b',7],
+];
+function applyOp(s, op, cells) {
+  const [kind, t, src] = op;
+  const T = cells['abcd'.indexOf(t)];
+  if (kind === 'add') s[T] = (s[T] + s[cells['abcd'.indexOf(src)]]) >>> 0;
+  else if (kind === 'xor') s[T] = (s[T] ^ s[cells['abcd'.indexOf(src)]]) >>> 0;
+  else s[T] = rotl(s[T], src);
+}
+function quarterRound(a, b, c, d) {
+  const s = [a, b, c, d];
+  for (const op of QR_OPS) applyOp(s, op, [0,1,2,3]);
+  return s;
+}
+function bytesToWords(bytes) {
+  const w = [];
+  for (let i = 0; i < bytes.length; i += 4)
+    w.push((bytes[i] | (bytes[i+1] << 8) | (bytes[i+2] << 16) | (bytes[i+3] << 24)) >>> 0);
+  return w;
+}
+const CONSTANTS = [0x61707865, 0x3320646e, 0x79622d32, 0x6b206574]; // "expand 32-byte k"
+function initialState(key, counter, nonce) {
+  return [...CONSTANTS, ...bytesToWords(key), counter >>> 0, ...bytesToWords(nonce)];
+}
+// Full trace: steps[k] = {round, qr, opIndex, cells, op}; states[k] = state after k operations.
+function trace(init) {
+  const states = [init.slice()], steps = [null];
+  let s = init.slice();
+  for (let round = 1; round <= 20; round++) {
+    const groups = round % 2 ? COLUMN : DIAG;
+    for (let q = 0; q < 4; q++) for (let o = 0; o < 12; o++) {
+      s = s.slice();
+      applyOp(s, QR_OPS[o], groups[q]);
+      states.push(s);
+      steps.push({round, qr: q, opIndex: o, cells: groups[q], op: QR_OPS[o]});
+    }
+  }
+  return {states, steps};
+}
+function chachaBlock(key, counter, nonce) {
+  const init = initialState(key, counter, nonce);
+  const mixed = trace(init).states[960];
+  return mixed.map((x, i) => (x + init[i]) >>> 0);
+}
+function serialize(words) {
+  const out = [];
+  for (const w of words) out.push(w & 255, (w >>> 8) & 255, (w >>> 16) & 255, w >>> 24);
+  return out;
+}
+// RFC 8439 test vectors
+const RFC = {
+  key: Array.from({length: 32}, (_, i) => i),
+  counter: 1,
+  nonce: [0,0,0,0x09, 0,0,0,0x4a, 0,0,0,0],
+  out: [0xe4e7f110,0x15593bd1,0x1fdd0f50,0xc47120a3,0xc7f4d1c7,0x0368c033,0x9aaa2204,0x4e6cd4c3,
+        0x466482d2,0x09aa9f07,0x05d7c214,0xa2028bd9,0xd19c12b5,0xb94e16de,0xe883d0cb,0x4e3c50a2],
+};
+function selfTest() {
+  const qr = quarterRound(0x11111111, 0x01020304, 0x9b8d6f43, 0x01234567);   // RFC 8439 2.1.1
+  const qrOk = qr.join() === [0xea2a92f4, 0xcb1cf8ce, 0x4581472e, 0x5881c4bb].join();
+  const blk = chachaBlock(RFC.key, RFC.counter, RFC.nonce);                   // RFC 8439 2.3.2
+  const blkOk = blk.join() === RFC.out.join();
+  const ser = serialize(blk).slice(0, 8).map(b => b.toString(16).padStart(2, '0')).join(' ');
+  const serOk = ser === '10 f1 e7 e4 d1 3b 59 15';
+  return {qrOk, blkOk, serOk};
+}
+if (typeof module !== 'undefined') module.exports = {quarterRound, chachaBlock, serialize, trace, initialState, selfTest, RFC};
+</script>
+
+<script>
+// ---------- UI ----------
+const hex8 = x => (x >>> 0).toString(16).padStart(8, '0');
+const hex2 = x => x.toString(16).padStart(2, '0');
+const $ = id => document.getElementById(id);
+const ORIGIN = i => i < 4 ? 'c' : i < 12 ? 'k' : i === 12 ? 't' : 'n';
+const ORIGIN_NAME = i => i < 4 ? 'constant' : i < 12 ? 'key ' + (i - 4) : i === 12 ? 'counter' : 'nonce ' + (i - 13);
+const OP_TEXT = op => op[0] === 'add' ? `${op[1]} += ${op[2]}` : op[0] === 'xor' ? `${op[1]} ^= ${op[2]}` : `${op[1]} <<<= ${op[2]}`;
+const LAST = 961; // pos 0..960 = operations, 961 = final addition
+
+let key = RFC.key.slice(), counter = RFC.counter, nonce = RFC.nonce.slice();
+let T, Twin = null, pos = 0, timer = null;
+const touched = new Set(); // cells changed by some round so far
+
+function rebuild() {
+  T = trace(initialState(key, counter, nonce));
+  buildTwin();
+  setPos(0);
+}
+function buildTwin() {
+  if (!$('vDiff').checked) { Twin = null; return; }
+  const f = $('vFlip').value.trim();
+  const k2 = key.slice(); let c2 = counter;
+  if (f === 'c') c2 = (counter ^ 1) >>> 0;
+  else { const b = Math.max(0, Math.min(255, parseInt(f) || 0)); k2[b >> 3] ^= 1 << (b & 7); }
+  Twin = trace(initialState(k2, c2, nonce));
+}
+const popcount = x => { let c = 0; while (x) { c += x & 1; x >>>= 1; } return c; };
+
+function setPos(p) {
+  pos = Math.max(0, Math.min(LAST, p));
+  render();
+}
+function render() {
+  const k = Math.min(pos, 960);
+  const s = T.states[k];
+  const step = T.steps[k];
+  const nextStep = T.steps[k + 1];
+  // Which quarter round to highlight: the one the last op belonged to, or the next one at a boundary.
+  const show = (step && step.opIndex < 11) ? step : (nextStep || step);
+  // Status line
+  if (pos === 0) $('status').innerHTML = '<b>Initial state.</b> Press <b>op ▶</b> to do the first operation.';
+  else if (pos === LAST) $('status').innerHTML = '<b>Done:</b> 20 rounds, then the initial state added back in.';
+  else $('status').innerHTML = `<b>Round ${step.round}</b> of 20 (${step.round % 2 ? 'column' : 'diagonal'} round) · quarter round ${step.qr + 1} of 4 · operation ${step.opIndex + 1} of 12 · ${k} of 960 operations done`;
+  // Grid
+  const g = $('grid'); g.innerHTML = '';
+  for (let i = 0; i < 16; i++) {
+    const changed = s[i] !== T.states[0][i] || T.steps.slice(1, k + 1).some(st => st.cells['abcd'.indexOf(st.op[1])] === i);
+    const d = document.createElement('div');
+    d.className = 'cell ' + (changed ? 'mixed' : ORIGIN(i));
+    let role = '';
+    if (show && pos < LAST && pos > 0 || (pos === 0 && show)) {
+      const r = show.cells.indexOf(i);
+      if (r >= 0) { d.classList.add('inqr'); role = 'abcd'[r]; }
+      if (step && pos > 0 && pos < LAST) {
+        const tgt = step.cells['abcd'.indexOf(step.op[1])];
+        const src = step.op[0] !== 'rot' ? step.cells['abcd'.indexOf(step.op[2])] : -1;
+        if (i === tgt) d.classList.add('target');
+        if (i === src) d.classList.add('source');
+      }
+    }
+    let sub = '';
+    if (!changed) sub = ORIGIN_NAME(i) + (i < 4 ? ` "${ascii(s[i])}"` : '');
+    if ($('vDec').checked) sub = (sub ? sub + '<br>' : '') + s[i];
+    let db = '';
+    if (Twin) { const n = popcount((s[i] ^ Twin.states[k][i]) >>> 0); db = `<span class="dbits">${n} bits differ</span>`; }
+    d.innerHTML = `<span class="idx">${i}</span>${role ? `<span class="role">${role}</span>` : ''}<div class="w mono">${hex8(s[i])}</div><div class="sub">${sub}</div>${db}`;
+    g.appendChild(d);
+  }
+  // Twin bar
+  if (Twin) {
+    let tot = 0; for (let i = 0; i < 16; i++) tot += popcount((s[i] ^ Twin.states[k][i]) >>> 0);
+    $('diffbar').style.display = 'block';
+    $('diffbar').innerHTML = `Twin state differs in <b>${tot}</b> of 512 bits <span class="meter"><i style="width:${tot / 512 * 100}%"></i></span> (a random pair differs in about 256)`;
+  } else $('diffbar').style.display = 'none';
+  renderOp(k, step, show);
+  renderFinal();
+  $('bBack').disabled = $('bReset').disabled = pos === 0;
+  for (const b of ['bOp', 'bQR', 'bRound', 'bPlay', 'bEnd']) $(b).disabled = pos === LAST;
+}
+function ascii(w) { return serialize([w]).map(b => String.fromCharCode(b)).join(''); }
+
+function bitRow(x, cls) {
+  let h = '';
+  for (let b = 31; b >= 0; b--) {
+    const bit = (x >>> b) & 1;
+    const c = [bit ? 'one' : 'zero'];
+    if (cls && cls(b)) c.push(cls(b));
+    if (b % 8 === 0 && b) c.push('g');
+    h += `<span class="${c.join(' ')}">${bit}</span>`;
+  }
+  return `<span class="bitrow mono">${h}</span>`;
+}
+
+function renderOp(k, step, show) {
+  const P = $('oppanel');
+  if (pos === 0) {
+    P.innerHTML = `<h3>The starting grid</h3>
+      <div class="note" style="color:inherit">Sixteen 32-bit words: 4 constants (the ASCII text "expand 32-byte k"), 8 words of key, a 32-bit block counter, and 3 words of nonce.<br><br>
+      ChaCha20 runs <b>20 rounds</b>. Odd rounds mix each <b>column</b>; even rounds mix each <b>diagonal</b>. Each mix is a <b>quarter round</b> on four cells a, b, c, d, made of 12 operations, using only three things:
+      add mod 2<sup>32</sup>, XOR, and rotate left.</div>
+      <div class="oplist">${QR_OPS.map(o => `<div class="mono">${OP_TEXT(o)}</div>`).join('')}</div>
+      <div class="note">The yellow outline marks the four cells of the next quarter round.</div>`;
+    return;
+  }
+  if (pos === LAST) {
+    P.innerHTML = `<h3>All 20 rounds done</h3><div class="note" style="color:inherit">That was 10 double rounds, 80 quarter rounds, 960 operations. The grid shows the state after the last round, before the final addition below.</div>`;
+    return;
+  }
+  const s = T.states[k], prev = T.states[k - 1];
+  const groups = step.round % 2 ? COLUMN : DIAG;
+  const qrl = groups.map((g, q) => `<span class="${q === step.qr ? 'cur' : ''}">QR(${g.join(', ')})</span>`).join(' · ');
+  const opl = QR_OPS.map((o, j) => `<div class="mono ${j < step.opIndex ? 'done' : j === step.opIndex ? 'now' : ''}">${OP_TEXT(o)}</div>`).join('');
+  const [kind, t, src] = step.op;
+  const ti = step.cells['abcd'.indexOf(t)];
+  const before = prev[ti], after = s[ti];
+  let body = '';
+  if (kind === 'rot') {
+    const n = src;
+    body = `<div class="lab">${t} before</div>${bitRow(before, b => b >= 32 - n ? 'wrap' : '')}<span class="hex mono">${hex8(before)}</span>
+            <div class="lab">${t} &lt;&lt;&lt; ${n}</div>${bitRow(after, b => b < n ? 'wrap' : '')}<span class="hex mono">${hex8(after)}</span>`;
+    body = `<div class="bits">${body}</div><div class="note">Rotate left by ${n}: every bit moves ${n} places to the left, and the ${n} bits that fall off the left end (purple) come back in on the right.</div>`;
+  } else {
+    const si = step.cells['abcd'.indexOf(src)];
+    const other = prev[si];
+    if (kind === 'xor') {
+      body = `<div class="lab">${t}</div>${bitRow(before)}<span class="hex mono">${hex8(before)}</span>
+              <div class="lab">${src}</div>${bitRow(other)}<span class="hex mono">${hex8(other)}</span>
+              <div class="lab">${t} ⊕ ${src}</div>${bitRow(after, b => ((before ^ after) >>> b) & 1 ? 'hl' : '')}<span class="hex mono">${hex8(after)}</span>`;
+      body = `<div class="bits">${body}</div><div class="note">XOR, bit by bit: 1 where the bits differ. Red marks the bits of ${t} that flipped (exactly where ${src} has a 1).</div>`;
+    } else {
+      const sum = before + other;
+      body = `<div class="lab">${t}</div>${bitRow(before)}<span class="hex mono">${hex8(before)}</span>
+              <div class="lab">${src}</div>${bitRow(other)}<span class="hex mono">${hex8(other)}</span>
+              <div class="lab">${t} + ${src}</div>${bitRow(after, b => ((before ^ after) >>> b) & 1 ? 'hl' : '')}<span class="hex mono">${hex8(after)}</span>`;
+      body = `<div class="bits">${body}</div><div class="note">Addition mod 2<sup>32</sup>${sum >= 2 ** 32 ? ` (the true sum ${sum.toString(16)} has a 33rd bit, which is dropped)` : ''}. Red marks the bits of ${t} that changed; carries let one bit of ${src} change many bits of ${t}.</div>`;
+    }
+  }
+  P.innerHTML = `<h3>Round ${step.round}: ${step.round % 2 ? 'column' : 'diagonal'} round</h3>
+    <div class="qrlist">${qrl}</div>
+    <div class="mono" style="font-size:15px;margin-bottom:4px">a, b, c, d = cells ${step.cells.join(', ')}</div>
+    <div class="oplist">${opl}</div>${body}`;
+}
+
+function miniGrid(el, words, cls) {
+  el.innerHTML = '';
+  words.forEach((w, i) => {
+    const d = document.createElement('div');
+    d.className = 'cell ' + (cls ? cls(i) : 'mixed');
+    d.dataset.i = i;
+    d.innerHTML = `<div class="w mono">${hex8(w)}</div>`;
+    el.appendChild(d);
+  });
+}
+function renderFinal() {
+  const F = $('final');
+  if (pos !== LAST) { F.style.display = 'none'; return; }
+  F.style.display = 'block';
+  const init = T.states[0], mix = T.states[960];
+  const out = mix.map((x, i) => (x + init[i]) >>> 0);
+  miniGrid($('gInit'), init, ORIGIN);
+  miniGrid($('gMix'), mix);
+  miniGrid($('gOut'), out);
+  const by = serialize(out);
+  $('bytes').innerHTML = by.map((b, j) => `<span class="b" data-w="${j >> 2}">${hex2(b)}</span>`).join(' ');
+  // hover a byte: highlight its word
+  $('bytes').querySelectorAll('.b').forEach(sp => {
+    sp.onmouseenter = () => { const w = sp.dataset.w;
+      $('bytes').querySelectorAll(`.b[data-w="${w}"]`).forEach(x => x.classList.add('hov'));
+      $('gOut').children[w].classList.add('target'); };
+    sp.onmouseleave = () => { $('bytes').querySelectorAll('.hov').forEach(x => x.classList.remove('hov'));
+      [...$('gOut').children].forEach(c => c.classList.remove('target')); };
+  });
+  const isRFC = key.join() === RFC.key.join() && counter === RFC.counter && nonce.join() === RFC.nonce.join();
+  const C = $('check');
+  if (isRFC) {
+    const ok = out.join() === RFC.out.join();
+    C.className = 'check ' + (ok ? 'ok' : 'no');
+    C.textContent = ok ? '✓ Matches the test vector in RFC 8439, section 2.3.2 (output begins 10 f1 e7 e4 d1 3b 59 15).' : '✗ Does not match RFC 8439 section 2.3.2.';
+  } else { C.className = 'check no'; C.textContent = 'These are your own inputs. Choose "RFC 8439 example" under Inputs to check against the published test vector.'; }
+}
+
+// ---------- controls ----------
+function stop() { if (timer) { clearInterval(timer); timer = null; $('bPlay').textContent = '▶ play'; } }
+$('bOp').onclick = () => { stop(); setPos(pos + 1); };
+$('bBack').onclick = () => { stop(); setPos(pos - 1); };
+$('bReset').onclick = () => { stop(); setPos(0); };
+$('bQR').onclick = () => { stop(); setPos(pos >= 960 ? LAST : (Math.floor(pos / 12) + 1) * 12); };
+$('bRound').onclick = () => { stop(); setPos(pos >= 960 ? LAST : (Math.floor(pos / 48) + 1) * 48); };
+$('bEnd').onclick = () => { stop(); setPos(LAST); };
+$('bPlay').onclick = () => {
+  if (timer) return stop();
+  $('bPlay').textContent = '❚❚ pause';
+  timer = setInterval(() => { if (pos >= LAST) return stop(); setPos(pos + 1); }, 1000 / +$('vSpeed').value);
+};
+$('vSpeed').oninput = () => { if (timer) { stop(); $('bPlay').onclick(); } };
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowRight') $('bOp').onclick();
+  if (e.key === 'ArrowLeft') $('bBack').onclick();
+});
+document.querySelectorAll('.pop > button').forEach(b => b.onclick = e => {
+  const p = b.parentElement, was = p.classList.contains('open');
+  document.querySelectorAll('.pop').forEach(x => x.classList.remove('open'));
+  if (!was) p.classList.add('open'); e.stopPropagation();
+});
+document.addEventListener('click', e => { if (!e.target.closest('.pop')) document.querySelectorAll('.pop').forEach(x => x.classList.remove('open')); });
+
+function parseHex(str, n) {
+  const h = str.replace(/[\s:,]/g, '').replace(/^0x/i, '');
+  if (!/^[0-9a-fA-F]*$/.test(h) || h.length !== 2 * n) return null;
+  return Array.from({length: n}, (_, i) => parseInt(h.substr(2 * i, 2), 16));
+}
+function fillInputs() {
+  $('inKey').value = key.map(hex2).join(' ');
+  $('inCounter').value = counter;
+  $('inNonce').value = nonce.map(hex2).join(' ');
+  $('inErr').textContent = '';
+}
+$('bApply').onclick = () => {
+  const k = parseHex($('inKey').value, 32), n = parseHex($('inNonce').value, 12);
+  const c = Number($('inCounter').value);
+  if (!k) return $('inErr').textContent = 'The key needs exactly 64 hex digits.';
+  if (!n) return $('inErr').textContent = 'The nonce needs exactly 24 hex digits.';
+  if (!Number.isInteger(c) || c < 0 || c > 4294967295) return $('inErr').textContent = 'The counter must be a whole number from 0 to 4294967295.';
+  stop(); key = k; nonce = n; counter = c; fillInputs(); rebuild();
+};
+$('bRFC').onclick = () => { key = RFC.key.slice(); counter = RFC.counter; nonce = RFC.nonce.slice(); fillInputs(); stop(); rebuild(); };
+$('bRandom').onclick = () => {
+  key = Array.from(crypto.getRandomValues(new Uint8Array(32)));
+  nonce = Array.from(crypto.getRandomValues(new Uint8Array(12)));
+  counter = 0; fillInputs(); stop(); rebuild();
+};
+$('vDec').onchange = render;
+$('vDiff').onchange = $('vFlip').onchange = () => { buildTwin(); render(); };
+
+const st = selfTest();
+$('selftest').innerHTML = `Self-check on load against RFC 8439: quarter round (2.1.1) ${st.qrOk ? '✓' : '✗'}, block function (2.3.2) ${st.blkOk ? '✓' : '✗'}, byte order ${st.serOk ? '✓' : '✗'}.`;
+fillInputs();
+rebuild();
+</script>
+</body>
+</html>
