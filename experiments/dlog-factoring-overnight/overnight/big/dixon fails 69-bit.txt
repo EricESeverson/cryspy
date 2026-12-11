@@ -1,0 +1,45 @@
+dixon fails 69-bit
+factoring.factor_dixon
+
+factor_dixon(413017890881596653311): slow   [69 bits, 300 s with the profiler on]
+        hits    %  cryspy.factoring.factor_dixon
+                   def factor_dixon(n: int, B: int | None = None) -> int | None:
+           1    0      if n % 2 == 0:
+           1    0      if is_prime(n):
+           1    0      if B is None:
+           1    0          B = int(L(n) ** 0.5)
+           1    0      primes = primes_under(max(B, MIN_B))
+           1    0      def candidates():
+           1  100      return factor_with_relations(n, primes, candidates())
+
+        hits    %  cryspy.factoring.L
+                   def L(x: int) -> float:
+           1   75      ln_x = math.log(x)
+           1   25      return math.exp(math.sqrt(ln_x * math.log(ln_x)))
+
+        hits    %  cryspy.factoring.factor_with_relations
+                   def factor_with_relations(n: int, primes: list[int], candidates) -> int | None:
+         151    0      for q in primes:
+         150    0          if n % q == 0 and q < n:
+           1    0      relations = []
+           1    0      need = len(primes) + 10              # pi(B), plus a little
+   3,311,821    3      for x, v in candidates:
+   3,311,821   96          e = is_smooth(v, primes) if v > 0 else None
+   3,311,820    0          if e is None:
+   3,311,813    0              continue
+           7    0          relations.append((x, e))
+           7    0          if len(relations) >= need:
+
+        hits    %  cryspy.factoring.is_smooth
+                   def is_smooth(a: int, primes: list[int]) -> list[int] | None:
+   3,311,821    0      exponents = []
+ 500,084,850   23      for q in primes:
+ 496,773,030   24          e = 0
+ 506,544,412   27          while a % q == 0:
+   9,771,382    1              a //= q
+   9,771,382    0              e += 1
+ 496,773,030   24          exponents.append(e)
+   3,311,820    0      if a == 1:
+           7    0          return exponents
+   3,311,813    0      return None
+
