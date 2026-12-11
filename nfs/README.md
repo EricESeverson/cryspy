@@ -73,6 +73,17 @@ These are gaps in the code as written, not bugs to hide:
   primes above a small cutoff, better polynomial selection than base m, and
   block Lanczos or structured Gaussian elimination for bigger matrices.
 
+## The degree knob
+
+For a number dividing 10^e + k, `power_form(10, e, k, d)` works for every
+degree d: it picks m as a power of 10 so that f = x^d + c. `factor` never
+chooses d itself; you pass it.
+
+Small m means large d, and large m means small d. At one extreme
+(m = 10, d = e) the algebraic values a^d + c b^d are enormous; at the other
+(d = 2) the rational values a - bm are. Which d is best for a given number,
+and how does the best d change as the numbers get bigger?
+
 ## Targets: the Powers of Ten Walk challenges
 
 cryspy PR #48 adds `experiments/powers-of-ten-walk/challenges.json`: the
