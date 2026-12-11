@@ -16,7 +16,7 @@ from cryspy.factoring import factor_p_minus_1, factor_quadratic_sieve
 
 D, K, C, METHOD = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
 VIS = pathlib.Path(__file__).resolve().parents[2] / "Visualizations"
-OUT = VIS / f"powers-of-ten-walk-patch-factor-{METHOD}.js"
+OUT = VIS / (f"powers-of-ten-walk-patch-factor-{METHOD}.js" if (D, K) == (38, 28) else f"powers-of-ten-walk-patch-factor-d{D}-k{K}-{METHOD}.js")
 START = time.strftime("%H:%M")
 
 
