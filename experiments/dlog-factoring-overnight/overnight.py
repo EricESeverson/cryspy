@@ -273,8 +273,8 @@ def phase_C():
             ("factoring.factor_dixon_near_sqrt", (balanced(22, 3),)),
             ("factoring.factor_quadratic_sieve", (balanced(30, 4),)),
             ("dlog.dlog_window", safe_prime(36, 5)),
-            ("dlog.dlog_pohlig_hellman_recursive", (2, 2000, 2027)),
-            ("dlog.dlog_pohlig_hellman_iterative", (2, 2000, 2027)),
+            ("dlog.dlog_pohlig_hellman_recursive", (2, 1000, 1979)),
+            ("dlog.dlog_pohlig_hellman_iterative", (2, 1000, 1979)),
             ("dlog.dlog_rho", safe_prime(36, 6)),
             ("dlog.dlog_index_calculus", safe_prime(48, 7))]
     path = os.path.join(OUT, "C_line_profiles.txt")

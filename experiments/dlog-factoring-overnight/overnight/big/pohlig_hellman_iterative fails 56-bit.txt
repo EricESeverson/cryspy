@@ -1,0 +1,39 @@
+pohlig_hellman_iterative fails 56-bit
+dlog.dlog_pohlig_hellman_iterative
+
+dlog_pohlig_hellman_iterative(49044603043574927, 4044245182431827, 63042314744708843): slow   [p 56 bits, 302 s with the profiler on]
+        hits    %  cryspy.dlog.dlog_pohlig_hellman_iterative
+                   def dlog_pohlig_hellman_iterative(g: int, h: int, p: int) -> int:
+           1    0      h %= p
+           1    0      n = order_of(g, p)
+           1    0      if h == 0 or pow(h, n, p) != 1:
+           1    0      x, m = 0, 1
+           2    0      for q in prime_list(n):
+           2    0          g_m = pow(g, m, p)
+           2    0          h_m = h * mult_inverse(pow(g, x, p), p) % p
+           2    0          k = n // m // q
+           2  100          j = dlog_window(pow(g_m, k, p), pow(h_m, k, p), p, order=q)
+           1    0          x, m = x + m * j, m * q
+
+        hits    %  cryspy.dlog.dlog_window
+                   def dlog_window(g: int, h: int, p: int, order: int | None = None) -> int:
+           2    0      window_size = isqrt(order or p) + 1
+           2    0      g_inv = mult_inverse(g, p)
+           3  100      window = {h * pow(g_inv, j, p) % p: j for j in range(window_size)}
+           1    0      cur = 1
+           1    0      step = pow(g, window_size, p)
+           1    0      for i in range(window_size):
+           1    0          if cur in window:
+           1    0              return i * window_size + window[cur]
+
+        hits    %  cryspy.dlog.order_of
+                   def order_of(g: int, p: int) -> int:
+           1    0      n = p - 1
+           3   99      for q in factorize(p - 1):
+           2    1          while n % q == 0 and pow(g, n // q, p) == 1:
+           1    0      return n
+
+        hits    %  cryspy.dlog.prime_list
+                   def prime_list(n: int) -> list[int]:
+           1  100      return [q for q, e in factorize(n).items() for _ in range(e)]
+
