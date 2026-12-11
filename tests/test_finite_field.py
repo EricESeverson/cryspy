@@ -81,6 +81,7 @@ def test_divide_by_zero():
 ])
 def test_is_irreducible(f, p, expected):
     assert f.is_irreducible(p) == expected
+    assert f.is_irreducible_slow(p) == expected
 
 
 def test_is_irreducible_counts_over_f2():
@@ -91,6 +92,30 @@ def test_is_irreducible_counts_over_f2():
         found = sum(P(list(low) + [1]).is_irreducible(2)
                     for low in product(range(2), repeat=d))
         assert found == count, d
+
+
+@pytest.mark.parametrize("p, max_degree", [(2, 8), (3, 5), (5, 4), (7, 3)])
+def test_rabin_agrees_with_slow(p, max_degree):
+    # every monic polynomial up to max_degree, both tests give the same answer
+    for d in range(1, max_degree + 1):
+        for low in product(range(p), repeat=d):
+            f = P(list(low) + [1])
+            assert f.is_irreducible(p) == f.is_irreducible_slow(p), (p, f.coeffs)
+
+
+def test_rabin_on_big_known_polynomials():
+    # far too big for trial division
+    assert poly(64, 4, 3, 1, 0).is_irreducible(2)
+    assert poly(128, 7, 2, 1, 0).is_irreducible(2)
+    assert not poly(128, 7, 2, 1).is_irreducible(2)                # divisible by x
+    assert not poly(64, 4, 3, 1, 0).multiply(poly(64, 4, 3, 1, 0), 2).is_irreducible(2)  # a square
+
+
+def test_gcd():
+    a = poly(2, 1, 0).multiply(poly(1, 0), 2)    # (x^2 + x + 1)(x + 1)
+    b = poly(2, 1, 0).multiply(poly(1), 2)       # (x^2 + x + 1) x
+    assert a.gcd(b, 2).coeffs == poly(2, 1, 0).coeffs
+    assert poly(1, 0).gcd(poly(1), 2).coeffs == [1]
 
 
 # ---------------------------------------------------------------- FiniteField

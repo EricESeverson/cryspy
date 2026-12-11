@@ -84,7 +84,79 @@ class Polynomial:
         """
         return self.divmod(divisor, p)[1]
 
+    def pow_mod(self, exponent: int, modulus, p: int):
+        """
+        return self^exponent mod (modulus, p), by repeated squaring
+        """
+        result = Polynomial([1]).mod(modulus, p)
+        base = self.mod(modulus, p)
+
+        while exponent > 0:
+            if exponent % 2 == 1:
+                result = result.multiply(base, p).mod(modulus, p)
+
+            base = base.multiply(base, p).mod(modulus, p)
+            exponent //= 2
+
+        return result
+
+    def gcd(self, other, p: int):
+        """
+        greatest common divisor over Fp, by the Euclidean algorithm.
+        made monic, so two polynomials are coprime exactly when the gcd is 1.
+        """
+        a, b = self.mod_coeffs(p), other.mod_coeffs(p)
+
+        while b.deg() != -1:
+            a, b = b, a.mod(b, p)
+
+        if a.deg() == -1:
+            return a
+
+        leading_inverse = pow(a.coeffs[-1], -1, p)
+        return Polynomial([(c * leading_inverse) % p for c in a.coeffs])
+
     def is_irreducible(self, p: int) -> bool:
+        """
+        Check whether this polynomial is irreducible over Fp.
+
+        Rabin's test. for f of degree n:
+        f is irreducible exactly when
+            x^(p^n) = x  mod f, and
+            gcd(x^(p^(n/q)) - x, f) = 1  for every prime q dividing n.
+        """
+        f = self.mod_coeffs(p)
+        n = f.deg()
+
+        if n <= 0:
+            return False
+
+        if n == 1:
+            return True
+
+        # make f monic.
+        leading_inverse = pow(f.coeffs[-1], -1, p)
+        f = Polynomial([(c * leading_inverse) % p for c in f.coeffs])
+
+        x = Polynomial([0, 1])
+        minus_x = Polynomial([0, p - 1])
+
+        for q in nt.factorize(n):
+            # x^(p^(n/q)) mod f, by raising to the p-th power n/q times
+            power = x
+            for _ in range(n // q):
+                power = power.pow_mod(p, f, p)
+
+            if f.gcd(power.add(minus_x, p), p).deg() != 0:
+                return False
+
+        power = x
+        for _ in range(n):
+            power = power.pow_mod(p, f, p)
+
+        return power.add(minus_x, p).mod(f, p).deg() == -1
+
+    def is_irreducible_slow(self, p: int) -> bool:
         """
         Check whether this polynomial is irreducible over Fp.
 
