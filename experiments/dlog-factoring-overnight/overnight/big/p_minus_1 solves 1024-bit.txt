@@ -1,0 +1,27 @@
+p_minus_1 solves 1024-bit
+factoring.factor_p_minus_1
+
+factor_p_minus_1(99426899...80311541 (308 digits)) = 10166281...72658759 (155 digits)   [1024 bits, 607 ms with the profiler on]
+        hits    %  cryspy.factoring.factor_p_minus_1
+                   def factor_p_minus_1(n: int, bound: int = 10**6) -> int | None:
+           1    0      if n % 2 == 0:
+           1    0      a = 2
+       1,953    0      for k in range(2, bound):
+       1,953    9          a = pow(a, k, n)                 # now a = 2^(k!) mod n
+       1,953   91          d = gcd(a - 1, n)
+       1,953    0          if d == n:
+       1,953    0          if d > 1:
+           1    0              return d
+
+        hits    %  cryspy.number_theory._gcd
+                   def _gcd(a: int, b: int) -> int:
+   1,172,830    0      if b == 0: return a
+   1,168,924  100      return _gcd(b, a % b)
+
+        hits    %  cryspy.number_theory.gcd
+                   def gcd(*args: int) -> int:
+       1,953    0      g = 0
+       5,859    0      for x in args:
+       3,906  100          g = _gcd(g, abs(x))
+       1,953    0      return g
+

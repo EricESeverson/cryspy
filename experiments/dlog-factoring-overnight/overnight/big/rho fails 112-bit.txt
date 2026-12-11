@@ -1,0 +1,35 @@
+rho fails 112-bit
+number_theory.factor_rho
+
+factor_rho(76617678...92845321 (33 digits)): slow   [110 bits, 300 s with the profiler on]
+        hits    %  cryspy.number_theory.factor_rho
+                   def factor_rho(n: int) -> int:
+           1    0      add = 1
+           1    0      seed = random.randint(0, n)
+           1  100      while (factor := _rho(n, add, seed)):
+
+        hits    %  cryspy.number_theory._gcd
+                   def _gcd(a: int, b: int) -> int:
+ 588,763,558    1      if b == 0: return a
+ 571,454,875   99      return _gcd(b, a % b)
+
+        hits    %  cryspy.number_theory._iter
+                   def _iter(add, n):
+           1  100      return lambda x: (x ** 2 + add) % n
+
+        hits    %  cryspy.number_theory._rho
+                   def _rho(n: int, add: int, seed: int) -> int:
+           1    0      it = _iter(add, n)
+           1    0      tortoise = seed
+           1    0      hare = it(seed)
+   8,654,342   96      while gcd(tortoise - hare, n) == 1:
+   8,654,341    2          tortoise = it(tortoise)
+   8,654,341    3          hare = it(it(hare))
+
+        hits    %  cryspy.number_theory.gcd
+                   def gcd(*args: int) -> int:
+   8,654,342    0      g = 0
+  25,963,025    1      for x in args:
+  17,308,684   98          g = _gcd(g, abs(x))
+   8,654,341    0      return g
+

@@ -1,0 +1,16 @@
+window solves 44-bit safe prime
+dlog.dlog_window
+
+dlog_window(289103111167, 7609512966734, 12362585649803) = 230214902638   [p 44 bits, 8.56 s with the profiler on]
+        hits    %  cryspy.dlog.dlog_window
+                   def dlog_window(g: int, h: int, p: int, order: int | None = None) -> int:
+           1    0      window_size = isqrt(order or p) + 1
+           1    0      g_inv = mult_inverse(g, p)
+           1  100      window = {h * pow(g_inv, j, p) % p: j for j in range(window_size)}
+           1    0      cur = 1
+           1    0      step = pow(g, window_size, p)
+      65,476    0      for i in range(window_size):
+      65,476    0          if cur in window:
+           1    0              return i * window_size + window[cur]
+      65,475    0          cur = (cur * step) % p
+

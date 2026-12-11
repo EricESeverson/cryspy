@@ -1,0 +1,59 @@
+lehmer_sieve solves 2048-bit close primes
+factoring.factor_lehmer_sieve
+
+factor_lehmer_sieve(17314719...78335249 (617 digits)) = 13158540...66284909 (309 digits)   [2048 bits, 19.0 ms with the profiler on]
+        hits    %  cryspy.factoring.factor_lehmer_sieve
+                   def factor_lehmer_sieve(n: int) -> int | None:
+           1    0      if n % 2 == 0:
+           1   94      if is_prime(n):
+           1    6      x = isqrt(n)
+           2    0      while True:
+           2    0          s = x * x - n
+           2    0          if s >= 0 and all(s % m in SQUARES_MOD[m] for m in SCREEN):
+           1    0              y = isqrt(s)
+           1    0              if y * y == s:
+           1    0                  return x - y
+           1    0          x += 1
+
+        hits    %  cryspy.number_theory._mr
+                   def _mr(n: int, a: int, exp: int, d: int) -> bool:
+           1  100      p = pow(a, exp, n)
+           1    0      if p == 1:
+           4    0      for _ in range(d - 1):
+           3    0          if p == n - 1:
+           3    0          elif p == 1:
+           3    0          p *= p
+           3    0          p %= n
+           1    0      if p == n - 1:
+           1    0      return False  # FLT fails
+
+        hits    %  cryspy.number_theory.is_prime_miller_rabin
+                   def is_prime_miller_rabin(n: int, k: int = 100) -> bool:
+           1    0      if n < 2:
+           1    0      elif n % 2 == 0:
+           1    0      exp = n - 1
+           1    0      d = 0
+           5    0      while exp & 1 == 0:
+           4    0          exp >>= 1
+           4    0          d += 1
+           1    0      for _ in range(k):
+           1  100          if not _mr(n, random.randint(2, n - 1), exp, d):
+           1    0              return False
+
+        hits    %  cryspy.number_theory.isqrt
+                   def isqrt(n: int) -> int:
+           2    0      if n == 0:
+           2    0      new_len = (n.bit_length() + 1) // 2
+           2    0      min = 1 << (new_len - 1)
+           2    0      max = 1 << new_len
+       1,031   10      while min < max - 1:
+       1,030   20          mid = (min + max) // 2
+       1,030   46          mid2 = mid ** 2
+       1,030    9          if mid2 > n:
+         537    6              max = mid
+         493    5          elif mid2 < n:
+         492    4              min = mid
+                           else:
+           1    0              return mid
+           1    0      return max - 1
+

@@ -1,0 +1,53 @@
+near_sqrt fails 105-bit
+factoring.factor_dixon_near_sqrt
+
+factor_dixon_near_sqrt(36785540...67443841 (32 digits)): slow   [105 bits, 300 s with the profiler on]
+        hits    %  cryspy.factoring.factor_dixon_near_sqrt
+                   def factor_dixon_near_sqrt(n: int, B: int | None = None) -> int | None:
+           1    0      if n % 2 == 0:
+           1    0      if is_prime(n):
+           1    0      if B is None:
+           1    0          B = int(L(n) ** 0.5)
+           1    0      primes = wheel_primes(n, max(B, MIN_B))
+           1    0      def candidates():
+           1  100      return factor_with_relations(n, primes, candidates())
+
+        hits    %  cryspy.factoring.L
+                   def L(x: int) -> float:
+           1   75      ln_x = math.log(x)
+           1   25      return math.exp(math.sqrt(ln_x * math.log(ln_x)))
+
+        hits    %  cryspy.factoring.factor_with_relations
+                   def factor_with_relations(n: int, primes: list[int], candidates) -> int | None:
+         420    0      for q in primes:
+         419    0          if n % q == 0 and q < n:
+           1    0      relations = []
+           1    0      need = len(primes) + 10              # pi(B), plus a little
+   1,063,602    0      for x, v in candidates:
+   1,063,602  100          e = is_smooth(v, primes) if v > 0 else None
+   1,063,601    0          if e is None:
+   1,063,537    0              continue
+          64    0          relations.append((x, e))
+          64    0          if len(relations) >= need:
+
+        hits    %  cryspy.factoring.is_smooth
+                   def is_smooth(a: int, primes: list[int]) -> list[int] | None:
+   1,063,602    0      exponents = []
+ 446,712,426   23      for q in primes:
+ 445,648,825   24          e = 0
+ 449,990,466   28          while a % q == 0:
+   4,341,641    0              a //= q
+   4,341,641    0              e += 1
+ 445,648,825   24          exponents.append(e)
+   1,063,601    0      if a == 1:
+          64    0          return exponents
+   1,063,537    0      return None
+
+        hits    %  cryspy.factoring.square_roots_mod
+                   def square_roots_mod(n: int, q: int) -> list[int]:
+         875  100      return [r for r in range(q) if r * r % q == n % q]
+
+        hits    %  cryspy.factoring.wheel_primes
+                   def wheel_primes(n: int, B: int) -> list[int]:
+           1  100      return [q for q in primes_under(B) if square_roots_mod(n, q)]
+

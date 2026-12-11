@@ -1,0 +1,39 @@
+rho solves 84-bit
+number_theory.factor_rho
+
+factor_rho(16237456054957639743269047) = 2367308441167   [84 bits, 68.1 s with the profiler on]
+        hits    %  cryspy.number_theory.factor_rho
+                   def factor_rho(n: int) -> int:
+           1    0      add = 1
+           1    0      seed = random.randint(0, n)
+           1  100      while (factor := _rho(n, add, seed)):
+           1    0          if factor != -1:
+           1    0              return factor
+
+        hits    %  cryspy.number_theory._gcd
+                   def _gcd(a: int, b: int) -> int:
+ 135,038,814    1      if b == 0: return a
+ 129,956,512   99      return _gcd(b, a % b)
+
+        hits    %  cryspy.number_theory._iter
+                   def _iter(add, n):
+           1  100      return lambda x: (x ** 2 + add) % n
+
+        hits    %  cryspy.number_theory._rho
+                   def _rho(n: int, add: int, seed: int) -> int:
+           1    0      it = _iter(add, n)
+           1    0      tortoise = seed
+           1    0      hare = it(seed)
+   2,541,150   95      while gcd(tortoise - hare, n) == 1:
+   2,541,149    2          tortoise = it(tortoise)
+   2,541,149    3          hare = it(it(hare))
+           1    0      if tortoise == hare:
+           1    0      return gcd(tortoise - hare, n)
+
+        hits    %  cryspy.number_theory.gcd
+                   def gcd(*args: int) -> int:
+   2,541,151    1      g = 0
+   7,623,453    1      for x in args:
+   5,082,302   98          g = _gcd(g, abs(x))
+   2,541,151    1      return g
+
