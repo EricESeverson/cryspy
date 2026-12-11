@@ -1,5 +1,7 @@
 hi claude
 
+### request 1 idk
+
 can you make a visualizer for elliptic curves in the style of eric severson?
 
 I want it to first show the elliptic curve on the cartesian plane,
@@ -21,3 +23,17 @@ then make a multiplication (addition) table of the elements of F_p
 color the things on the multiplication table in the same color as it was drawn on the grid
 put this multiplication table under the grid
 make p variable
+
+### request 2 idkk
+
+fill out the EllipticPoint class in elliptic.py.
+implement the methods already inside it,
+feel free to change things if I did something wrong
+override the other functions, such as subtraction
+also do things like "multiplication" by integers
+also fix the docstrings
+
+
+
+
+thanks claude
