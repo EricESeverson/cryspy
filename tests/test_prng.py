@@ -6,9 +6,18 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from prng import (blum_blum_shub, chacha20, chacha20_block, find_period,
-                  hash_based_generator, linear_feedback_shift_register, 
-                  linear_congruential_generator, mersenne_twister)
+from prng import (
+    blum_blum_shub,
+    chacha20,
+    chacha20_block,
+    hash_based_generator,
+    linear_feedback_shift_register,
+    linear_congruential_generator,
+    mersenne_twister,
+)
+
+from sequence_analysis import find_period
+
 
 
 def test_lfsr_maximal_period():
