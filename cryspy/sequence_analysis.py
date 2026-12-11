@@ -4,6 +4,33 @@ import matplotlib.pyplot as plt
 from collections import Counter
 
 
+
+# ------------------------------------------------------------
+# 0. Entropy
+# ------------------------------------------------------------
+
+def shannon_entropy(values):
+    """Calculate empirical Shannon entropy in bits per symbol.
+
+    Args:
+        values: Iterable of symbols
+    Returns:
+        Empirical Shannon entropy.
+    """
+    values = list(values)
+
+    if not values:
+        return 0.0
+
+    counts = Counter(values)
+    total = len(values)
+
+    return -sum(
+        (count / total) * math.log2(count / total)
+        for count in counts.values()
+    )
+
+
 # ------------------------------------------------------------
 # 1. Sequence plot
 # ------------------------------------------------------------
