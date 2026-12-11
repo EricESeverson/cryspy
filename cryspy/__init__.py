@@ -3,7 +3,7 @@
 __version__ = "0.6.0"
 
 from .ciphers import (AdditionCipher, AffineCipher, Cipher,
-                      ExponentiationCipher, PowerCipher, RSACipher,
+                      ElGamalCipher, ExponentiationCipher, PowerCipher, RSACipher,
                       find_key, find_key_from_factors)
 from .compression import CompressionEncoder, TextCompressionEncoder
 from .encoders import Encoder, TextEncoder
@@ -14,4 +14,4 @@ from .number_theory import (crt, factor, factor_diff_squares, factor_rho, factor
                             next_relatively_prime,
                             totient, vgcd)
 from .stack import Blocker, CryptoStack
-from . import dlog
+from . import dlog, factoring
