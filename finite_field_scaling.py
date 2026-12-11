@@ -4,6 +4,10 @@ Run from the top of the repo:
 
     python finite_field_scaling.py            # default: 2 seconds per step
     python finite_field_scaling.py --limit 10
+    python finite_field_scaling.py --compare is_irreducible_trial is_irreducible_rabin
+
+Comparison mode calls two Polynomial methods with the same inputs over F_2.
+It reports median times for known irreducible polynomials and for x^n.
 
 For F_(2^n) with n = 2, 3, 4, ..., 256 it times:
 
@@ -31,6 +35,7 @@ import random
 import signal
 import sys
 import time
+from statistics import median
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -108,12 +113,61 @@ def show(seconds, limit):
     return f"{seconds:.2f} s"
 
 
+def compare_irreducibility(names, limit):
+    """Check and time two Polynomial methods with signature (self, p)."""
+    methods = [getattr(Polynomial, name) for name in names]
+    timed_out = set()
+    print("   n  input         " + "  ".join(f"{name:>12}" for name in names))
+    for n, exponents in IRREDUCIBLE_OVER_F2.items():
+        for label, powers, expected in (
+            ("irreducible", exponents, True),
+            ("reducible", [n], False),
+        ):
+            row = []
+            for index, (name, method) in enumerate(zip(names, methods)):
+                key = (index, label)
+                if key in timed_out:
+                    row.append("skipped")
+                    continue
+
+                samples = []
+                for _ in range(3):
+                    f = polynomial_from_exponents(powers)
+                    answers = []
+                    seconds = timed(lambda: answers.append(method(f, 2)), limit)
+                    if seconds is None:
+                        timed_out.add(key)
+                        break
+                    if answers[0] != expected:
+                        raise ValueError(
+                            f"{name} returned {answers[0]!r} for {label} "
+                            f"degree-{n} polynomial {f}; expected {expected}"
+                        )
+                    samples.append(seconds)
+                row.append(show(None if key in timed_out else median(samples), limit))
+
+            cells = "  ".join(
+                f"{value:>{max(12, len(name))}}" for value, name in zip(row, names)
+            )
+            print(f"{n:4}  {label:12}  {cells}", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--limit", type=float, default=2.0,
                         help="seconds allowed for each step (default 2)")
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--compare", nargs=2, metavar=("METHOD_A", "METHOD_B"),
+                        help="compare two Polynomial irreducibility methods")
     args = parser.parse_args()
+    if args.limit <= 0:
+        parser.error("--limit must be positive")
+    if args.compare:
+        for name in args.compare:
+            if not callable(getattr(Polynomial, name, None)):
+                parser.error(f"unknown Polynomial method: {name}")
+        compare_irreducibility(args.compare, args.limit)
+        return
     random.seed(args.seed)
     limit = args.limit
 
