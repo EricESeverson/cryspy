@@ -1,6 +1,7 @@
 {
- "_about": "Open problems from the Powers of Ten Walk. For each d: the numbers from 10^d up to the next prime p, factored with cryspy, and g^x = 67 mod p with g the smallest generator. Smallest first.",
+ "_about": "Open problems from the Powers of Ten Walk. For each d: the numbers from 10^d up to the next prime p, factored with cryspy, and g^x = 67 mod p with g the smallest generator; also, for d up to 100, p - 1 of the next prime. Only what cryspy tried and could not finish. Smallest first.",
  "site": "https://eric-severson.netlify.app/cryptography/powers-of-ten-walk/",
+ "updated": "Dec 11 2026, after the overnight stubborn runs",
  "challenges": [
   {
    "kind": "discrete log",
@@ -85,26 +86,21 @@
   },
   {
    "kind": "discrete log",
+   "p": "1000000000000000000000000000000000067",
+   "g": 2,
+   "h": 67,
+   "digits": 37,
+   "from": "next prime after 10^36",
+   "check": "give x with pow(g, x, p) == 67"
+  },
+  {
+   "kind": "discrete log",
    "p": "10000000000000000000000000000000000043",
    "g": 2,
    "h": 67,
    "digits": 38,
    "from": "next prime after 10^37",
    "check": "give x with pow(g, x, p) == 67"
-  },
-  {
-   "kind": "factor",
-   "n": "33333333333333333333333333333333333347",
-   "digits": 38,
-   "from": "10^38 + 41",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "27187592971879648080621515707274191367",
-   "digits": 38,
-   "from": "10^51 + 2",
-   "check": "give a nontrivial factor of n"
   },
   {
    "kind": "discrete log",
@@ -116,55 +112,6 @@
    "check": "give x with pow(g, x, p) == 67"
   },
   {
-   "kind": "factor",
-   "n": "140845070422535211267605633802816901409",
-   "digits": 39,
-   "from": "10^40 + 39",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "639795265515035188739603326935380678183",
-   "digits": 39,
-   "from": "10^42 + 29",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "226500566251415628539071347678369195923",
-   "digits": 39,
-   "from": "10^42 + 45",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "350895015001828612173778729410048969617",
-   "digits": 39,
-   "from": "10^48 + 16",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "768987451545110606798716335706630339843",
-   "digits": 39,
-   "from": "10^48 + 91",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "374467153978497923671836983615110970513",
-   "digits": 39,
-   "from": "10^53 + 109",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "122249818502505793777484892976829112023",
-   "digits": 39,
-   "from": "10^59 + 7",
-   "check": "give a nontrivial factor of n"
-  },
-  {
    "kind": "discrete log",
    "p": "1000000000000000000000000000000000000003",
    "g": 2,
@@ -172,76 +119,6 @@
    "digits": 40,
    "from": "next prime after 10^39",
    "check": "give x with pow(g, x, p) == 67"
-  },
-  {
-   "kind": "factor",
-   "n": "8333333333333333333333333333333333333339",
-   "digits": 40,
-   "from": "10^41 + 68",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "4854368932038834951456310679611650485437",
-   "digits": 40,
-   "from": "10^42 + 22",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "8722220816975535042830465321758364827819",
-   "digits": 40,
-   "from": "10^46 + 43",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "7414514356724148924969563418565647368663",
-   "digits": 40,
-   "from": "10^46 + 78",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "2190326463292886468584007290386684737579",
-   "digits": 40,
-   "from": "10^50 + 138",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "9472126105137354067237695990868453964207",
-   "digits": 40,
-   "from": "10^51 + 81",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "9143357771682848091778247876055836485379",
-   "digits": 40,
-   "from": "10^53 + 137",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "2189557416611268901308957944302616288077",
-   "digits": 40,
-   "from": "10^53 + 147",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "2682797234433388400099256267492563817071",
-   "digits": 40,
-   "from": "10^53 + 154",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "6744183018591451279730437881591196933367",
-   "digits": 40,
-   "from": "10^61 + 75",
-   "check": "give a nontrivial factor of n"
   },
   {
    "kind": "discrete log",
@@ -253,125 +130,6 @@
    "check": "give x with pow(g, x, p) == 67"
   },
   {
-   "kind": "factor",
-   "n": "10000000000000000000000000000000000000097",
-   "digits": 41,
-   "from": "10^40 + 97",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "10000000000000000000000000000000000000117",
-   "digits": 41,
-   "from": "10^40 + 117",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "58823529411764705882352941176470588235297",
-   "digits": 41,
-   "from": "10^42 + 49",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "37037037037037037037037037037037037037039",
-   "digits": 41,
-   "from": "10^42 + 53",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "28328611898016997167138810198300283286119",
-   "digits": 41,
-   "from": "10^43 + 7",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "76811404957408075951117221885105500464709",
-   "digits": 41,
-   "from": "10^46 + 1",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "52420242600882756885398865625950116897141",
-   "digits": 41,
-   "from": "10^46 + 6",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "28141031593936170512138633978044367150411",
-   "digits": 41,
-   "from": "10^46 + 83",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "13719982564646156847663877988743851904313",
-   "digits": 41,
-   "from": "10^47 + 7",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "13719982564646156847663877988743851904313",
-   "digits": 41,
-   "from": "10^48 + 70",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "40271298069985958606501937995812670969279",
-   "digits": 41,
-   "from": "10^48 + 99",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "76811404957408075951117221885105500464709",
-   "digits": 41,
-   "from": "10^48 + 100",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "25600533474156747867974772005488959181127",
-   "digits": 41,
-   "from": "10^48 + 122",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "12942780108147338975890010863033246685381",
-   "digits": 41,
-   "from": "10^50 + 62",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "10955832636806595796191493097505857173829",
-   "digits": 41,
-   "from": "10^50 + 142",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "30184334312762183244271848289816652539949",
-   "digits": 41,
-   "from": "10^53 + 13",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "10802172265642787120619712227855086992349",
-   "digits": 41,
-   "from": "10^53 + 41",
-   "check": "give a nontrivial factor of n"
-  },
-  {
    "kind": "discrete log",
    "p": "100000000000000000000000000000000000000109",
    "g": 2,
@@ -379,90 +137,6 @@
    "digits": 42,
    "from": "next prime after 10^41",
    "check": "give x with pow(g, x, p) == 67"
-  },
-  {
-   "kind": "factor",
-   "n": "111111111111111111111111111111111111111113",
-   "digits": 42,
-   "from": "10^42 + 17",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "398184279684638050489766664012104802102413",
-   "digits": 42,
-   "from": "10^46 + 82",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "178964831620938169440323282071840062709277",
-   "digits": 42,
-   "from": "10^47 + 13",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "257516056769929747044552595465708775606431",
-   "digits": 42,
-   "from": "10^48 + 43",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "169483539589151562011145915497540963324101",
-   "digits": 42,
-   "from": "10^48 + 78",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "178964831620938169440323282071840062709277",
-   "digits": 42,
-   "from": "10^48 + 130",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "529428550705225300966895362152952967155841",
-   "digits": 42,
-   "from": "10^48 + 189",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "151378128849493780410834822360513308157667",
-   "digits": 42,
-   "from": "10^50 + 137",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "484954361098007424293556374660553698040683",
-   "digits": 42,
-   "from": "10^53 + 127",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "230613509129527730869444013490356201639309",
-   "digits": 42,
-   "from": "10^53 + 162",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "467964695433828560732428665981992970881461",
-   "digits": 42,
-   "from": "10^55 + 8",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "242222024130922261913430202932240634150897",
-   "digits": 42,
-   "from": "10^61 + 45",
-   "check": "give a nontrivial factor of n"
   },
   {
    "kind": "discrete log",
@@ -474,132 +148,6 @@
    "check": "give x with pow(g, x, p) == 67"
   },
   {
-   "kind": "factor",
-   "n": "2000000000000000000000000000000000000000003",
-   "digits": 43,
-   "from": "10^43 + 15",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "1250000000000000000000000000000000000000003",
-   "digits": 43,
-   "from": "10^43 + 24",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "2500000000000000000000000000000000000000007",
-   "digits": 43,
-   "from": "10^43 + 28",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "1593879502709595154606311762830729996812241",
-   "digits": 43,
-   "from": "10^46 + 34",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "8920606601248884924174843889384478144513827",
-   "digits": 43,
-   "from": "10^46 + 67",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "4139072847682119205298013245033112582781457",
-   "digits": 43,
-   "from": "10^46 + 112",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "1443230527212111590584364040468183983027609",
-   "digits": 43,
-   "from": "10^47 + 1",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "1443230527212111590584364040468183983027609",
-   "digits": 43,
-   "from": "10^48 + 10",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "2500300036004320518462215465855902708324999",
-   "digits": 43,
-   "from": "10^48 + 48",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "2570548709327493046665741269131308769169867",
-   "digits": 43,
-   "from": "10^48 + 74",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "1771074457741277901064238641656733890749501",
-   "digits": 43,
-   "from": "10^48 + 129",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "1311625064105675008164866024057826925826291",
-   "digits": 43,
-   "from": "10^48 + 183",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "1028226990156474555135022141325892534444833",
-   "digits": 43,
-   "from": "10^49 + 7",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "1028226990156474555135022141325892534444833",
-   "digits": 43,
-   "from": "10^50 + 70",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "9796932129891253073664994101757011198971087",
-   "digits": 43,
-   "from": "10^50 + 99",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "1777168573868887916967243630486546352283129",
-   "digits": 43,
-   "from": "10^51 + 38",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "1854779012567847190291815108572447873183981",
-   "digits": 43,
-   "from": "10^51 + 47",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "4965156197135826807963691481022827936191169",
-   "digits": 43,
-   "from": "10^51 + 77",
-   "check": "give a nontrivial factor of n"
-  },
-  {
    "kind": "discrete log",
    "p": "10000000000000000000000000000000000000000057",
    "g": 13,
@@ -607,188 +155,6 @@
    "digits": 44,
    "from": "next prime after 10^43",
    "check": "give x with pow(g, x, p) == 67"
-  },
-  {
-   "kind": "factor",
-   "n": "10000000000000000000000000000000000000000037",
-   "digits": 44,
-   "from": "10^43 + 37",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "41152263374485596707818930041152263374485597",
-   "digits": 44,
-   "from": "10^46 + 71",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "23419203747072599531615925058548009367681499",
-   "digits": 44,
-   "from": "10^46 + 73",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "87719298245614035087719298245614035087719299",
-   "digits": 44,
-   "from": "10^46 + 86",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "96153846153846153846153846153846153846153847",
-   "digits": 44,
-   "from": "10^46 + 88",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "83836351441985244802146210596914822266934943",
-   "digits": 44,
-   "from": "10^48 + 104",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "20782675561651807053640085624623314005445061",
-   "digits": 44,
-   "from": "10^48 + 137",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "66111331482216051831283882057384635726563533",
-   "digits": 44,
-   "from": "10^48 + 158",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "53398835905377262775671490361510119079404069",
-   "digits": 44,
-   "from": "10^48 + 163",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "77724234416290999533654593502254002798072439",
-   "digits": 44,
-   "from": "10^48 + 174",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "14022022146662218881241745410837536785022349",
-   "digits": 44,
-   "from": "10^50 + 11",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "74779829487032803667801076679984954298307209",
-   "digits": 44,
-   "from": "10^50 + 131",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "70160968204522590042657167058667689520035131",
-   "digits": 44,
-   "from": "10^51 + 9",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "40917906486052845148883485361087021830275961",
-   "digits": 44,
-   "from": "10^51 + 58",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "17803028961059559374677153196684285552964839",
-   "digits": 44,
-   "from": "10^51 + 63",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "14022022146662218881241745410837536785022349",
-   "digits": 44,
-   "from": "10^51 + 110",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "61205682663640951503053043500922938850589841",
-   "digits": 44,
-   "from": "10^53 + 20",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "55721923139381351939831485225111420777402583",
-   "digits": 44,
-   "from": "10^53 + 72",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "10562255427892708841310595060113853130560031",
-   "digits": 44,
-   "from": "10^53 + 133",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "16807496291520905629959265866297256453654943",
-   "digits": 44,
-   "from": "10^53 + 134",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "21078271108047643902494027367544092715264391",
-   "digits": 44,
-   "from": "10^53 + 138",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "13859420805312783046069992138097054108411661",
-   "digits": 44,
-   "from": "10^54 + 11",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "56827645373429854716286520485700338855827103",
-   "digits": 44,
-   "from": "10^55 + 19",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "48142740675164958124983839862825092751269939",
-   "digits": 44,
-   "from": "10^60 + 6",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "69223158224828251445902544362726732943152999",
-   "digits": 44,
-   "from": "10^61 + 3",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "48142740675164958124983839862825092751269939",
-   "digits": 44,
-   "from": "10^61 + 60",
-   "check": "give a nontrivial factor of n"
   },
   {
    "kind": "discrete log",
@@ -800,193 +166,13 @@
    "check": "give x with pow(g, x, p) == 67"
   },
   {
-   "kind": "factor",
-   "n": "175438596491228070175438596491228070175438597",
-   "digits": 45,
-   "from": "10^46 + 29",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "227272727272727272727272727272727272727272729",
-   "digits": 45,
-   "from": "10^46 + 76",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "357142857142857142857142857142857142857142861",
-   "digits": 45,
-   "from": "10^46 + 108",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "269614451334591534106228093825829064437853869",
-   "digits": 45,
-   "from": "10^48 + 121",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "200883889112093210124548011249497790277219767",
-   "digits": 45,
-   "from": "10^48 + 126",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "144196106705118961788031723143475126171593367",
-   "digits": 45,
-   "from": "10^48 + 145",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "205991043509428210061426529174511492240317391",
-   "digits": 45,
-   "from": "10^50 + 78",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "141166638879896025010866090277821676681173901",
-   "digits": 45,
-   "from": "10^53 + 66",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "335887658061038796576542151583646557959736231",
-   "digits": 45,
-   "from": "10^55 + 3",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "319230461716826995494306181779798893312753389",
-   "digits": 45,
-   "from": "10^59 + 8",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "362002737098605818511607182950610409777747387",
-   "digits": 45,
-   "from": "10^61 + 6",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "620759287290067206190693056094055576329030487",
-   "digits": 45,
-   "from": "10^61 + 54",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "2000000000000000000000000000000000000000000017",
+   "kind": "discrete log",
+   "p": "1000000000000000000000000000000000000000000009",
+   "g": 11,
+   "h": 67,
    "digits": 46,
-   "from": "10^46 + 85",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "7194244604316546762589928057553956834532374101",
-   "digits": 46,
-   "from": "10^48 + 39",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "3355704697986577181208053691275167785234899329",
-   "digits": 46,
-   "from": "10^48 + 42",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "6211180124223602484472049689440993788819875777",
-   "digits": 46,
-   "from": "10^48 + 97",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "1858736059479553903345724907063197026022304833",
-   "digits": 46,
-   "from": "10^48 + 154",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "3375185635209936546510058053192925610908599973",
-   "digits": 46,
-   "from": "10^50 + 44",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "1966413654776418767451921186140716561135800527",
-   "digits": 46,
-   "from": "10^50 + 58",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "3224953399423378332183099954205661728188027683",
-   "digits": 46,
-   "from": "10^51 + 6",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "6614850339011079874317843558789482387960972383",
-   "digits": 46,
-   "from": "10^51 + 25",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "8931161465396393525550981213123234309378291133",
-   "digits": 46,
-   "from": "10^53 + 16",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "1691126843476232987898127195399729115302211977",
-   "digits": 46,
-   "from": "10^53 + 90",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "1290653869010978690296621957044248845649827451",
-   "digits": 46,
-   "from": "10^54 + 21",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "8849557433628319469026539823008938053096460177",
-   "digits": 46,
-   "from": "10^56 + 1",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "2018471737202967453067788201788424304973412637",
-   "digits": 46,
-   "from": "10^61 + 17",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "2381078000813524116113500315193302454704384829",
-   "digits": 46,
-   "from": "10^61 + 88",
-   "check": "give a nontrivial factor of n"
+   "from": "next prime after 10^45",
+   "check": "give x with pow(g, x, p) == 67"
   },
   {
    "kind": "discrete log",
@@ -998,62 +184,6 @@
    "check": "give x with pow(g, x, p) == 67"
   },
   {
-   "kind": "factor",
-   "n": "52631578947368421052631578947368421052631578949",
-   "digits": 47,
-   "from": "10^48 + 31",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "40000000000000000000000000000000000000000000003",
-   "digits": 47,
-   "from": "10^48 + 75",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "96805421103581800580832526621490803484995159729",
-   "digits": 47,
-   "from": "10^50 + 57",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "77942322681215900233826968043647700701480904131",
-   "digits": 47,
-   "from": "10^50 + 73",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "78554595443833464257659073055773762765121759623",
-   "digits": 47,
-   "from": "10^50 + 79",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "43320048518454340668861549124935019927222318489",
-   "digits": 47,
-   "from": "10^51 + 76",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "46803332397266685387999625573340821866516896003",
-   "digits": 47,
-   "from": "10^51 + 98",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "36037077454920611974830967574000492979350008147",
-   "digits": 47,
-   "from": "10^61 + 32",
-   "check": "give a nontrivial factor of n"
-  },
-  {
    "kind": "discrete log",
    "p": "100000000000000000000000000000000000000000000033",
    "g": 7,
@@ -1061,153 +191,6 @@
    "digits": 48,
    "from": "next prime after 10^47",
    "check": "give x with pow(g, x, p) == 67"
-  },
-  {
-   "kind": "factor",
-   "n": "111111111111111111111111111111111111111111111113",
-   "digits": 48,
-   "from": "10^48 + 17",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "142857142857142857142857142857142857142857142861",
-   "digits": 48,
-   "from": "10^48 + 27",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "200000000000000000000000000000000000000000000009",
-   "digits": 48,
-   "from": "10^48 + 45",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "250000000000000000000000000000000000000000000031",
-   "digits": 48,
-   "from": "10^48 + 124",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "653594771241830065359477124183006535947712418301",
-   "digits": 48,
-   "from": "10^50 + 53",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "456621004566210045662100456621004566210045662101",
-   "digits": 48,
-   "from": "10^50 + 119",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "322580645161290322580645161290322580645161290323",
-   "digits": 48,
-   "from": "10^50 + 130",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "137892995035852178709321566464423607280750137893",
-   "digits": 48,
-   "from": "10^51 + 36",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "567859170925610448608745031232254400908574673481",
-   "digits": 48,
-   "from": "10^51 + 41",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "186081131373278749534797171566803126163007071083",
-   "digits": 48,
-   "from": "10^51 + 42",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "601684717208182912154031287605294825511432009627",
-   "digits": 48,
-   "from": "10^51 + 74",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "170998632010943912448700410396716826265389876881",
-   "digits": 48,
-   "from": "10^51 + 88",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "423303716183324373404674119634096267731134411629",
-   "digits": 48,
-   "from": "10^53 + 73",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "353139765656451510378777712643109890032276974581",
-   "digits": 48,
-   "from": "10^53 + 94",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "543608254147730979147187370893039639913892452543",
-   "digits": 48,
-   "from": "10^53 + 108",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "278797712743564651795596668924928139889540346211",
-   "digits": 48,
-   "from": "10^53 + 113",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "534330750734704782260219075607801228960726689821",
-   "digits": 48,
-   "from": "10^53 + 150",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "211649170335252285811039620724686759227903826617",
-   "digits": 48,
-   "from": "10^53 + 160",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "549254387169417515722406832724576387553895586741",
-   "digits": 48,
-   "from": "10^53 + 165",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "692918579988095658795804516581888078405123162813",
-   "digits": 48,
-   "from": "10^54 + 23",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "220624382975881590558697493137095726647776014407",
-   "digits": 48,
-   "from": "10^61 + 52",
-   "check": "give a nontrivial factor of n"
   },
   {
    "kind": "discrete log",
@@ -1219,118 +202,6 @@
    "check": "give x with pow(g, x, p) == 67"
   },
   {
-   "kind": "factor",
-   "n": "1000000000000000000000000000000000000000000000019",
-   "digits": 49,
-   "from": "10^48 + 19",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "1000000000000000000000000000000000000000000000133",
-   "digits": 49,
-   "from": "10^48 + 133",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "1149425287356321839080459770114942528735632183909",
-   "digits": 49,
-   "from": "10^50 + 83",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "1506024096385542168674698795180722891566265060241",
-   "digits": 49,
-   "from": "10^51 + 24",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "1109877913429522752497225305216426193118756936737",
-   "digits": 49,
-   "from": "10^51 + 37",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "2865329512893982808022922636103151862464183381089",
-   "digits": 49,
-   "from": "10^51 + 61",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "6369426751592356687898089171974522292993630573249",
-   "digits": 49,
-   "from": "10^51 + 93",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "1829926619942540304133804234450198547038263765623",
-   "digits": 49,
-   "from": "10^53 + 81",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "1036527219204776317426095609270699448567519383059",
-   "digits": 49,
-   "from": "10^53 + 84",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "1020324871439066198677658966614970206513753979267",
-   "digits": 49,
-   "from": "10^53 + 136",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "1768753205865185630648955551231936607885101791747",
-   "digits": 49,
-   "from": "10^53 + 139",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "1507636177237708996065069577409579520270168402961",
-   "digits": 49,
-   "from": "10^53 + 169",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "2680634559812998933107445194426424623236812618283",
-   "digits": 49,
-   "from": "10^54 + 18",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "1012395158888333421411712156618340996152290959129",
-   "digits": 49,
-   "from": "10^55 + 14",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "5170845566133037532906495251371167403232374005117",
-   "digits": 49,
-   "from": "10^59 + 15",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "7303981824554372300324962978163419179354838822613",
-   "digits": 49,
-   "from": "10^61 + 81",
-   "check": "give a nontrivial factor of n"
-  },
-  {
    "kind": "discrete log",
    "p": "10000000000000000000000000000000000000000000000009",
    "g": 11,
@@ -1338,97 +209,6 @@
    "digits": 50,
    "from": "next prime after 10^49",
    "check": "give x with pow(g, x, p) == 67"
-  },
-  {
-   "kind": "factor",
-   "n": "50000000000000000000000000000000000000000000000021",
-   "digits": 50,
-   "from": "10^50 + 42",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "20000000000000000000000000000000000000000000000009",
-   "digits": 50,
-   "from": "10^50 + 45",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "66666666666666666666666666666666666666666666666667",
-   "digits": 50,
-   "from": "10^51 + 5",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "16949152542372881355932203389830508474576271186441",
-   "digits": 50,
-   "from": "10^51 + 19",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "14492753623188405797101449275362318840579710144929",
-   "digits": 50,
-   "from": "10^51 + 101",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "24467824810374357719598727673109860533398580866161",
-   "digits": 50,
-   "from": "10^53 + 7",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "31436655139893115372524363407733417164413706381641",
-   "digits": 50,
-   "from": "10^53 + 21",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "56980056980056980056980056980056980056980056980057",
-   "digits": 50,
-   "from": "10^53 + 35",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "27107617240444564922743290864732989970181621035511",
-   "digits": 50,
-   "from": "10^53 + 79",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "74962518740629685157421289355322338830584707646177",
-   "digits": 50,
-   "from": "10^53 + 118",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "32562683165092803647020514490394008466297622924129",
-   "digits": 50,
-   "from": "10^53 + 159",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "29415320034045498255934739089362602755113552826591",
-   "digits": 50,
-   "from": "10^61 + 34",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "48120622400829378444802740113892072437854320063091",
-   "digits": 50,
-   "from": "10^61 + 85",
-   "check": "give a nontrivial factor of n"
   },
   {
    "kind": "discrete log",
@@ -1440,76 +220,6 @@
    "check": "give x with pow(g, x, p) == 67"
   },
   {
-   "kind": "factor",
-   "n": "100000000000000000000000000000000000000000000000027",
-   "digits": 51,
-   "from": "10^50 + 27",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "100000000000000000000000000000000000000000000000139",
-   "digits": 51,
-   "from": "10^50 + 139",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "250000000000000000000000000000000000000000000000001",
-   "digits": 51,
-   "from": "10^51 + 4",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "142857142857142857142857142857142857142857142857149",
-   "digits": 51,
-   "from": "10^51 + 43",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "250000000000000000000000000000000000000000000000021",
-   "digits": 51,
-   "from": "10^51 + 84",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "952380952380952380952380952380952380952380952380953",
-   "digits": 51,
-   "from": "10^53 + 65",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "540540540540540540540540540540540540540540540540541",
-   "digits": 51,
-   "from": "10^53 + 85",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "275350159217925365854727701106036432152294454878441",
-   "digits": 51,
-   "from": "10^59 + 12",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "147871027920227339141121849208052922700316097858811",
-   "digits": 51,
-   "from": "10^61 + 19",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "329817895774808568006407233209992347391368201818281",
-   "digits": 51,
-   "from": "10^61 + 47",
-   "check": "give a nontrivial factor of n"
-  },
-  {
    "kind": "discrete log",
    "p": "1000000000000000000000000000000000000000000000000121",
    "g": 6,
@@ -1517,97 +227,6 @@
    "digits": 52,
    "from": "next prime after 10^51",
    "check": "give x with pow(g, x, p) == 67"
-  },
-  {
-   "kind": "factor",
-   "n": "4347826086956521739130434782608695652173913043478261",
-   "digits": 52,
-   "from": "10^53 + 3",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "1428571428571428571428571428571428571428571428571429",
-   "digits": 52,
-   "from": "10^53 + 30",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "1052631578947368421052631578947368421052631578947369",
-   "digits": 52,
-   "from": "10^53 + 55",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "7692307692307692307692307692307692307692307692307699",
-   "digits": 52,
-   "from": "10^53 + 87",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "4545454545454545454545454545454545454545454545454553",
-   "digits": 52,
-   "from": "10^53 + 166",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "6097560975609756097560975609756097560975609756097561",
-   "digits": 52,
-   "from": "10^54 + 4",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "1721170395869191049913941480206540447504302925989673",
-   "digits": 52,
-   "from": "10^54 + 13",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "4347826086956521739130434782608695652173913043478261",
-   "digits": 52,
-   "from": "10^54 + 30",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "1771479185119574844995571302037201062887511071744907",
-   "digits": 52,
-   "from": "10^55 + 15",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "5118971878495944255985172050252193418534170158011953",
-   "digits": 52,
-   "from": "10^61 + 28",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "12500000000000000000000000000000000000000000000000003",
-   "digits": 53,
-   "from": "10^53 + 24",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "50000000000000000000000000000000000000000000000000021",
-   "digits": 53,
-   "from": "10^53 + 42",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "50000000000000000000000000000000000000000000000000027",
-   "digits": 53,
-   "from": "10^53 + 54",
-   "check": "give a nontrivial factor of n"
   },
   {
    "kind": "discrete log",
@@ -1620,59 +239,10 @@
   },
   {
    "kind": "factor",
-   "n": "100000000000000000000000000000000000000000000000000063",
-   "digits": 54,
-   "from": "10^53 + 63",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "133827610445384175977098134555525584118709587072766729",
-   "digits": 54,
-   "from": "10^61 + 84",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "4812551133355791905288993695558015303912604071418258819",
-   "digits": 55,
-   "from": "10^59 + 1",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
    "n": "6135345726731701331370022700779188907294926069083992883",
    "digits": 55,
    "from": "10^59 + 17",
    "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "7391660433033034808807311239167521635390087487692885379",
-   "digits": 55,
-   "from": "10^61 + 4",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "9811751731283592984989982201482359451562325228172286511",
-   "digits": 55,
-   "from": "10^61 + 46",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "1823586929841869482965692129654112972669173247687965311",
-   "digits": 55,
-   "from": "10^61 + 78",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "prove prime",
-   "p": "1000000000000000000000000000000000000000000000000000031",
-   "digits": 55,
-   "from": "next prime after 10^54",
-   "check": "factor p - 1 = 10^54 + 30 (open above), then give a primality certificate"
   },
   {
    "kind": "discrete log",
@@ -1691,34 +261,6 @@
    "check": "give a nontrivial factor of n"
   },
   {
-   "kind": "factor",
-   "n": "26846358291497758329082659937179521597895245509946575747",
-   "digits": 56,
-   "from": "10^60 + 3",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "26846358291497758329082659937179521597895245509946575747",
-   "digits": 56,
-   "from": "10^61 + 30",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "78776754555265832158246744550618003639486060453281445711",
-   "digits": 56,
-   "from": "10^61 + 51",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "96823229829300645810942961435307558989552773501418460317",
-   "digits": 56,
-   "from": "10^61 + 77",
-   "check": "give a nontrivial factor of n"
-  },
-  {
    "kind": "discrete log",
    "p": "100000000000000000000000000000000000000000000000000000003",
    "g": 2,
@@ -1726,6 +268,20 @@
    "digits": 57,
    "from": "next prime after 10^56",
    "check": "give x with pow(g, x, p) == 67"
+  },
+  {
+   "kind": "factor",
+   "n": "315367876628086663092497398215017818285029486896464726103",
+   "digits": 57,
+   "from": "10^61 + 27",
+   "check": "give a nontrivial factor of n"
+  },
+  {
+   "kind": "factor",
+   "n": "396620790861856978542815214373537460833696902391623368897",
+   "digits": 57,
+   "from": "10^61 + 61",
+   "check": "give a nontrivial factor of n"
   },
   {
    "kind": "factor",
@@ -1743,58 +299,9 @@
   },
   {
    "kind": "factor",
-   "n": "315367876628086663092497398215017818285029486896464726103",
-   "digits": 57,
-   "from": "10^61 + 27",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "134994667710625430295503327618559066916856784157025797481",
-   "digits": 57,
-   "from": "10^61 + 37",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "396620790861856978542815214373537460833696902391623368897",
-   "digits": 57,
-   "from": "10^61 + 61",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "463757362148124101470110838009553401660251356490284283263",
-   "digits": 57,
-   "from": "10^61 + 69",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "2298850574712643678160919540229885057471264367816091954023",
-   "digits": 58,
-   "from": "10^60 + 5",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "2298850574712643678160919540229885057471264367816091954023",
-   "digits": 58,
-   "from": "10^61 + 50",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
    "n": "1997602876548142229324810227726727926488214143028365960847",
    "digits": 58,
    "from": "10^61 + 82",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "48076923076923076923076923076923076923076923076923076923077",
-   "digits": 59,
-   "from": "10^61 + 16",
    "check": "give a nontrivial factor of n"
   },
   {
@@ -1806,9 +313,9 @@
   },
   {
    "kind": "factor",
-   "n": "64102564102564102564102564102564102564102564102564102564103",
+   "n": "29639527252492504309394351707898244083382012924983797134793",
    "digits": 59,
-   "from": "10^61 + 68",
+   "from": "10^73 + 78",
    "check": "give a nontrivial factor of n"
   },
   {
@@ -1816,6 +323,20 @@
    "n": "30487804878048780487804878048780487804878048780487804878049",
    "digits": 59,
    "from": "10^61 + 72",
+   "check": "give a nontrivial factor of n"
+  },
+  {
+   "kind": "factor",
+   "n": "34811561336310859286921390347203296505610161353120908605241",
+   "digits": 59,
+   "from": "10^86 + 150",
+   "check": "give a nontrivial factor of n"
+  },
+  {
+   "kind": "factor",
+   "n": "64102564102564102564102564102564102564102564102564102564103",
+   "digits": 59,
+   "from": "10^61 + 68",
    "check": "give a nontrivial factor of n"
   },
   {
@@ -1850,24 +371,17 @@
   },
   {
    "kind": "factor",
-   "n": "2500000000000000000000000000000000000000000000000000000000019",
-   "digits": 61,
-   "from": "10^61 + 76",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
    "n": "1666666666666666666666666666666666666666666666666666666666681",
    "digits": 61,
    "from": "10^61 + 86",
    "check": "give a nontrivial factor of n"
   },
   {
-   "kind": "prove prime",
-   "p": "1000000000000000000000000000000000000000000000000000000000007",
+   "kind": "factor",
+   "n": "2500000000000000000000000000000000000000000000000000000000019",
    "digits": 61,
-   "from": "next prime after 10^60",
-   "check": "factor p - 1 = 10^60 + 6 (open above), then give a primality certificate"
+   "from": "10^61 + 76",
+   "check": "give a nontrivial factor of n"
   },
   {
    "kind": "discrete log",
@@ -1877,6 +391,307 @@
    "digits": 62,
    "from": "next prime after 10^61",
    "check": "give x with pow(g, x, p) == 67"
+  },
+  {
+   "kind": "factor",
+   "n": "15357973659983397560096764806949316806316816144869649487538057",
+   "digits": 62,
+   "from": "10^90 + 288",
+   "check": "give a nontrivial factor of n"
+  },
+  {
+   "kind": "factor",
+   "n": "416666666666666666666666666666666666666666666666666666666666669",
+   "digits": 63,
+   "from": "10^64 + 56",
+   "check": "give a nontrivial factor of n"
+  },
+  {
+   "kind": "factor",
+   "n": "880942456034242688246753658279886210573499770281135065450483477",
+   "digits": 63,
+   "from": "10^76 + 132",
+   "check": "give a nontrivial factor of n"
+  },
+  {
+   "kind": "factor",
+   "n": "1703912962386335951433000915721980684602319485917222316136951457",
+   "digits": 64,
+   "from": "10^82 + 390",
+   "check": "give a nontrivial factor of n"
+  },
+  {
+   "kind": "prove prime",
+   "p": "10000000000000000000000000000000000000000000000000000000000000057",
+   "digits": 65,
+   "from": "next prime after 10^64",
+   "check": "factor p - 1 = 10^64 + 56 (open above), then give a primality certificate"
+  },
+  {
+   "kind": "factor",
+   "n": "10525034394233645196417455112780690300378798092855347737348103493",
+   "digits": 65,
+   "from": "10^72 + 38",
+   "check": "give a nontrivial factor of n"
+  },
+  {
+   "kind": "factor",
+   "n": "111129877243048220520616359193633609373280612430530213313132588767601",
+   "digits": 69,
+   "from": "10^77 + 20",
+   "check": "give a nontrivial factor of n"
+  },
+  {
+   "kind": "factor",
+   "n": "370096517041367258399331942033937977925895239825555628454700172250469",
+   "digits": 69,
+   "from": "10^78 + 92",
+   "check": "give a nontrivial factor of n"
+  },
+  {
+   "kind": "prove prime",
+   "p": "1000000000000000000000000000000000000000000000000000000000000000000000039",
+   "digits": 73,
+   "from": "next prime after 10^72",
+   "check": "factor p - 1 = 10^72 + 38 (open above), then give a primality certificate"
+  },
+  {
+   "kind": "prove prime",
+   "p": "10000000000000000000000000000000000000000000000000000000000000000000000079",
+   "digits": 74,
+   "from": "next prime after 10^73",
+   "check": "factor p - 1 = 10^73 + 78 (open above), then give a primality certificate"
+  },
+  {
+   "kind": "factor",
+   "n": "37109447189471485768749659520822036599118071721873896457814203091691951807",
+   "digits": 74,
+   "from": "10^81 + 12",
+   "check": "give a nontrivial factor of n"
+  },
+  {
+   "kind": "factor",
+   "n": "114403065970449620725849130870920798124469899408337114459826768368867962339",
+   "digits": 75,
+   "from": "10^87 + 372",
+   "check": "give a nontrivial factor of n"
+  },
+  {
+   "kind": "factor",
+   "n": "462551805802249851983422143280047365304914150384843102427471876850207223209",
+   "digits": 75,
+   "from": "10^80 + 128",
+   "check": "give a nontrivial factor of n"
+  },
+  {
+   "kind": "factor",
+   "n": "3388228345689974587968627535071151747031905101226730273741207041835150029147",
+   "digits": 76,
+   "from": "10^91 + 78",
+   "check": "give a nontrivial factor of n"
+  },
+  {
+   "kind": "prove prime",
+   "p": "10000000000000000000000000000000000000000000000000000000000000000000000000133",
+   "digits": 77,
+   "from": "next prime after 10^76",
+   "check": "factor p - 1 = 10^76 + 132 (open above), then give a primality certificate"
+  },
+  {
+   "kind": "prove prime",
+   "p": "100000000000000000000000000000000000000000000000000000000000000000000000000021",
+   "digits": 78,
+   "from": "next prime after 10^77",
+   "check": "factor p - 1 = 10^77 + 20 (open above), then give a primality certificate"
+  },
+  {
+   "kind": "prove prime",
+   "p": "1000000000000000000000000000000000000000000000000000000000000000000000000000093",
+   "digits": 79,
+   "from": "next prime after 10^78",
+   "check": "factor p - 1 = 10^78 + 92 (open above), then give a primality certificate"
+  },
+  {
+   "kind": "factor",
+   "n": "1716547400064306709698193923358642623214141708377344395096395350951899633128559",
+   "digits": 79,
+   "from": "10^95 + 150",
+   "check": "give a nontrivial factor of n"
+  },
+  {
+   "kind": "factor",
+   "n": "45972672814045183147391827665176687474070910622194713911253288373271604798977401",
+   "digits": 80,
+   "from": "10^96 + 126",
+   "check": "give a nontrivial factor of n"
+  },
+  {
+   "kind": "factor",
+   "n": "98233305365336288379135750389880449943576980684173712674863269739475742856460891",
+   "digits": 80,
+   "from": "10^98 + 48",
+   "check": "give a nontrivial factor of n"
+  },
+  {
+   "kind": "prove prime",
+   "p": "100000000000000000000000000000000000000000000000000000000000000000000000000000129",
+   "digits": 81,
+   "from": "next prime after 10^80",
+   "check": "factor p - 1 = 10^80 + 128 (open above), then give a primality certificate"
+  },
+  {
+   "kind": "factor",
+   "n": "115151654729278459731466341171322631906220492388475622394693811750074848575574031",
+   "digits": 81,
+   "from": "10^85 + 102",
+   "check": "give a nontrivial factor of n"
+  },
+  {
+   "kind": "factor",
+   "n": "191570881226053639846743295019157088122605363984674329501915708812260536398467433",
+   "digits": 81,
+   "from": "10^83 + 26",
+   "check": "give a nontrivial factor of n"
+  },
+  {
+   "kind": "prove prime",
+   "p": "1000000000000000000000000000000000000000000000000000000000000000000000000000000013",
+   "digits": 82,
+   "from": "next prime after 10^81",
+   "check": "factor p - 1 = 10^81 + 12 (open above), then give a primality certificate"
+  },
+  {
+   "kind": "prove prime",
+   "p": "10000000000000000000000000000000000000000000000000000000000000000000000000000000391",
+   "digits": 83,
+   "from": "next prime after 10^82",
+   "check": "factor p - 1 = 10^82 + 390 (open above), then give a primality certificate"
+  },
+  {
+   "kind": "prove prime",
+   "p": "100000000000000000000000000000000000000000000000000000000000000000000000000000000027",
+   "digits": 84,
+   "from": "next prime after 10^83",
+   "check": "factor p - 1 = 10^83 + 26 (open above), then give a primality certificate"
+  },
+  {
+   "kind": "factor",
+   "n": "118093033691942512311198762385006908442470978636970205127599522904143884552250262757",
+   "digits": 84,
+   "from": "10^89 + 30",
+   "check": "give a nontrivial factor of n"
+  },
+  {
+   "kind": "prove prime",
+   "p": "1000000000000000000000000000000000000000000000000000000000000000000000000000000000261",
+   "digits": 85,
+   "from": "next prime after 10^84",
+   "check": "factor p - 1 = 10^84 + 260 (open above), then give a primality certificate"
+  },
+  {
+   "kind": "prove prime",
+   "p": "10000000000000000000000000000000000000000000000000000000000000000000000000000000000103",
+   "digits": 86,
+   "from": "next prime after 10^85",
+   "check": "factor p - 1 = 10^85 + 102 (open above), then give a primality certificate"
+  },
+  {
+   "kind": "prove prime",
+   "p": "100000000000000000000000000000000000000000000000000000000000000000000000000000000000151",
+   "digits": 87,
+   "from": "next prime after 10^86",
+   "check": "factor p - 1 = 10^86 + 150 (open above), then give a primality certificate"
+  },
+  {
+   "kind": "prove prime",
+   "p": "1000000000000000000000000000000000000000000000000000000000000000000000000000000000000373",
+   "digits": 88,
+   "from": "next prime after 10^87",
+   "check": "factor p - 1 = 10^87 + 372 (open above), then give a primality certificate"
+  },
+  {
+   "kind": "factor",
+   "n": "11598858045695921941985081248881552275684461056531427776381599006091664199917421401235741",
+   "digits": 89,
+   "from": "10^99 + 288",
+   "check": "give a nontrivial factor of n"
+  },
+  {
+   "kind": "prove prime",
+   "p": "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000031",
+   "digits": 90,
+   "from": "next prime after 10^89",
+   "check": "factor p - 1 = 10^89 + 30 (open above), then give a primality certificate"
+  },
+  {
+   "kind": "prove prime",
+   "p": "1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000289",
+   "digits": 91,
+   "from": "next prime after 10^90",
+   "check": "factor p - 1 = 10^90 + 288 (open above), then give a primality certificate"
+  },
+  {
+   "kind": "prove prime",
+   "p": "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000079",
+   "digits": 92,
+   "from": "next prime after 10^91",
+   "check": "factor p - 1 = 10^91 + 78 (open above), then give a primality certificate"
+  },
+  {
+   "kind": "factor",
+   "n": "16666666666666666666666666666666666666666666666666666666666666666666666666666666666666666733",
+   "digits": 92,
+   "from": "10^92 + 398",
+   "check": "give a nontrivial factor of n"
+  },
+  {
+   "kind": "prove prime",
+   "p": "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000399",
+   "digits": 93,
+   "from": "next prime after 10^92",
+   "check": "factor p - 1 = 10^92 + 398 (open above), then give a primality certificate"
+  },
+  {
+   "kind": "factor",
+   "n": "4980074721041114500881971233096381378106197105381369142062607507363040475059287789553994468133",
+   "digits": 94,
+   "from": "10^100 + 266",
+   "check": "give a nontrivial factor of n"
+  },
+  {
+   "kind": "prove prime",
+   "p": "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000151",
+   "digits": 96,
+   "from": "next prime after 10^95",
+   "check": "factor p - 1 = 10^95 + 150 (open above), then give a primality certificate"
+  },
+  {
+   "kind": "prove prime",
+   "p": "1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000127",
+   "digits": 97,
+   "from": "next prime after 10^96",
+   "check": "factor p - 1 = 10^96 + 126 (open above), then give a primality certificate"
+  },
+  {
+   "kind": "prove prime",
+   "p": "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000049",
+   "digits": 99,
+   "from": "next prime after 10^98",
+   "check": "factor p - 1 = 10^98 + 48 (open above), then give a primality certificate"
+  },
+  {
+   "kind": "prove prime",
+   "p": "1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000289",
+   "digits": 100,
+   "from": "next prime after 10^99",
+   "check": "factor p - 1 = 10^99 + 288 (open above), then give a primality certificate"
+  },
+  {
+   "kind": "prove prime",
+   "p": "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000267",
+   "digits": 101,
+   "from": "next prime after 10^100",
+   "check": "factor p - 1 = 10^100 + 266 (open above), then give a primality certificate"
   }
  ]
 }

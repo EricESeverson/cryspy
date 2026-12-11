@@ -8,8 +8,10 @@ For each d, walk from 10^d up to the next prime p:
 - factor every number on the way, with a time limit per number;
 - take g, the smallest generator mod p, and solve g^x = 67 mod p.
 
-Whatever cryspy could not finish in time is still open. The open problems are
-in [`challenges.json`](challenges.json), smallest first.
+Whatever cryspy could not finish is still open. The open problems are in
+[`challenges.json`](challenges.json), smallest first: only what cryspy really
+tried and could not finish, after every run below (as of Dec 11: 37 factor,
+30 discrete log, 23 prove prime).
 
 ## The open problems
 
@@ -22,8 +24,8 @@ Each entry in `challenges.json` is one of three kinds:
 | `prove prime` | the factorization of p - 1, then a primality certificate for p | p - 1 is one of the open `factor` entries |
 
 `from` says where each one came up, for example `10^38 + 41` or
-`next prime after 10^24`. The numbers came from the runs below; anything
-solved since is not reflected here until this file is updated.
+`next prime after 10^24`. Anything solved after the last run below is not
+reflected until the file is rebuilt with `scripts/build_challenges.py`.
 
 ## The runs
 
@@ -40,8 +42,20 @@ solved since is not reflected here until this file is updated.
      x = 56253318794669152706.
    - 10^38 + 28 = 2^2 * 2634269730829699873 * 9490296193824427559:
      p - 1 (bound 10^7), 12.9 s; the quadratic sieve took 268 s.
+4. **No time limit, overnight** (Dec 10-11, stopped 7:22 AM): every composite
+   still open after run 2, one core each, p - 1 and then the quadratic sieve.
+   All but 15 of the walk numbers are now fully factored (biggest: 55 digits, about 2 hours of
+   quadratic sieve on one core). Six sieves were stopped partway; their entry
+   says how long they ran. Results: [`results-stubborn.json`](results-stubborn.json),
+   one entry per attack (runs 3 and 4).
+5. **Next prime to 10^100** (Dec 10-11): for d = 1 to 100, the next prime p
+   after 10^d (Miller-Rabin), then p - 1 attacked with p - 1, rho and the
+   quadratic sieve, 600 seconds each. p - 1 is fully factored for 77 of the
+   100. Walk numbers past 10^61 got only trial division (`"untried": true`)
+   and are not counted as open problems. Results:
+   [`results-next-prime.json`](results-next-prime.json).
 
-Both results files have one entry per d with a row per number (`k` for
+The walk results files (runs 1, 2 and 5) have one entry per d with a row per number (`k` for
 10^d + k): `factors` as `[prime, exponent]` pairs, `unresolved` for parts not
 yet split, `seconds` and `method`, `cracked` when run 2 or 3 finished it, and
 for the prime, `g`, `x` and `race` (seconds per dlog function, `"gave up"`,
@@ -50,6 +64,8 @@ or `null` when skipped at that size).
 ## Scripts
 
 In [`scripts/`](scripts): `run_local.py` (run 1), `run_bounty.py` (run 2),
-`stubborn_dlog.py` and `stubborn_factor.py` (run 3). They were run from the
+`stubborn_dlog.py` and `stubborn_factor.py` (runs 3 and 4),
+`run_next_prime.py` (run 5), and `build_challenges.py`, which rebuilds
+`challenges.json` from all of them. They were run from the
 course's own folders and write the website's data files, so their input and
 output paths need changing to run them here.
