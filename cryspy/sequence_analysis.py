@@ -26,6 +26,44 @@ def shannon_entropy(values):
     )
 
 
+def find_period(values: list[int]) -> tuple[int, int] | None:
+    """Find where a sequence starts repeating, and its period.
+
+    Returns (start, period): from index ``start`` on, ``values[i] ==
+    values[i + period]`` all the way to the end, and at least one full
+    period is seen repeated after ``start`` (so the list needs at least
+    start + 2 * period values). Among all such answers it returns the one
+    with the earliest start, and then the smallest period. A sequence can
+    have a tail before its cycle (start > 0), like the rho shape in
+    Pollard's rho.
+
+    Note: this looks only at the outputs. Two equal outputs do not always
+    mean the generator's hidden state repeated, so a long enough list is
+    needed to trust the answer.
+
+    Args:
+        values: The sequence to examine.
+
+    Returns:
+        (start, period), or None if no period is seen.
+    """
+    values = list(values)
+    
+    length = len(values)
+    best = None
+    for period in range(1, length // 2 + 1):
+        # Walk back from the end while the sequence matches itself
+        # shifted by period.
+        start = length - period
+        while start > 0 and values[start - 1] == values[start - 1 + period]:
+            start -= 1
+        if length - start >= 2 * period:
+            if best is None or start < best[0]:
+                best = (start, period)
+            if start == 0:
+                break
+    return best
+
 def plot_sequence(values, title="Generated sequence"):
     """Plot the values in a generated sequence.
 
@@ -178,6 +216,10 @@ def plot_autocorrelation(
     Returns:
         List of autocorrelation values, starting with lag zero.
     """
+
+    if max_lag < 0:
+        raise ValueError("max_lag must be nonnegative.")
+        
     values = np.asarray(list(values), dtype=float)
 
     if len(values) < 2:
@@ -467,6 +509,13 @@ def plot_everything(
         analysis_values = values
         analysis_label = "Symbol-level"
         is_bit_sequence = False
+
+    # Print entropy per bit when analyzing a bit sequence.
+    if is_bit_sequence:
+        bit_entropy = shannon_entropy(analysis_values)
+        print(
+            f"Bit entropy: {bit_entropy:.4f} bits per bit"
+        )
 
     # 4. Bigram heatmap
     print("4. Bigram heatmap")
