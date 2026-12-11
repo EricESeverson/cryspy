@@ -1,0 +1,628 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elliptic Curves v1</title>
+<script>try{if(localStorage.getItem('handout-motif')==='hd')document.documentElement.dataset.motif='hd';}catch(e){}</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/dreampulse/computer-modern-web-font@master/font/Serif/cmun-serif.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/dreampulse/computer-modern-web-font@master/font/Typewriter/cmun-typewriter.css">
+<style>
+:root {
+  --bg: #FFFFFF; --panel: #F3F3F8; --box: #EDEDF5; --box-line: #C7C6DC; --box-rule: #B9B8D3;
+  --line: #E6E5F0; --ink: #1C1B2E; --dim: #55546E; --faint: #8E8DA6; --accent: #3B397B;
+  --tint: #E3E3F0; --err: #A3322A; --hi: #F2C14E;
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100;
+  --serif: "Computer Modern Serif", "Latin Modern Roman", Georgia, serif;
+  --mono: "Computer Modern Typewriter", "Latin Modern Mono", ui-monospace, Menlo, monospace;
+  --ts: 1.15;
+}
+:root[data-motif="hd"] {
+  --bg: #17171F; --panel: #121219; --box: #212030; --box-line: #3A3956; --box-rule: #44436A;
+  --line: #2A2940; --ink: #E9E8F3; --dim: #A7A6C0; --faint: #75748F; --accent: #A6A3EE;
+  --tint: #2C2B45; --err: #FF8F80; --hi: #8A6A12;
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--panel); color: var(--ink); font: calc(17px * var(--ts))/1.4 var(--serif);
+  display: flex; flex-direction: column; }
+#bar { flex: none; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center;
+  padding: 8px 14px; background: var(--box); border-bottom: 1px solid var(--box-rule); }
+#bar .title { font-size: 1.3em; font-weight: 700; white-space: nowrap; }
+#bar .ver { font-size: .6em; color: var(--faint); font-weight: 400; margin-left: 4px; }
+.grp { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.sep { width: 1px; align-self: stretch; background: var(--box-rule); }
+.right { margin-left: auto; }
+button { font: .9em var(--serif); padding: 3px 10px; border-radius: 5px; cursor: pointer;
+  border: 1px solid var(--box-line); background: var(--bg); color: var(--ink); white-space: nowrap; }
+button:hover { background: var(--tint); color: var(--accent); }
+button.on { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+input[type=text] { font: 1.05em var(--mono); width: 5ch; padding: 2px 6px; border: 1px solid var(--box-line);
+  border-radius: 4px; background: var(--bg); color: var(--ink); text-align: center; }
+input[type=text].bad { border-color: var(--err); color: var(--err); }
+input[type=range] { width: 9ch; }
+.var { font-style: italic; font-size: 1.1em; }
+.msg { color: var(--err); font-size: .9em; }
+.cnt { font: .9em var(--mono); color: var(--dim); }
+body.fp .rOnly, body:not(.fp) .fOnly { display: none !important; }
+
+main { flex: 1; min-height: 0; display: flex; padding: 10px; }
+.win { flex: 1; background: var(--bg); border: 1px solid var(--box-line); border-left: 4px solid var(--box-rule); border-radius: 6px;
+  display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+.win > h2 { flex: none; margin: 0; padding: 4px 12px; background: var(--box); border-bottom: 1px solid var(--box-rule);
+  font-size: 1.05em; font-weight: 700; display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+.win > h2 .sub { font: 400 .85em var(--mono); color: var(--dim); }
+.cvw { flex: 1; min-height: 0; position: relative; }
+.cvw canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.read { flex: none; padding: 6px 14px; border-top: 1px solid var(--box-rule); font: .95em/1.5 var(--mono);
+  display: flex; flex-wrap: wrap; gap: 2px 22px; min-height: 2.2em; }
+.read .lab { font-family: var(--serif); color: var(--dim); }
+.read .k1 { color: var(--s1); font-weight: 700; } .read .k2 { color: var(--s2); font-weight: 700; }
+.read .k3 { color: var(--s3); font-weight: 700; } .read .k0 { color: var(--faint); font-weight: 700; }
+.scroll { flex: 1; min-height: 0; overflow: auto; padding: 10px 14px 20px; }
+.scroll canvas { display: block; }
+#fRead { border: 0; padding: 8px 0; }
+body.fp #realWin, body:not(.fp) #fpWin { display: none; }
+#cR { cursor: grab; } #cR.dragging { cursor: grabbing; }
+</style>
+</head>
+<body>
+<div id="bar">
+  <span class="title">Elliptic Curves<span class="ver">v1</span></span>
+  <div class="grp">
+    <button id="tReal" class="on">Real curve</button>
+    <button id="tFp">Over F<sub>p</sub></button>
+  </div>
+  <div class="sep"></div>
+  <div class="grp rOnly">
+    <span class="var">y</span>² = <span class="var">x</span>³ +
+    <input type="text" id="ra"> <span class="var">x</span> +
+    <input type="text" id="rb">
+  </div>
+  <div class="grp rOnly">
+    <span class="var">a</span> <input type="range" id="raS" min="-5" max="5" step="0.1">
+    <span class="var">b</span> <input type="range" id="rbS" min="-5" max="5" step="0.1">
+    <span class="msg" id="rMsg"></span>
+  </div>
+  <div class="grp fOnly">
+    <span class="var">p</span> = <input type="text" id="fp">
+    <span style="width:8px"></span>
+    <span class="var">y</span>² = <span class="var">x</span>³ +
+    <input type="text" id="fa"> <span class="var">x</span> +
+    <input type="text" id="fb"> (mod <span class="var">p</span>)
+    <span class="cnt" id="fCount"></span>
+    <span class="msg" id="fMsg"></span>
+  </div>
+  <div class="grp right rOnly"><button id="reset">Reset view</button></div>
+</div>
+<main>
+  <div class="win" id="realWin">
+    <h2>Adding points on the curve <span class="sub">drag P and Q, or click the curve; drag above the top border for O</span></h2>
+    <div class="cvw" id="rWrap"><canvas id="cR"></canvas></div>
+    <div class="read" id="rRead"></div>
+  </div>
+  <div class="win" id="fpWin">
+    <h2><span>The group over F<sub>p</sub></span> <span class="sub">hover a point or a table cell</span></h2>
+    <div class="scroll" id="fWrap">
+      <canvas id="cG"></canvas>
+      <div class="read" id="fRead"></div>
+      <canvas id="cT"></canvas>
+    </div>
+  </div>
+</main>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const DPR = () => window.devicePixelRatio || 1;
+function fitTo(cv, W, H) {
+  const d = DPR();
+  if (W != null) { cv.style.width = W + 'px'; cv.style.height = H + 'px'; }
+  else { const r = cv.getBoundingClientRect(); W = r.width; H = r.height; }
+  cv.width = Math.round(W * d); cv.height = Math.round(H * d);
+  const g = cv.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0);
+  return { g, W, H };
+}
+const fmt = v => { const r = Math.abs(v) < 5e-4 ? 0 : v; return (r < 0 ? '−' : '') + Math.abs(r).toFixed(3); };
+
+/* ---------- tabs ---------- */
+function setTab(fp) {
+  document.body.classList.toggle('fp', fp);
+  $('tReal').classList.toggle('on', !fp); $('tFp').classList.toggle('on', fp);
+  try { localStorage.setItem('ec-tab', fp ? 'fp' : 'real'); } catch (e) {}
+  if (fp) drawFp(); else { sizeReal(); drawReal(); }
+}
+$('tReal').onclick = () => setTab(false);
+$('tFp').onclick = () => setTab(true);
+
+/* =========================================================
+   Tab 1: the real curve  y^2 = x^3 + a x + b
+   ========================================================= */
+const R = { a: -2, b: 1, vx: 0, vy: 0, s: 60, W: 0, H: 0, g: null };
+const STRIP = 34;                    // band above the top border: the point at infinity
+const f = x => x * x * x + R.a * x + R.b;
+const yOf = P => P.s * Math.sqrt(Math.max(0, f(P.x)));
+let P = null, Q = null;              // {inf, x, s, sx}
+let samples = [];                    // curve points {x, s, px, py}
+
+const toS = (x, y) => [R.W / 2 + (x - R.vx) * R.s, STRIP + (R.H - STRIP) / 2 - (y - R.vy) * R.s];
+const fromS = (px, py) => [R.vx + (px - R.W / 2) / R.s, R.vy - (py - STRIP - (R.H - STRIP) / 2) / R.s];
+
+function roots() {
+  // real roots of x^3 + a x + b by bisection between critical points
+  const Rb = 1 + Math.max(Math.abs(R.a), Math.abs(R.b));
+  const cuts = [-Rb];
+  if (R.a < 0) { const c = Math.sqrt(-R.a / 3); cuts.push(-c, c); }
+  cuts.push(Rb);
+  const out = [];
+  for (let i = 0; i + 1 < cuts.length; i++) {
+    let lo = cuts[i], hi = cuts[i + 1], flo = f(lo), fhi = f(hi);
+    if (flo === 0) { out.push(lo); continue; }
+    if (flo * fhi > 0) continue;
+    for (let k = 0; k < 200; k++) {
+      const m = (lo + hi) / 2, fm = f(m);
+      if (fm === 0) { lo = hi = m; break; }
+      if (flo * fm < 0) hi = m; else { lo = m; flo = fm; }
+    }
+    out.push((lo + hi) / 2);
+  }
+  out.sort((u, v) => u - v);
+  return out.filter((r, i) => i === 0 || r - out[i - 1] > 1e-9);
+}
+
+function branches() {
+  // pieces of the curve: [u, v] closed ovals and [u, +inf) unbounded branch
+  const rs = roots(), out = [];
+  for (let i = 0; i + 1 < rs.length; i++)
+    if (f((rs[i] + rs[i + 1]) / 2) > 0) out.push([rs[i], rs[i + 1]]);
+  out.push([rs[rs.length - 1], Infinity]);
+  return out;
+}
+
+function buildCurve() {
+  samples = [];
+  const paths = [];
+  const xRight = fromS(R.W + 40, 0)[0];
+  for (const [u, v] of branches()) {
+    const pts = [];
+    if (v === Infinity) {
+      const X = Math.max(u + 1, xRight + 1), N = 900;
+      for (let i = N; i >= 0; i--) { const x = u + (X - u) * (i / N) ** 2; pts.push({ x, s: -1 }); }
+      for (let i = 1; i <= N; i++) { const x = u + (X - u) * (i / N) ** 2; pts.push({ x, s: 1 }); }
+    } else {
+      const N = 500;
+      for (let i = 0; i <= N; i++) { const x = u + (v - u) * (1 - Math.cos(Math.PI * i / N)) / 2; pts.push({ x, s: 1 }); }
+      for (let i = N; i >= 0; i--) { const x = u + (v - u) * (1 - Math.cos(Math.PI * i / N)) / 2; pts.push({ x, s: -1 }); }
+    }
+    for (const p of pts) { [p.px, p.py] = toS(p.x, yOf(p)); samples.push(p); }
+    paths.push(pts);
+  }
+  return paths;
+}
+
+function nearestOnCurve(px, py) {
+  let best = null, bd = Infinity;
+  for (const p of samples) {
+    const d = (p.px - px) ** 2 + (p.py - py) ** 2;
+    if (d < bd) { bd = d; best = p; }
+  }
+  return best ? { pt: { inf: false, x: best.x, s: best.s }, d: Math.sqrt(bd) } : null;
+}
+
+function screenOf(Pt) {
+  if (Pt.inf) return [Pt.sx, STRIP / 2];
+  return toS(Pt.x, yOf(Pt));
+}
+
+/* chord-and-tangent: returns the line, the third point -(P+Q), and P+Q */
+function addReal(A, B) {
+  const O = { inf: true };
+  if (A.inf && B.inf) return { line: null, third: O, sum: O };
+  if (A.inf || B.inf) {
+    const F = A.inf ? B : A, y = yOf(F);
+    return { line: { vert: F.x }, third: { inf: false, x: F.x, y: -y }, sum: { inf: false, x: F.x, y } };
+  }
+  const x1 = A.x, y1 = yOf(A), x2 = B.x, y2 = yOf(B);
+  let lam;
+  if (x1 === x2) {
+    if (A.s !== B.s || y1 === 0) return { line: { vert: x1 }, third: O, sum: O };
+    lam = (3 * x1 * x1 + R.a) / (2 * y1);
+  } else lam = (y2 - y1) / (x2 - x1);
+  const x3 = lam * lam - x1 - x2, y3 = y1 + lam * (x3 - x1);
+  return { line: { lam, x1, y1 }, third: { inf: false, x: x3, y: y3 }, sum: { inf: false, x: x3, y: -y3 }, lam, tangent: x1 === x2 };
+}
+
+function niceStep(raw) {
+  const e = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / e;
+  return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * e;
+}
+
+function sizeReal() {
+  const c = fitTo($('cR'));
+  R.g = c.g; R.W = c.W; R.H = c.H;
+}
+
+function resetView() {
+  R.vx = 0.5; R.vy = 0; R.s = Math.max(20, Math.min(R.W / 8, (R.H - STRIP) / 7));
+}
+
+function drawReal() {
+  const g = R.g; if (!g || !R.W) return;
+  const W = R.W, H = R.H;
+  const ink = css('--ink'), dim = css('--dim'), faint = css('--faint'), line = css('--line'),
+        accent = css('--accent'), c1 = css('--s1'), c2 = css('--s2'), c3 = css('--s3'), bg = css('--bg');
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+
+  // the point at infinity: the band above the top border
+  g.fillStyle = css('--tint'); g.fillRect(0, 0, W, STRIP);
+  g.fillStyle = faint; g.font = `italic ${15 * 1.15}px ${css('--serif')}`; g.textBaseline = 'middle';
+  g.fillText('O  (point at infinity)', 10, STRIP / 2);
+
+  // grid
+  g.save(); g.beginPath(); g.rect(0, STRIP, W, H - STRIP); g.clip();
+  const step = niceStep(70 / R.s);
+  const [xa, yb] = fromS(0, H), [xb, yt] = fromS(W, STRIP);
+  g.lineWidth = 1; g.strokeStyle = line;
+  for (let x = Math.ceil(xa / step) * step; x <= xb; x += step) { const [px] = toS(x, 0); g.beginPath(); g.moveTo(px, STRIP); g.lineTo(px, H); g.stroke(); }
+  for (let y = Math.ceil(yb / step) * step; y <= yt; y += step) { const [, py] = toS(0, y); g.beginPath(); g.moveTo(0, py); g.lineTo(W, py); g.stroke(); }
+  const [ox, oy] = toS(0, 0);
+  g.strokeStyle = faint; g.lineWidth = 1.3;
+  g.beginPath(); g.moveTo(0, oy); g.lineTo(W, oy); g.moveTo(ox, STRIP); g.lineTo(ox, H); g.stroke();
+  g.fillStyle = faint; g.font = `${12 * 1.15}px ${css('--mono')}`; g.textBaseline = 'top';
+  const lab = v => { const s = +v.toFixed(6); return String(s).replace('-', '−'); };
+  const ly = Math.min(Math.max(oy + 4, STRIP + 2), H - 18), lx = Math.min(Math.max(ox + 4, 2), W - 40);
+  for (let x = Math.ceil(xa / step) * step; x <= xb; x += step) if (Math.abs(x) > step / 2) g.fillText(lab(x), toS(x, 0)[0] + 3, ly);
+  g.textBaseline = 'bottom';
+  for (let y = Math.ceil(yb / step) * step; y <= yt; y += step) if (Math.abs(y) > step / 2) g.fillText(lab(y), lx, toS(0, y)[1] - 2);
+
+  // curve
+  const paths = buildCurve();
+  g.strokeStyle = ink; g.lineWidth = 2.4; g.lineJoin = 'round';
+  for (const pts of paths) {
+    g.beginPath();
+    pts.forEach((p, i) => i ? g.lineTo(p.px, p.py) : g.moveTo(p.px, p.py));
+    g.stroke();
+  }
+  g.restore();
+
+  // top border
+  g.strokeStyle = dim; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(0, STRIP); g.lineTo(W, STRIP); g.stroke();
+
+  const res = addReal(P, Q);
+
+  // the line through P and Q
+  g.save(); g.beginPath(); g.rect(0, 0, W, H); g.clip();
+  g.strokeStyle = accent; g.lineWidth = 1.8;
+  if (res.line && res.line.vert != null) {
+    const [px] = toS(res.line.vert, 0);
+    g.beginPath(); g.moveTo(px, H); g.lineTo(px, STRIP / 2); g.stroke();
+  } else if (res.line) {
+    const { lam, x1, y1 } = res.line;
+    const xL = fromS(-10, 0)[0], xR = fromS(W + 10, 0)[0];
+    const [p1x, p1y] = toS(xL, y1 + lam * (xL - x1)), [p2x, p2y] = toS(xR, y1 + lam * (xR - x1));
+    g.save(); g.beginPath(); g.rect(0, STRIP, W, H - STRIP); g.clip();
+    g.beginPath(); g.moveTo(p1x, p1y); g.lineTo(p2x, p2y); g.stroke();
+    g.restore();
+  }
+  // reflection: -(P+Q) to P+Q
+  if (!res.third.inf) {
+    const [ax, ay] = toS(res.third.x, res.third.y), [bx, by] = toS(res.sum.x, res.sum.y);
+    g.setLineDash([6, 5]); g.strokeStyle = c3; g.lineWidth = 1.6;
+    g.beginPath(); g.moveTo(ax, Math.max(ay, STRIP)); g.lineTo(bx, Math.max(by, STRIP)); g.stroke(); g.setLineDash([]);
+  }
+  g.restore();
+
+  // markers
+  const fontL = `700 ${17 * 1.15}px ${css('--serif')}`;
+  function marker(px, py, color, label, hollow, dx, dy) {
+    g.beginPath(); g.arc(px, py, 7, 0, 2 * Math.PI);
+    if (hollow) { g.fillStyle = bg; g.fill(); g.lineWidth = 2.5; g.strokeStyle = color; g.stroke(); }
+    else { g.fillStyle = color; g.fill(); g.lineWidth = 1.5; g.strokeStyle = bg; g.stroke(); }
+    g.font = fontL; g.fillStyle = color; g.textBaseline = 'middle';
+    g.textAlign = dx < 0 ? 'right' : 'left';
+    g.fillText(label, px + dx, py + dy); g.textAlign = 'left';
+  }
+  const inView = (px, py) => px > -20 && px < W + 20 && py > STRIP - 1 && py < H + 20;
+  function place(Pt, color, label, hollow, dx, dy) {
+    if (Pt.inf) { marker(Pt.sx, STRIP / 2, color, label, hollow, dx, 0); return; }
+    const [px, py] = toS(Pt.x, Pt.y != null ? Pt.y : yOf(Pt));
+    if (inView(px, py)) marker(px, py, color, label, hollow, dx, dy);
+  }
+  // where to draw O when the sum or the third point is O
+  const vertX = res.line && res.line.vert != null ? toS(res.line.vert, 0)[0] : W / 2;
+  const third = res.third.inf ? { inf: true, sx: vertX } : res.third;
+  const sum = res.sum.inf ? { inf: true, sx: vertX } : res.sum;
+  place(third, faint, '−(P+Q)', true, 12, -18);
+  place(sum, c3, 'P+Q', false, 12, 16);
+  place(Q, c2, 'Q', false, 12, -16);
+  place(P, c1, 'P', false, -12, -16);
+
+  // readout
+  const show = (Pt, y) => Pt.inf ? 'O' : `(${fmt(Pt.x)}, ${fmt(y)})`;
+  let html = `<span><span class="k1">P</span> = ${show(P, P.inf ? 0 : yOf(P))}</span>`
+           + `<span><span class="k2">Q</span> = ${show(Q, Q.inf ? 0 : yOf(Q))}</span>`;
+  if (res.lam != null) html += `<span><span class="lab">${res.tangent ? 'tangent slope' : 'slope'}</span> ${fmt(res.lam)}</span>`;
+  else if (res.line) html += `<span class="lab">vertical line</span>`;
+  html += `<span><span class="k0">−(P+Q)</span> = ${show(res.third, res.third.y)}</span>`
+        + `<span><span class="k3">P+Q</span> = ${show(res.sum, res.sum.y)}</span>`;
+  $('rRead').innerHTML = html;
+}
+
+/* dragging */
+let drag = null;   // {which:'P'|'Q'} or {pan:[px,py,vx,vy]}
+function setPt(which, pt) { if (which === 'P') P = pt; else Q = pt; }
+function placeFromMouse(which, px, py) {
+  const other = which === 'P' ? Q : P;
+  let pt;
+  if (py < STRIP) pt = { inf: true, sx: Math.min(Math.max(px, 10), R.W - 10) };
+  else {
+    const n = nearestOnCurve(px, py); if (!n) return;
+    pt = n.pt;
+    if (!other.inf) {
+      const [mx, my] = toS(pt.x, yOf(pt)), [ex, ey] = toS(other.x, yOf(other));
+      if (Math.hypot(mx - ex, my - ey) < 14) pt = { inf: false, x: other.x, s: other.s };       // same point
+      else if (Math.abs(mx - ex) < 10) pt = { inf: false, x: other.x, s: pt.s };              // same vertical line
+    }
+  }
+  setPt(which, pt);
+}
+const cR = $('cR');
+function mpos(e) { const r = cR.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+cR.addEventListener('pointerdown', e => {
+  const [px, py] = mpos(e);
+  cR.setPointerCapture(e.pointerId);
+  const dP = Math.hypot(...screenOf(P).map((v, i) => v - [px, py][i]));
+  const dQ = Math.hypot(...screenOf(Q).map((v, i) => v - [px, py][i]));
+  if (Math.min(dP, dQ) < 18) { drag = { which: dP <= dQ ? 'P' : 'Q' }; }
+  else {
+    const n = py >= STRIP ? nearestOnCurve(px, py) : null;
+    if (n && n.d < 14) {
+      const which = dP <= dQ ? 'P' : 'Q';     // click on the curve: the nearer point moves there
+      drag = { which }; placeFromMouse(which, px, py);
+    } else if (py >= STRIP) drag = { pan: [px, py, R.vx, R.vy] };
+  }
+  cR.classList.toggle('dragging', !!drag);
+  drawReal();
+});
+cR.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const [px, py] = mpos(e);
+  if (drag.pan) {
+    const [x0, y0, vx, vy] = drag.pan;
+    R.vx = vx - (px - x0) / R.s; R.vy = vy + (py - y0) / R.s;
+  } else placeFromMouse(drag.which, px, py);
+  drawReal();
+});
+const endDrag = () => { drag = null; cR.classList.remove('dragging'); };
+cR.addEventListener('pointerup', endDrag); cR.addEventListener('pointercancel', endDrag);
+cR.addEventListener('wheel', e => {
+  e.preventDefault();
+  const [px, py] = mpos(e), [wx, wy] = fromS(px, py);
+  R.s = Math.min(2000, Math.max(4, R.s * Math.exp(-e.deltaY * 0.0015)));
+  const [nx, ny] = fromS(px, py); R.vx += wx - nx; R.vy += wy - ny;
+  // keep the infinity points where they were on screen
+  drawReal();
+}, { passive: false });
+
+/* curve parameters */
+function reprojectPoints() {
+  for (const which of ['P', 'Q']) {
+    const Pt = which === 'P' ? P : Q;
+    if (Pt.inf) continue;
+    const [px, py] = toS(Pt.x, Pt.ySeen != null ? Pt.ySeen : 0);
+    buildCurve();
+    const n = nearestOnCurve(px, py); if (n) setPt(which, n.pt);
+  }
+}
+function setAB(a, b, from) {
+  // remember where the points were drawn before the curve moves
+  for (const Pt of [P, Q]) if (Pt && !Pt.inf) Pt.ySeen = yOf(Pt);
+  R.a = a; R.b = b;
+  if (from !== 'text') { $('ra').value = +a.toFixed(3); $('rb').value = +b.toFixed(3); }
+  if (from !== 'slider') { $('raS').value = a; $('rbS').value = b; }
+  const disc = 4 * a ** 3 + 27 * b ** 2;
+  $('rMsg').textContent = Math.abs(disc) < 1e-9 ? 'singular curve (4a³ + 27b² = 0): not a group' : '';
+  reprojectPoints(); drawReal();
+}
+function readRealText() {
+  const a = parseFloat($('ra').value.replace('−', '-')), b = parseFloat($('rb').value.replace('−', '-'));
+  $('ra').classList.toggle('bad', !isFinite(a)); $('rb').classList.toggle('bad', !isFinite(b));
+  if (isFinite(a) && isFinite(b)) setAB(a, b, 'text');
+}
+$('ra').addEventListener('input', readRealText); $('rb').addEventListener('input', readRealText);
+const slide = () => setAB(+$('raS').value, +$('rbS').value, 'slider');
+$('raS').addEventListener('input', slide); $('rbS').addEventListener('input', slide);
+$('reset').onclick = () => { resetView(); drawReal(); };
+
+/* =========================================================
+   Tab 2: the group over F_p
+   ========================================================= */
+const F = { p: 17, a: -2, b: 1, pts: [], idx: new Map(), cols: [], table: null, hover: null, hcell: null, geo: null, tgeo: null };
+const mod = (x, p) => ((x % p) + p) % p;
+function inv(x, p) { let r = 1, b = mod(x, p), e = p - 2; while (e > 0) { if (e & 1) r = r * b % p; b = b * b % p; e >>= 1; } return r; }
+function isPrime(n) { if (n < 2) return false; for (let d = 2; d * d <= n; d++) if (n % d === 0) return false; return true; }
+
+function addFp(i, j) {
+  // element 0 is O; element k >= 1 is F.pts[k-1]
+  if (i === 0) return j; if (j === 0) return i;
+  const p = F.p, [x1, y1] = F.pts[i - 1], [x2, y2] = F.pts[j - 1];
+  let lam;
+  if (x1 === x2) {
+    if (mod(y1 + y2, p) === 0) return 0;
+    lam = mod((3 * x1 * x1 + F.a) * inv(2 * y1, p), p);
+  } else lam = mod((y2 - y1) * inv(x2 - x1, p), p);
+  const x3 = mod(lam * lam - x1 - x2, p), y3 = mod(lam * (x1 - x3) - y1, p);
+  return F.idx.get(x3 * p + y3);
+}
+
+function colorOf(k) { return k === 0 ? '#FFFFFF' : F.cols[k - 1]; }
+
+function computeFp() {
+  const p = F.p, a = mod(F.a, p), b = mod(F.b, p);
+  F.pts = []; F.idx = new Map();
+  for (let X = 0; X < p; X++) {
+    const rhs = mod(X * X * X + a * X + b, p);
+    for (let Y = 0; Y < p; Y++) if (Y * Y % p === rhs) { F.idx.set(X * p + Y, F.pts.length + 1); F.pts.push([X, Y]); }
+  }
+  const n = F.pts.length;
+  F.cols = F.pts.map((_, r) => `hsl(${n > 1 ? 270 * r / (n - 1) : 0}, 80%, 52%)`);
+  F.singular = mod(4 * a * a * a + 27 * b * b, p) === 0;
+  F.table = null;
+  if (!F.singular) {
+    const N = n + 1; F.table = [];
+    for (let i = 0; i < N; i++) { const row = []; for (let j = 0; j < N; j++) row.push(addFp(i, j)); F.table.push(row); }
+  }
+  $('fCount').textContent = `${n + 1} elements (${n} points + O)`;
+  $('fMsg').textContent = F.singular ? 'singular curve mod p (4a³ + 27b² ≡ 0): not a group' : '';
+}
+
+function readFp() {
+  const p = parseInt($('fp').value, 10), a = parseInt($('fa').value.replace('−', '-'), 10), b = parseInt($('fb').value.replace('−', '-'), 10);
+  const okP = isPrime(p) && p >= 5 && p <= 251;
+  $('fp').classList.toggle('bad', !okP); $('fa').classList.toggle('bad', !Number.isInteger(a)); $('fb').classList.toggle('bad', !Number.isInteger(b));
+  if (!okP) { $('fMsg').textContent = 'p must be a prime from 5 to 251'; return; }
+  if (!Number.isInteger(a) || !Number.isInteger(b)) return;
+  F.p = p; F.a = a; F.b = b; F.hover = null; F.hcell = null;
+  computeFp(); drawFp();
+}
+['fp', 'fa', 'fb'].forEach(id => $(id).addEventListener('input', readFp));
+
+function drawFp() {
+  if (!document.body.classList.contains('fp')) return;
+  const avail = Math.max(320, $('fWrap').clientWidth - 30);
+  const p = F.p, N = F.pts.length + 1;
+  const ink = css('--ink'), dim = css('--dim'), faint = css('--faint'), line = css('--line'), bg = css('--bg'), boxLine = css('--box-line'), hi = css('--accent');
+  const mono = css('--mono'), serif = css('--serif');
+
+  /* --- the grid F_p x F_p --- */
+  const ML = 40, MB = 30, MT = 12, side = 150;
+  const cell = Math.max(2, Math.floor(Math.min(avail - ML - side, 620) / p));
+  const G = cell * p, W = ML + G + side, H = MT + G + MB;
+  const { g } = fitTo($('cG'), W, H);
+  F.geo = { ML, MT, cell, G, idX: ML + G + side / 2, idY: MT + 40 };
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  const cx = X => ML + (X + 0.5) * cell, cy = Y => MT + G - (Y + 0.5) * cell;
+  g.strokeStyle = boxLine; g.lineWidth = 1; g.strokeRect(ML + .5, MT + .5, G, G);
+  if (cell >= 7) {
+    g.strokeStyle = line;
+    for (let k = 0; k < p; k++) {
+      g.beginPath(); g.moveTo(cx(k), MT); g.lineTo(cx(k), MT + G); g.stroke();
+      g.beginPath(); g.moveTo(ML, cy(k)); g.lineTo(ML + G, cy(k)); g.stroke();
+    }
+  }
+  g.fillStyle = faint; g.font = `${12 * 1.15}px ${mono}`;
+  const every = Math.max(1, Math.ceil(26 / cell));
+  g.textAlign = 'center'; g.textBaseline = 'top';
+  for (let k = 0; k < p; k += every) g.fillText(k, cx(k), MT + G + 5);
+  g.textAlign = 'right'; g.textBaseline = 'middle';
+  for (let k = 0; k < p; k += every) g.fillText(k, ML - 6, cy(k));
+  g.textAlign = 'left';
+  g.font = `italic ${15 * 1.15}px ${serif}`; g.fillStyle = dim;
+
+  const hl = new Set();
+  if (F.hover != null) hl.add(F.hover);
+  if (F.hcell) { hl.add(F.hcell[0]); hl.add(F.hcell[1]); hl.add(F.table[F.hcell[0]][F.hcell[1]]); }
+  const r = Math.max(2.2, Math.min(cell * 0.4, 9));
+  F.pts.forEach(([X, Y], k) => {
+    g.beginPath(); g.arc(cx(X), cy(Y), r, 0, 2 * Math.PI); g.fillStyle = F.cols[k]; g.fill();
+  });
+  // the identity, next to the grid, white
+  const { idX, idY } = F.geo, rO = Math.max(r, 9);
+  g.beginPath(); g.arc(idX, idY, rO, 0, 2 * Math.PI); g.fillStyle = '#FFFFFF'; g.fill();
+  g.lineWidth = 1.5; g.strokeStyle = faint; g.stroke();
+  g.textAlign = 'center'; g.fillStyle = ink; g.font = `700 ${16 * 1.15}px ${serif}`; g.textBaseline = 'top';
+  g.fillText('O', idX, idY + rO + 6);
+  g.font = `${13 * 1.15}px ${serif}`; g.fillStyle = dim; g.fillText('identity', idX, idY + rO + 28);
+  g.textAlign = 'left';
+  // rings on highlighted elements
+  g.lineWidth = 2.5; g.strokeStyle = hi;
+  for (const k of hl) {
+    const [x, y, rr] = k === 0 ? [idX, idY, rO + 5] : [cx(F.pts[k - 1][0]), cy(F.pts[k - 1][1]), r + 5];
+    g.beginPath(); g.arc(x, y, rr, 0, 2 * Math.PI); g.stroke();
+  }
+
+  /* --- the addition table --- */
+  const cT = $('cT');
+  if (!F.table) { fitTo(cT, 1, 1); readFpText(); return; }
+  const c = Math.max(3, Math.min(28, Math.floor((Math.min(avail, 900) - 10) / (N + 1)))), gap = Math.max(4, c / 3);
+  const TW = c * (N + 1) + gap + 2, TH = TW;
+  const t = fitTo(cT, TW, TH).g;
+  F.tgeo = { c, gap };
+  t.fillStyle = bg; t.fillRect(0, 0, TW, TH);
+  const pad = c >= 6 ? 1 : 0;
+  const box = (x, y, k) => {
+    t.fillStyle = boxLine; t.fillRect(x, y, c, c);
+    t.fillStyle = colorOf(k); t.fillRect(x + pad, y + pad, c - 2 * pad, c - 2 * pad);
+  };
+  const off = c + gap;
+  for (let i = 0; i < N; i++) { box(0, off + i * c, i); box(off + i * c, 0, i); }
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) box(off + j * c, off + i * c, F.table[i][j]);
+  // the plus sign in the corner
+  t.fillStyle = dim; t.font = `700 ${Math.max(9, c * 0.8)}px ${serif}`; t.textAlign = 'center'; t.textBaseline = 'middle';
+  t.fillText('+', c / 2, c / 2); t.textAlign = 'left';
+  // highlight the hovered row and column
+  const hr = F.hcell ? F.hcell[0] : F.hover, hc = F.hcell ? F.hcell[1] : F.hover;
+  t.strokeStyle = hi; t.lineWidth = 2;
+  if (hr != null) t.strokeRect(1, off + hr * c, off + N * c - 2, c);
+  if (hc != null) t.strokeRect(off + hc * c, 1, c, off + N * c - 2);
+  readFpText();
+}
+
+function nameFp(k) { return k === 0 ? 'O' : `(${F.pts[k - 1][0]}, ${F.pts[k - 1][1]})`; }
+function readFpText() {
+  let html = '';
+  if (F.hcell) {
+    const [i, j] = F.hcell, k = F.table[i][j];
+    html = `<span>${nameFp(i)} + ${nameFp(j)} = <b>${nameFp(k)}</b></span>`;
+  } else if (F.hover != null) html = `<span>${nameFp(F.hover)}</span>`;
+  else html = `<span class="lab">Each element is colored by its place from left to right; O is white. Row + column = cell.</span>`;
+  $('fRead').innerHTML = html;
+}
+
+$('cG').addEventListener('pointermove', e => {
+  const rc = $('cG').getBoundingClientRect(), mx = e.clientX - rc.left, my = e.clientY - rc.top, G = F.geo;
+  let k = null;
+  if (Math.hypot(mx - G.idX, my - G.idY) < 16) k = 0;
+  else {
+    const X = Math.floor((mx - G.ML) / G.cell), Y = Math.floor((G.MT + G.G - my) / G.cell);
+    if (X >= 0 && X < F.p && Y >= 0 && Y < F.p) { const v = F.idx.get(X * F.p + Y); if (v != null) k = v; }
+  }
+  if (k !== F.hover || F.hcell) { F.hover = k; F.hcell = null; drawFp(); }
+});
+$('cG').addEventListener('pointerleave', () => { F.hover = null; drawFp(); });
+$('cT').addEventListener('pointermove', e => {
+  if (!F.table) return;
+  const rc = $('cT').getBoundingClientRect(), mx = e.clientX - rc.left, my = e.clientY - rc.top;
+  const { c, gap } = F.tgeo, off = c + gap, N = F.pts.length + 1;
+  const i = Math.floor((my - off) / c), j = Math.floor((mx - off) / c);
+  let hc = null, hv = null;
+  if (i >= 0 && i < N && j >= 0 && j < N && my >= off && mx >= off) hc = [i, j];
+  else if (mx < c && my >= off && i >= 0 && i < N) hv = i;
+  else if (my < c && mx >= off && j >= 0 && j < N) hv = j;
+  const same = (hc && F.hcell && hc[0] === F.hcell[0] && hc[1] === F.hcell[1]) || (!hc && !F.hcell && hv === F.hover);
+  if (!same) { F.hcell = hc; F.hover = hv; drawFp(); }
+});
+$('cT').addEventListener('pointerleave', () => { F.hcell = null; F.hover = null; drawFp(); });
+
+/* ---------- start ---------- */
+$('fp').value = F.p; $('fa').value = F.a; $('fb').value = F.b;
+computeFp();
+sizeReal(); resetView();
+{
+  buildCurve();
+  const pick = (x, s) => { const n = nearestOnCurve(...toS(x, s * Math.sqrt(Math.max(0, f(x))))); return n.pt; };
+  P = pick(-1.4, 1); Q = pick(1.8, 1);
+}
+setAB(R.a, R.b);
+new ResizeObserver(() => { if (!document.body.classList.contains('fp')) { sizeReal(); drawReal(); } }).observe($('rWrap'));
+new ResizeObserver(() => drawFp()).observe($('fWrap'));
+let startTab = 'real'; try { startTab = localStorage.getItem('ec-tab') || 'real'; } catch (e) {}
+if (location.hash === '#fp') startTab = 'fp'; else if (location.hash === '#real') startTab = 'real';
+setTab(startTab === 'fp');
+</script>
+</body>
+</html>
