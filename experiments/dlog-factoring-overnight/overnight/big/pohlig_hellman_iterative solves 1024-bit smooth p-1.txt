@@ -1,0 +1,54 @@
+pohlig_hellman_iterative solves 1024-bit smooth p-1
+dlog.dlog_pohlig_hellman_iterative
+
+dlog_pohlig_hellman_iterative(72866895...63947685 (308 digits), 14430489...42626272 (309 digits), 16614533...96356251 (309 digits)) = 40894233...46933660 (308 digits)   [p 1024 bits, 1.33 s with the profiler on]
+        hits    %  cryspy.dlog.dlog_pohlig_hellman_iterative
+                   def dlog_pohlig_hellman_iterative(g: int, h: int, p: int) -> int:
+           1    0      h %= p
+           1   23      n = order_of(g, p)
+           1    0      if h == 0 or pow(h, n, p) != 1:
+           1    0      x, m = 0, 1
+         129    0      for q in prime_list(n):
+         128   14          g_m = pow(g, m, p)
+         128   19          h_m = h * mult_inverse(pow(g, x, p), p) % p
+         128    0          k = n // m // q
+         128   44          j = dlog_window(pow(g_m, k, p), pow(h_m, k, p), p, order=q)
+         128    0          x, m = x + m * j, m * q
+           1    0      return x
+
+        hits    %  cryspy.dlog.dlog_window
+                   def dlog_window(g: int, h: int, p: int, order: int | None = None) -> int:
+         128    1      window_size = isqrt(order or p) + 1
+         128   65      g_inv = mult_inverse(g, p)
+         128   30      window = {h * pow(g_inv, j, p) % p: j for j in range(window_size)}
+         128    0      cur = 1
+         128    2      step = pow(g, window_size, p)
+       1,275    0      for i in range(window_size):
+       1,275    0          if cur in window:
+         128    0              return i * window_size + window[cur]
+       1,147    3          cur = (cur * step) % p
+
+        hits    %  cryspy.dlog.order_of
+                   def order_of(g: int, p: int) -> int:
+           1    0      n = p - 1
+          90    0      for q in factorize(p - 1):
+          89  100          while n % q == 0 and pow(g, n // q, p) == 1:
+           1    0      return n
+
+        hits    %  cryspy.dlog.prime_list
+                   def prime_list(n: int) -> list[int]:
+           1  100      return [q for q, e in factorize(n).items() for _ in range(e)]
+
+        hits    %  cryspy.number_theory.mult_inverse
+                   def mult_inverse(a: int, n: int) -> int:
+         256  100      gx, gy = vgcd((0, n), (1, a))
+         256    0      if gy != 1: raise ValueError(f"gcd(n, a) = {gy} != 1")
+         256    0      return gx % n
+
+        hits    %  cryspy.number_theory.vgcd
+                   def vgcd(u: tuple[int, int], v: tuple[int, int]) -> tuple[int, int]:
+     151,677    0      if v[1] == 0: return u
+     151,421    0      q, r = divmod(u[1], v[1])
+     151,421    0      w = (u[0] - q*v[0], r)    # w = u - q v
+     151,421  100      return vgcd(v, w)
+

@@ -1,0 +1,32 @@
+lehmer_sieve fails 72-bit balanced
+factoring.factor_lehmer_sieve
+
+factor_lehmer_sieve(2554570034099764392029): slow   [72 bits, 300 s with the profiler on]
+        hits    %  cryspy.factoring.factor_lehmer_sieve
+                   def factor_lehmer_sieve(n: int) -> int | None:
+           1    0      if n % 2 == 0:
+           1    0      if is_prime(n):
+           1    0      x = isqrt(n)
+ 154,452,421    6      while True:
+ 154,452,421    8          s = x * x - n
+ 154,452,421   53          if s >= 0 and all(s % m in SQUARES_MOD[m] for m in SCREEN):
+   3,008,813   28              y = isqrt(s)
+   3,008,813    0              if y * y == s:
+ 154,452,420    6          x += 1
+
+        hits    %  cryspy.number_theory.isqrt
+                   def isqrt(n: int) -> int:
+   3,008,814    1      if n == 0:
+   3,008,814    1      new_len = (n.bit_length() + 1) // 2
+   3,008,814    1      min = 1 << (new_len - 1)
+   3,008,814    1      max = 1 << new_len
+  95,097,501   18      while min < max - 1:
+  92,088,687   19          mid = (min + max) // 2
+  92,088,687   19          mid2 = mid ** 2
+  92,088,687   16          if mid2 > n:
+  46,286,465    8              max = mid
+  45,802,222    7          elif mid2 < n:
+  45,802,222    8              min = mid
+                           else:
+   3,008,814    1      return max - 1
+
