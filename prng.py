@@ -30,6 +30,50 @@ def _pack_bits(bits, bits_per_value):
     return values
 
 
+
+
+
+# ------------------------------------------------------------
+# Linear congruential generator
+# ------------------------------------------------------------
+
+def linear_congruential_generator(
+    seed: int,
+    a: int,
+    c: int,
+    m: int,
+    n: int
+) -> list[int]:
+    """Generate n pseudorandom integers using an LCG.
+
+    Args:
+        seed: Initial state, satisfying 0 <= seed < m.
+        a: Multiplier.
+        c: Increment.
+        m: Positive modulus.
+        n: Number of outputs to generate.
+
+    Returns:
+        List of n generated integers, each in range(m).
+    """
+    if m <= 0:
+        raise ValueError("m must be positive")
+    if not 0 <= seed < m:
+        raise ValueError("seed must satisfy 0 <= seed < m")
+    if n < 0:
+        raise ValueError("n must be nonnegative")
+
+    values = []
+    x = seed
+
+    for _ in range(n):
+        x = (a * x + c) % m
+        values.append(x)
+
+    return values
+
+
+
 # ------------------------------------------------------------
 # Linear feedback shift register
 # ------------------------------------------------------------
