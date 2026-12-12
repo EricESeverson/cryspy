@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NFS Grid v7</title>
+<title>NFS Grid v8</title>
 <style>
 :root {
   --bg: #fbfbf8; --fg: #1d1d1f; --muted: #8a8a90; --grid: #d9d9de; --axis: #9a9aa2;
@@ -46,6 +46,7 @@ body {
   background: var(--bg); color: var(--fg);
 }
 #bar input[type=number] { width: 4.2em; }
+#bar #msel { width: 5.6em; }
 .sw { display: inline-block; width: 16px; height: 16px; border-radius: 3px; vertical-align: -2px; }
 .sw.ring { background: transparent !important; border: 3px solid var(--c3); border-radius: 50%; }
 .sw.dot { border-radius: 50%; }
@@ -116,9 +117,9 @@ body.nopanel #panel { display: none; }
 </head>
 <body class="v-rows">
 <div id="bar">
-  <span class="ver">NFS Grid v7</span>
+  <span class="ver">NFS Grid v8</span>
   <span class="seg"><button id="vRows" data-view="rows">Smooth</button><button data-view="sieve">Sieve</button><button data-view="matrix">Matrix</button><button id="v3d" data-view="3d">3D</button><button id="vLat" data-view="lat">Lattices</button><button data-view="chain">Chain</button></span>
-  <label>m = <select id="msel"></select></label>
+  <label>m = <input type="number" id="msel" list="mlist" min="2" max="10000" step="1" value="8"></label><datalist id="mlist"></datalist>
   <span id="nfact" class="cong"></span>
   <label>B = <select id="bsel"></select></label>
   <label>a: ± <input type="number" id="Ain" min="5" max="200" value="12"></label>
@@ -1225,7 +1226,7 @@ body.nopanel #panel { display: none; }
     const N = st.m * st.m + 1, fs = primeFactors(N);
     $("msel").value = String(st.m);
     $("nfact").textContent = `N = ${N} = ${fs.join(" x ")}`;
-    const qs = [...new Set([5, 13, 17, 29, ...fs])].sort((x, y) => x - y);
+    const qs = [...new Set([5, 13, 17, 29, ...fs.filter(q => q % 4 === 1)])].sort((x, y) => x - y);
     if (!qs.includes(st.q)) st.q = 5;
     $("qsel").innerHTML = qs.map(q => { const [c, d] = twoSq(q); return `<option value="${q}">${q} = (${glabel([c, d])})(${glabel([c, -d])})</option>`; }).join("");
     $("qsel").value = String(st.q);
@@ -1255,9 +1256,10 @@ body.nopanel #panel { display: none; }
     drawMain();
   }
   document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => setView(b.dataset.view));
-  $("msel").innerHTML = MS.map(m => `<option value="${m}">${m}</option>`).join("");
+  $("mlist").innerHTML = MS.map(m => `<option value="${m}">`).join("");
+  const clampM = v => Math.max(2, Math.min(10000, Math.round(+v) || 8));
   opts($("bsel"), BS, st.B);
-  $("msel").onchange = e => { st.m = +e.target.value; setup(); };
+  $("msel").onchange = e => { st.m = clampM(e.target.value); e.target.value = st.m; setup(); };
   $("bsel").onchange = e => { st.B = +e.target.value; setup(); };
   $("Ain").onchange = e => { st.A = Math.max(5, Math.min(200, Math.round(+e.target.value) || 12)); e.target.value = st.A; setup(); };
   $("bin").onchange = e => { st.bmax = Math.max(1, Math.min(20, Math.round(+e.target.value) || 4)); e.target.value = st.bmax; setup(); };
@@ -1294,7 +1296,7 @@ body.nopanel #panel { display: none; }
 
   // hash for testing / screenshots: #v=rows|3d|lat&surf=bowl&m=100&B=40&A=60&bmax=6&q=5&p=7&yaw=&pitch=&find=1&sel=a,b;a,b&panel=0&dump=1
   const H = new URLSearchParams(location.hash.slice(1));
-  if (H.has("m") && MS.includes(+H.get("m"))) st.m = +H.get("m");
+  if (H.has("m")) st.m = clampM(H.get("m"));
   if (H.has("B") && BS.includes(+H.get("B"))) { st.B = +H.get("B"); $("bsel").value = String(st.B); }
   if (H.has("A")) { st.A = Math.max(5, Math.min(200, +H.get("A") || 12)); $("Ain").value = st.A; }
   if (H.has("bmax")) { st.bmax = Math.max(1, Math.min(20, +H.get("bmax") || 4)); $("bin").value = st.bmax; }
