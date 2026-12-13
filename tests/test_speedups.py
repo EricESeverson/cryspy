@@ -73,3 +73,87 @@ def test_index_calculus_fast(step):
     for h in (67, 2, p - 1):
         x = dlog_index_calculus_fast(g, h, p, step=step)
         assert pow(g, x, p) == h
+
+
+@pytest.mark.parametrize("relations", ["random", "halves", "sieve"])
+@pytest.mark.parametrize("digits", [8, 12])
+def test_index_calculus_relation_modes(relations, digits):
+    p = next_prime(10 ** digits)
+    g = find_gen(p)
+    x = dlog_index_calculus_fast(g, 67, p, relations=relations, time_limit=15)
+    assert x is not None and pow(g, x, p) == 67
+
+
+@pytest.mark.parametrize("relations", ["halves", "sieve"])
+def test_index_calculus_new_modes_spawn_and_prime_power(relations):
+    p = 998244353          # p - 1 has a factor of 2**23
+    g = 9                  # 3 generates, 9 does not
+    h = pow(g, 12345, p)
+    x = dlog_index_calculus_fast(g, h, p, relations=relations, cores=2, time_limit=15)
+    assert x is not None and pow(g, x, p) == h
+    assert dlog_index_calculus_fast(g, 3, p, relations=relations, time_limit=15) is None
+
+
+def test_half_size_ratio():
+    from math import isqrt
+    from cryspy.speedups import _half_size_ratio
+
+    p, g = 1009, 11
+    for y in range(p - 1):
+        a = pow(g, y, p)
+        r, t = _half_size_ratio(a, p, isqrt(p))
+        assert 0 < r <= isqrt(p)
+        assert 0 < abs(t) <= isqrt(p)
+        assert (a * t - r) % p == 0
+
+
+def test_linear_sieve_agrees_with_exact_smoothness():
+    import math
+    import numpy as np
+    from cryspy.speedups import _linear_sieve_hits
+
+    primes = [2, 3, 5, 7]
+    for intercept, slope in ((6, 12), (25, 10), (17, 20), (64, 1)):
+        expected = [i for i in range(250) if is_smooth(intercept + slope * i, primes) is not None]
+        actual = _linear_sieve_hits(intercept, slope, 250, primes,
+                                     [math.log(q) for q in primes], np)
+        assert actual == expected
+
+
+@pytest.mark.parametrize("relations", ["random", "halves", "sieve"])
+def test_index_calculus_checkpoint_and_saved_table(tmp_path, monkeypatch, relations):
+    import json
+    import sqlite3
+    from cryspy import speedups
+
+    p = next_prime(10 ** 8)
+    g = find_gen(p)
+    checkpoint = tmp_path / "relations.sqlite"
+    collect = speedups._ic_batch
+
+    def interrupted(task, settings=None):
+        if task[0] > 0:
+            raise KeyboardInterrupt
+        return collect(task, settings)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(speedups, "_ic_batch", interrupted)
+        with pytest.raises(KeyboardInterrupt):
+            speedups.index_calculus_table_fast(g, p, relations=relations, tries=10,
+                                               save=checkpoint)
+    with sqlite3.connect(checkpoint) as connection:
+        assert connection.execute("SELECT number FROM batches").fetchall() == [(0,)]
+
+    messages = []
+    table = speedups.index_calculus_table_fast(g, p, relations=relations, tries=100,
+                                                save=checkpoint, time_limit=15, log=messages.append)
+    assert table is not None
+    assert any("resumed" in message for message in messages)
+    saved = json.loads((tmp_path / "relations.sqlite.table.json").read_text())
+    assert saved["mode"] == relations
+    assert {int(q): v for q, v in saved["logs"].items()} == table
+    x = speedups.dlog_from_table(g, 67, p, saved)
+    assert x is not None and pow(g, x, p) == 67
+    with pytest.raises(ValueError, match="different"):
+        speedups.index_calculus_table_fast(g, p, B=250, relations=relations,
+                                           save=checkpoint, time_limit=15)

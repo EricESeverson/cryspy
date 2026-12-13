@@ -31,15 +31,19 @@ and runs as the relations come in.
     from cryspy.speedups import factor_qs_fast
     factor_qs_fast(n, cores=8, save="relations.jsonl")
 """
+import itertools
 import json
 import math
 import os
 import random
+import sqlite3
+import tempfile
 import time
 from collections import deque
+from contextlib import closing, nullcontext
 
 from .factoring import L, MIN_B, is_smooth
-from .number_theory import (crt, factor, factorize, find_gen, gcd, is_gen,
+from .number_theory import (crt, factor, factorize, gcd, is_gen,
                             is_prime, isqrt, mult_inverse, primes_under)
 
 
@@ -391,152 +395,500 @@ def factor_qs_fast(n: int, B: int | None = None, c: float = 0.5, *,
 
 
 # ---------------------------------------------------------------------------
-# Index calculus with the quick smoothness test, and relations collected by
-# several processes.
-# ---------------------------------------------------------------------------
+# Index calculus experiments. Workers collect relations. The parent reduces
+# them over the prime powers dividing p - 1, and owns the checkpoint file.
+
 
 _I = {}
+_SIEVE_LINES = 8
 
 
-def _ic_init(g, p, primes, step="multiply"):
-    _I.update(g=g, p=p, primes=primes, product=math.prod(primes), step=step)
+def _half_size_ratio(a, p, root):
+    """Return r, t with r = a*t mod p and r, abs(t) <= floor(sqrt(p))."""
+    old_r, r, old_t, t = p, a, 0, 1
+    while r > root:
+        q, remainder = divmod(old_r, r)
+        old_r, r, old_t, t = r, remainder, t, old_t - q * t
+    return r, t
 
 
-def _ic_batch(args):
-    """Try `tries` values of y; return the (y, exponents) with g^y smooth.
+def _half_size_relation(a, y, p, root, primes, product):
+    r, t = _half_size_ratio(a, p, root)
+    numerator = is_smooth_fast(r, primes, product)
+    if numerator is None:
+        return None
+    denominator = is_smooth_fast(abs(t), primes, product)
+    if denominator is None:
+        return None
+    rhs = y - ((p - 1) // 2 if t < 0 else 0)
+    return rhs, [up - down for up, down in zip(numerator, denominator)]
 
-    step="random": a new random y each time, so one pow per try.
-    step="multiply": a random start y, then y + 1, y + 2, ..., so going
-    from g^y to g^(y+1) is one multiplication by g.
-    """
-    seed, tries = args
-    rng = random.Random(seed)
-    g, p, primes, product = _I["g"], _I["p"], _I["primes"], _I["product"]
+
+def _ic_context(g, p, primes, step, mode, sieve_size):
+    settings = {"g": g, "p": p, "primes": primes, "product": math.prod(primes),
+                "step": step, "mode": mode, "root": isqrt(p), "sieve_size": sieve_size}
+    if mode == "sieve":
+        import numpy as np
+
+        H = settings["root"] + 1
+        settings.update(np=np, H=H, J=H * H - p, log_primes=[math.log(q) for q in primes])
+    return settings
+
+
+def _ic_init(*args):
+    _I.update(_ic_context(*args))
+
+
+def _linear_sieve_hits(intercept, slope, width, primes, log_primes, np):
+    """Sieve all prime powers, then return positions that could be smooth."""
+    scores = np.zeros(width, dtype=np.float64)
+    for q, log_q in zip(primes, log_primes):
+        a, b = intercept, slope
+        while a % q == 0 and b % q == 0:
+            scores += log_q
+            a, b = a // q, b // q
+        if b % q == 0:
+            continue
+        modulus = q
+        while True:
+            first = -a * pow(b, -1, modulus) % modulus
+            if first >= width:
+                break
+            if modulus >= width:
+                # Only one candidate in this progression. Finish its valuation.
+                value = (a + b * first) // (modulus // q)
+                while value % q == 0:
+                    scores[first] += log_q
+                    value //= q
+                break
+            scores[first::modulus] += log_q
+            modulus *= q
+    targets = np.log(float(intercept) + float(slope) * np.arange(width))
+    return np.flatnonzero(scores >= targets - 1e-6).tolist()
+
+
+def _ic_sieve_batch(number, settings):
+    """The smooth products (H + a)(H + b), for a short block of rows a."""
+    H, J, size = settings["H"], settings["J"], settings["sieve_size"]
+    primes, product = settings["primes"], settings["product"]
     found = []
-    if _I["step"] == "multiply":
-        y = rng.randrange(p - 1)
-        a = pow(g, y, p)
-        for _ in range(tries):
-            e = is_smooth_fast(a, primes, product)
-            if e is not None:
-                found.append((y, e))
-            a, y = a * g % p, y + 1
-        return found
-    for _ in range(tries):
-        y = rng.randrange(p - 1)
-        e = is_smooth_fast(pow(g, y, p), primes, product)
-        if e is not None:
-            found.append((y, e))
+    start = number * _SIEVE_LINES
+    for a in range(start, min(start + _SIEVE_LINES, size)):
+        slope = H + a
+        intercept = J + a * H + a * slope
+        hits = _linear_sieve_hits(intercept, slope, size - a, primes,
+                                  settings["log_primes"], settings["np"])
+        for offset in hits:
+            exponents = is_smooth_fast(intercept + slope * offset, primes, product)
+            if exponents is not None:
+                found.append((a, a + offset, [(i, e) for i, e in enumerate(exponents) if e]))
     return found
+
+
+def _ic_batch(args, settings=None):
+    if settings is None:
+        settings = _I
+    number, seed, tries = args
+    if settings["mode"] == "sieve":
+        return _ic_sieve_batch(number, settings)
+    rng = random.Random(seed + number)
+    g, p, primes, product = (settings[key] for key in ("g", "p", "primes", "product"))
+    step, halves, root = settings["step"], settings["mode"] == "halves", settings["root"]
+    y = rng.randrange(p - 1)
+    a = pow(g, y, p)
+    found = []
+    for _ in range(tries):
+        if halves:
+            relation = _half_size_relation(a, y, p, root, primes, product)
+        else:
+            exponents = is_smooth_fast(a, primes, product)
+            relation = (y, exponents) if exponents is not None else None
+        if relation is not None:
+            found.append(relation)
+        if step == "multiply":
+            a, y = a * g % p, y + 1
+        else:
+            y = rng.randrange(p - 1)
+            a = pow(g, y, p)
+    return found
+
+
+def _add_weights(left, right, scale):
+    for column, value in right.items():
+        new = left.get(column, 0) + scale * value
+        if new:
+            left[column] = new
+        else:
+            left.pop(column, None)
+
+
+class _SieveRelations:
+    """Eliminate auxiliary logs using a signed spanning forest.
+
+    A tree edge writes one auxiliary log as +/- another plus prime logs.
+    Even cycles give equations on prime logs directly. An odd cycle gives
+    twice a root log. Keep one of these per component and subtract others
+    from it, so elimination never divides by 2, even modulo a power of 2.
+    """
+
+    def __init__(self):
+        self.parents = {}
+        self.sizes = {}
+        self.odd_cycles = {}
+
+    def _root(self, node):
+        if node not in self.parents:
+            self.sizes.setdefault(node, 1)
+            return node, 1, {}
+        parent, sign, weight = self.parents[node]
+        root, parent_sign, parent_weight = self._root(parent)
+        if parent != root:
+            weight = weight.copy()
+            _add_weights(weight, parent_weight, sign)
+            self.parents[node] = root, sign * parent_sign, weight
+        return root, sign * parent_sign, weight
+
+    def _odd_cycle(self, root, weight):
+        previous = self.odd_cycles.get(root)
+        if previous is None:
+            self.odd_cycles[root] = weight
+            return None
+        _add_weights(weight, previous, -1)
+        return weight
+
+    def add(self, a, b, exponents):
+        left, left_sign, left_weight = self._root(a)
+        right, right_sign, right_weight = self._root(b)
+        weight = dict(exponents)
+        _add_weights(weight, left_weight, -1)
+        _add_weights(weight, right_weight, -1)
+        if left == right:
+            if left_sign != right_sign:
+                return weight
+            return self._odd_cycle(left, {j: left_sign * v for j, v in weight.items()})
+
+        # Attach the smaller tree to the larger, expressing its root in
+        # terms of the surviving root. Transfer any odd cycle as well.
+        if self.sizes[left] < self.sizes[right]:
+            left, right, left_sign, right_sign = right, left, right_sign, left_sign
+        sign = -left_sign * right_sign
+        weight = {j: right_sign * v for j, v in weight.items()}
+        self.parents[right] = left, sign, weight
+        self.sizes[left] += self.sizes.pop(right)
+        odd = self.odd_cycles.pop(right, None)
+        if odd is not None:
+            _add_weights(odd, weight, -2)
+            return self._odd_cycle(left, {j: sign * v for j, v in odd.items()})
+        return None
+
+
+def _ic_normalization(g, p, primes, seed, deadline):
+    product = math.prod(primes)
+    exponents = is_smooth_fast(g, primes, product)
+    if exponents is not None:
+        return 1, exponents
+    # For a generator outside the factor base, use a known power whose
+    # smooth fraction gives a unit right-hand side modulo p - 1.
+    rng = random.Random(seed)
+    for _ in range(4096):
+        if time.monotonic() >= deadline:
+            break
+        y = rng.randrange(p - 1)
+        relation = _half_size_relation(pow(g, y, p), y, p, isqrt(p), primes, product)
+        if relation is not None and math.gcd(relation[0], p - 1) == 1:
+            return relation
+    return None
+
+
+def _ic_checkpoint(connection, config, seed):
+    """Create or validate the checkpoint and return its original seed."""
+    with connection:
+        connection.execute("BEGIN IMMEDIATE")
+        connection.execute("CREATE TABLE IF NOT EXISTS metadata (config TEXT, seed INTEGER)")
+        connection.execute("CREATE TABLE IF NOT EXISTS batches (number INTEGER PRIMARY KEY, rows TEXT)")
+        row = connection.execute("SELECT config, seed FROM metadata").fetchone()
+        encoded = json.dumps(config, sort_keys=True)
+        if row is None:
+            connection.execute("INSERT INTO metadata VALUES (?, ?)", (encoded, seed))
+            return seed
+        if row[0] != encoded:
+            raise ValueError("Checkpoint belongs to a different index-calculus problem or configuration")
+        return row[1]
+
+
+def _ic_write_table(path, document):
+    path = os.fspath(path)
+    with tempfile.NamedTemporaryFile(mode="w", dir=os.path.dirname(path) or ".",
+                                     delete=False) as target:
+        try:
+            json.dump(document, target, indent=2)
+            target.write("\n")
+            target.close()
+            os.replace(target.name, path)
+        finally:
+            if os.path.exists(target.name):
+                os.unlink(target.name)
+
+
+def _ic_collect(g, p, primes, order, config, cores, tries, step, seed, deadline,
+                started, log, connection, metrics=None):
+    from .dlog import EquationsMod
+
+    mode, width = config["mode"], config["sieve_size"]
+    count = len(primes)
+    systems = [EquationsMod(count, q, e) for q, e in order.items()]
+    forest = _SieveRelations() if mode == "sieve" else None
+    found = equations = 0
+    collection_seconds = elimination_seconds = 0.0
+    last_report = started
+
+    def report(force=False):
+        nonlocal last_report
+        now = time.monotonic()
+        if force or now - last_report >= 60:
+            last_report = now
+            pivots = min((len(system.pivots) for system in systems), default=count)
+            if metrics is not None:
+                metrics.update(relations=found, equations=equations, pivots=pivots,
+                               needed=count, collection_seconds=collection_seconds,
+                               elimination_seconds=elimination_seconds)
+            if log:
+                log(f"{found} relations, {pivots} of {count} pivots, {now - started:.1f} s")
+
+    def add(rhs, row):
+        nonlocal equations
+        equations += 1
+        for system in systems:
+            if not system.solved():
+                system.add(row, rhs)
+
+    def take(rows):
+        nonlocal found, elimination_seconds
+        tick = time.monotonic()
+        for relation in rows:
+            if time.monotonic() >= deadline or solved():
+                break
+            found += 1
+            if forest is None:
+                rhs, row = relation
+            else:
+                projected = forest.add(*relation)
+                if not projected:
+                    continue
+                rhs, row = 0, [0] * count
+                for column, coefficient in projected.items():
+                    row[column] = coefficient
+            add(rhs, row)
+        elimination_seconds += time.monotonic() - tick
+        report()
+
+    def solved():
+        return all(system.solved() for system in systems)
+
+    if forest is not None:
+        normalization = _ic_normalization(g, p, primes, seed, deadline)
+        if normalization is None:
+            if log:
+                log("No smooth normalization found for this generator and bound")
+            report(force=True)
+            return None
+        add(*normalization)
+
+    first = 0
+    if connection is not None:
+        for number, rows in connection.execute("SELECT number, rows FROM batches ORDER BY number"):
+            take(json.loads(rows))
+            first = number + 1
+            if solved() or time.monotonic() >= deadline:
+                break
+        if first and log:
+            log(f"resumed: {found} relations from {first} batches")
+
+    def batches():
+        numbers = (itertools.count(first) if forest is None
+                   else range(first, (width + _SIEVE_LINES - 1) // _SIEVE_LINES))
+        return ((number, seed, tries) for number in numbers)
+
+    def keep(task, rows):
+        if connection is not None:
+            with connection:
+                cursor = connection.execute("INSERT OR IGNORE INTO batches VALUES (?, ?)",
+                                            (task[0], json.dumps(rows, separators=(",", ":"))))
+                if not cursor.rowcount:
+                    stored, = connection.execute("SELECT rows FROM batches WHERE number = ?",
+                                                 (task[0],)).fetchone()
+                    rows = json.loads(stored)
+        take(rows)
+
+    if not solved() and time.monotonic() < deadline:
+        init_args = (g, p, primes, step, mode, width)
+        tasks = batches()
+        if cores <= 1:
+            settings = _ic_context(*init_args)
+            for task in tasks:
+                tick = time.monotonic()
+                rows = _ic_batch(task, settings)
+                collection_seconds += time.monotonic() - tick
+                keep(task, rows)
+                if solved() or time.monotonic() >= deadline:
+                    break
+        else:
+            import multiprocessing as mp
+
+            with mp.get_context("spawn").Pool(cores, _ic_init, init_args) as pool:
+                pending = deque()
+                while not solved() and time.monotonic() < deadline:
+                    for task in itertools.islice(tasks, 2 * cores - len(pending)):
+                        pending.append((task, pool.apply_async(_ic_batch, (task,))))
+                    if not pending:
+                        break
+                    task, result = pending[0]
+                    tick = time.monotonic()
+                    try:
+                        rows = result.get(timeout=max(0, min(1, deadline - tick)))
+                    except mp.TimeoutError:
+                        collection_seconds += time.monotonic() - tick
+                        report()
+                    else:
+                        collection_seconds += time.monotonic() - tick
+                        pending.popleft()
+                        keep(task, rows)
+
+    report(force=True)
+    if not solved():
+        if forest is not None and time.monotonic() < deadline and log:
+            log(f"Sieve exhausted at S={width}. Try a larger sieve_size or a different B.")
+        return None
+    answers = [system.answer() for system in systems]
+    table = {q: crt(*((answer[i], system.m) for answer, system in zip(answers, systems)))[0]
+             for i, q in enumerate(primes)}
+    if any(pow(g, x, p) != q for q, x in table.items()):
+        raise ArithmeticError("Index-calculus relations produced an invalid log table")
+    return table
 
 
 def index_calculus_table_fast(g: int, p: int, B: int | None = None, c: float = 0.5,
                               cores: int = 1, tries: int = 20000, step: str = "multiply",
-                              time_limit: float | None = None, log=None) -> dict[int, int] | None:
-    """index_calculus_table, with is_smooth_fast and several processes.
+                              time_limit: float | None = None, log=None, *,
+                              relations: str = "random", sieve_size: int | None = None,
+                              save=None, table_path=None, metrics=None) -> dict[int, int] | None:
+    """Build a factor-base log table for a generator of the prime field.
 
-    Args:
-        g: a generator mod p
-        p: prime modulus
-        B: the smoothness bound; by default L(p)^c
-        c: the exponent for the default B
-        cores: processes collecting relations
-        tries: values of y per batch
-        step: "multiply" (y, y + 1, ...) or "random" (a new random y each try)
-        time_limit: give up (returning None) after this many seconds
-        log: a function to call with progress lines
+    "random" samples powers of g, "halves" tests their smooth fractions, and
+    "sieve" uses a NumPy line sieve on products of values near sqrt(p).
+    cores controls the number of collection processes. sieve_size controls
+    the number of offsets used by the sieve. A finite sieve can exhaust its
+    search region before solving the table.
 
-    Returns:
-        {prime: log_g(prime) mod p - 1}, or None if time ran out
+    Supply save for a resumable SQLite relation file. Its matching g, p, B,
+    mode, and sieve range identify a run. A solved table is written to
+    table_path, or alongside save as "<save>.table.json". log receives
+    progress lines, and metrics can receive the final counters and timings.
+    Return None on the time limit, sieve exhaustion, or failed normalization.
     """
-    from .dlog import EquationsMod
+    if relations not in ("random", "halves", "sieve"):
+        raise ValueError("relations must be random, halves, or sieve")
+    if step not in ("multiply", "random"):
+        raise ValueError("step must be multiply or random")
+    if tries <= 0 or (sieve_size is not None and sieve_size <= 0):
+        raise ValueError("tries and sieve_size must be positive")
+    started = time.monotonic()
+    deadline = started + time_limit if time_limit is not None else math.inf
+    if deadline <= started:
+        return None
     if B is None:
         B = int(L(p) ** c)
     primes = [q for q in primes_under(max(B, 10)) if q < p]
-    systems = [EquationsMod(len(primes), q, e) for q, e in factorize(p - 1).items()]
-    t0, found, said = time.time(), 0, 0.0
+    if relations == "sieve":
+        width = min(p - isqrt(p) - 1, sieve_size or max(4096, 16 * len(primes)))
+    else:
+        width = None
+    g %= p
+    config = {"version": 1, "g": g, "p": p, "B": B, "mode": relations, "sieve_size": width}
+    seed = random.randrange(1 << 60)
+    order = factorize(p - 1)
+    if metrics is not None:
+        metrics.update(B=B, sieve_size=width)
+    with closing(sqlite3.connect(save)) if save is not None else nullcontext() as connection:
+        if connection is not None:
+            seed = _ic_checkpoint(connection, config, seed)
+        table = _ic_collect(g, p, primes, order, config, cores, tries, step, seed,
+                            deadline, started, log, connection, metrics)
+    if table is not None and (table_path is not None or save is not None):
+        path = table_path if table_path is not None else f"{os.fspath(save)}.table.json"
+        _ic_write_table(path, {**config, "seconds": time.monotonic() - started, "logs": table})
+    return table
 
-    def take(rels):
-        nonlocal found, said
-        for y, e in rels:
-            found += 1
-            for s in systems:
-                if not s.solved():
-                    s.add(e, y)
-        if log and time.time() - said > 60:
-            said = time.time()
-            log(f"{found} relations, {min(len(s.pivots) for s in systems)} of "
-                f"{len(primes)} pivots, {time.time() - t0:.0f} s")
-        if time_limit and time.time() - t0 > time_limit:
-            raise TimeoutError
-        return all(s.solved() for s in systems)
 
-    seeds = (random.randrange(1 << 60) for _ in iter(int, 1))
-    try:
-        if cores <= 1:
-            _ic_init(g, p, primes, step)
-            while not take(_ic_batch((next(seeds), tries))):
-                pass
-        else:
-            import multiprocessing as mp
-            with mp.get_context("spawn").Pool(cores, _ic_init, (g, p, primes, step)) as pool:
-                for rels in pool.imap_unordered(_ic_batch, ((next(seeds), tries) for _ in range(10 ** 9))):
-                    if take(rels):
-                        pool.terminate()
-                        break
-    except TimeoutError:
+def index_calculus_descent_fast(g: int, h: int, p: int, table: dict[int, int], *,
+                                time_limit: float | None = None) -> int | None:
+    """Get a log from a factor-base table using the fast smoothness test."""
+    h %= p
+    if h == 0:
         return None
-    logs = [s.answer() for s in systems]
-    return {q: crt(*((answer[i], s.m) for answer, s in zip(logs, systems)))[0]
-            for i, q in enumerate(primes)}
-
-
-def index_calculus_descent_fast(g: int, h: int, p: int, table: dict[int, int]) -> int:
-    """index_calculus_descent, with is_smooth_fast."""
+    if h == 1:
+        return 0
+    if h in table:
+        return table[h]
     primes = sorted(table)
     product = math.prod(primes)
-    while True:
-        j = random.randrange(p - 1)
+    deadline = time.monotonic() + time_limit if time_limit is not None else math.inf
+    j = 0
+    while time.monotonic() < deadline:
         e = is_smooth_fast(h * pow(g, -j, p) % p, primes, product)
         if e is not None:
             return (sum(a * table[q] for a, q in zip(e, primes)) + j) % (p - 1)
+        j = random.randrange(p - 1)
+    return None
+
+
+def dlog_from_table(g, h, p, table, *, time_limit=None):
+    """Use a plain log table, or the document loaded from a saved table JSON."""
+    if "logs" in table:
+        if table["p"] != p or table["g"] != g % p:
+            raise ValueError("The saved table uses a different generator or modulus")
+        table = table["logs"]
+    logs = {int(q): int(x) for q, x in table.items()}
+    return index_calculus_descent_fast(g, h, p, logs, time_limit=time_limit)
 
 
 def dlog_index_calculus_fast(g: int, h: int, p: int, B: int | None = None,
                              c: float = 0.5, cores: int = 1, step: str = "multiply",
-                             time_limit: float | None = None, log=None) -> int | None:
-    """dlog_index_calculus, with the table built by index_calculus_table_fast.
+                             time_limit: float | None = None, log=None, *,
+                             relations: str = "random", sieve_size: int | None = None,
+                             save=None, table_path=None) -> int | None:
+    """Solve g**x = h mod p with a selectable index-calculus collector.
 
-    Args:
-        g: log base
-        h: log value
-        p: prime modulus
-        B: the smoothness bound; by default L(p)^c
-        c: the exponent for the default B
-        cores: processes collecting relations
-        step: how to choose y, see index_calculus_table_fast
-        time_limit: give up (returning None) after this many seconds of
-            collecting relations
-        log: a function to call with progress lines
-
-    Returns:
-        x with g^x = h mod p, or None if h is not a power of g or time ran out
+    See index_calculus_table_fast for the collection options. If g is not
+    a generator, build the table for a generator and solve for x afterwards.
     """
     from .dlog import dlog_slow
-    h %= p
-    if h == 0:
+
+    started = time.monotonic()
+    deadline = started + time_limit if time_limit is not None else math.inf
+    g, h = g % p, h % p
+    if not g or not h:
         return None
+    if g == 1:
+        return 0 if h == 1 else None
     if p < 20:
         return dlog_slow(g, h, p)
-    r = g if is_gen(g, p) else find_gen(p)
-    table = index_calculus_table_fast(r, p, B, c, cores, step=step,
-                                      time_limit=time_limit, log=log)
+    order = factorize(p - 1)
+    r = g
+    if not is_gen(g, p, order):
+        r = next(candidate for candidate in range(2, p) if is_gen(candidate, p, order))
+    table = index_calculus_table_fast(
+        r, p, B, c, cores, step=step, time_limit=deadline - time.monotonic(), log=log,
+        relations=relations, sieve_size=sieve_size, save=save, table_path=table_path,
+    )
     if table is None:
         return None
-    log_h = index_calculus_descent_fast(r, h, p, table)
-    if r == g:
+    log_h = index_calculus_descent_fast(r, h, p, table, time_limit=deadline - time.monotonic())
+    if r == g or log_h is None:
         return log_h
-    log_g = index_calculus_descent_fast(r, g, p, table)
+    log_g = index_calculus_descent_fast(r, g, p, table, time_limit=deadline - time.monotonic())
+    if log_g is None:
+        return None
     n = p - 1
     d = gcd(log_g, n)
     if log_h % d != 0:
