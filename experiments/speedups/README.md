@@ -87,3 +87,12 @@ The benchmark runs one trial at a time and reports the median and range of
 verified timings. It saves trial logs under `trials/` and every completed
 log table under `tables/`. Repeating the same command reuses completed
 trials. Use `--output` for an independent run.
+
+Try the modes on open Walk dlogs through the existing bounty runner:
+
+```sh
+PYTHONPATH=. python -B experiments/speedups/run_bounty_fast.py --only dlog \
+    --dlog-relations sieve --min-digits 26 --max-digits 26 --cores 1 --rounds 1 --limit 180
+```
+
+The bounty runner keeps a separate checkpoint for each collector and bound.
