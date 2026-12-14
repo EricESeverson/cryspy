@@ -231,5 +231,22 @@ def test_field_cases_up_to_256():
 def test_time_irreducibility_checks_both_methods():
     from cryspy.finite_field.scaling import time_irreducibility
     records = time_irreducibility(["is_irreducible_slow", "is_irreducible"], [(3, 2)], limit=2)
-    assert len(records) == 4                     # 2 methods x 2 inputs
-    assert all(r["seconds"] is not None and r["q"] == 9 for r in records)
+    assert len(records) == 6                     # 2 methods x 3 inputs
+    assert all(isinstance(r["seconds"], float) and r["q"] == 9 for r in records)
+
+
+@pytest.mark.parametrize("p, n", [(2, 2), (2, 3), (2, 8), (2, 32), (3, 4), (5, 3)])
+def test_irreducibility_inputs(p, n):
+    from cryspy.finite_field.scaling import irreducibility_inputs
+    inputs = irreducibility_inputs(p, n)
+    assert [label for label, _, _ in inputs] == ["irreducible", "x^n", "product"]
+    for label, f, expected in inputs:
+        assert f.deg() == n
+        assert f.is_irreducible(p) == expected
+    product = inputs[2][1]
+    assert product.coeffs[0] % p != 0            # no factor x, unlike x^n
+
+
+def test_degree_cases():
+    from cryspy.finite_field.scaling import degree_cases
+    assert degree_cases(2, 2, 5) == [(2, 2), (2, 3), (2, 4), (2, 5)]

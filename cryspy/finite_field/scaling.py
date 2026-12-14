@@ -155,13 +155,26 @@ def compare_irreducibility(names, limit):
 # python -m cryspy.finite_field.plotting).
 # ---------------------------------------------------------------------------
 
-def first_irreducible(p, n):
+def first_irreducible(p, n, avoid=None):
     """The first monic irreducible degree-n polynomial over F_p, counting
-    through the lower coefficients, so every run uses the same one."""
+    through the lower coefficients, so every run uses the same one. The
+    constant term starts at 1, so degree 1 gives x + 1 rather than x.
+    Polynomials equal to `avoid` are passed over; returns None if none is left."""
     for low in product(range(p), repeat=n):
-        f = Polynomial(list(reversed(low)) + [1])
-        if f.is_irreducible(p):
+        coeffs = list(reversed(low))
+        if coeffs[0] == 0:
+            continue
+        f = Polynomial(coeffs + [1])
+        if (avoid is None or f.coeffs != avoid.coeffs) and f.is_irreducible(p):
             return f
+
+
+def known_irreducible(p, n):
+    """A fixed irreducible degree-n polynomial over F_p: from the table above
+    when p = 2, otherwise first_irreducible(p, n)."""
+    if p == 2 and n in IRREDUCIBLE_OVER_F2:
+        return polynomial_from_exponents(IRREDUCIBLE_OVER_F2[n])
+    return first_irreducible(p, n)
 
 
 def field_cases(max_size=256, primes=None):
@@ -178,53 +191,125 @@ def field_cases(max_size=256, primes=None):
     return sorted(cases, key=lambda case: case[0] ** case[1])
 
 
-def time_irreducibility(names, cases, limit, repeats=3):
+def degree_cases(p=2, min_degree=2, max_degree=32):
+    """(p, n) for one fixed base prime p and n = min_degree, ..., max_degree."""
+    return [(p, n) for n in range(min_degree, max_degree + 1)]
+
+
+INPUTS = ["irreducible", "x^n", "product"]
+
+
+def irreducibility_inputs(p, n):
+    """The three degree-n inputs over F_p, as (label, polynomial, expected):
+
+    irreducible  a known irreducible polynomial;
+    x^n          reducible, and trial division finds the factor x at once;
+    product      reducible: two different known irreducibles of degrees
+                 floor(n/2) and ceil(n/2) multiplied, so trial division has to
+                 search up to degree floor(n/2) before it finds a factor.
+    """
+    low, high = n // 2, n - n // 2
+    g = known_irreducible(p, low)
+    if low == high:
+        # two different factors, so the product is not a square; over F_2 the
+        # only degree-1 choice without the factor x is x + 1, so n = 2 gives (x + 1)^2
+        h = first_irreducible(p, high, avoid=g) or g
+    else:
+        h = known_irreducible(p, high)
+    return [
+        ("irreducible", known_irreducible(p, n), True),
+        ("x^n", Polynomial([0] * n + [1]), False),
+        ("product", g.multiply(h, p), False),
+    ]
+
+
+def time_per_call(call, limit, repeats=5, target=0.005, max_batch=10_000):
+    """Median seconds per call of call(), over `repeats` timed samples.
+
+    A fast call is timed in batches: one sample is `batch` calls in a row,
+    with batch chosen so that a sample takes about `target` seconds, and the
+    sample time is divided by batch. Returns (seconds_per_call, batch), or
+    (None, 1) if a single sample ran past the limit.
+    """
+    first = timed(call, limit)
+    if first is None:
+        return None, 1
+    batch = 1 if first >= target else min(max_batch, max(1, round(target / max(first, 1e-7))))
+
+    def run_batch():
+        for _ in range(batch):
+            call()
+
+    samples = []
+    for _ in range(repeats):
+        seconds = timed(run_batch, limit)
+        if seconds is None:
+            return None, batch
+        samples.append(seconds / batch)
+    return median(samples), batch
+
+
+def time_irreducibility(names, cases, limit, repeats=5, skip_after_timeout=False):
     """Check and time Polynomial methods on the same inputs for each (p, n).
 
-    Inputs: a known irreducible polynomial and the reducible x^n. Returns one
-    dict per (method, input, p, n) with keys method, input, p, n, q,
-    polynomial and seconds (the median of `repeats` runs, or None if a run
-    went past the limit).
+    Inputs come from irreducibility_inputs and are built before any timing.
+    Returns one dict per (method, input, p, n) with keys method, input, p, n,
+    q, polynomial, batch and seconds: the median time per call, None if a
+    run went past the limit, or "skipped". With skip_after_timeout (used for
+    the fixed-p mode, where cases grow), a method that timed out on an input
+    is skipped for that input in every later case.
     """
     methods = {name: getattr(Polynomial, name) for name in names}
+    timed_out = set()
     records = []
     for p, n in cases:
-        inputs = (
-            ("irreducible", first_irreducible(p, n), True),
-            ("reducible", Polynomial([0] * n + [1]), False),
-        )
-        for label, f, expected in inputs:
+        for label, f, expected in irreducibility_inputs(p, n):
             for name, method in methods.items():
-                samples = []
-                for _ in range(repeats):
-                    answers = []
-                    seconds = timed(lambda: answers.append(method(f, p)), limit)
-                    if seconds is None:
-                        samples = None
-                        break
-                    if answers[0] != expected:
-                        raise ValueError(
-                            f"{name} returned {answers[0]!r} for {f} over F_{p}; "
-                            f"expected {expected}"
-                        )
-                    samples.append(seconds)
-                records.append({
-                    "method": name, "input": label, "p": p, "n": n, "q": p ** n,
-                    "polynomial": str(f),
-                    "seconds": None if samples is None else median(samples),
-                })
+                record = {"method": name, "input": label, "p": p, "n": n, "q": p ** n,
+                          "polynomial": str(f), "batch": 1}
+                records.append(record)
+                if (name, label) in timed_out:
+                    record["seconds"] = "skipped"
+                    continue
+                answer = method(f, p)
+                if answer != expected:
+                    raise ValueError(
+                        f"{name} returned {answer!r} for {f} over F_{p}; expected {expected}"
+                    )
+                seconds, batch = time_per_call(lambda: method(f, p), limit, repeats)
+                record["seconds"], record["batch"] = seconds, batch
+                if seconds is None and skip_after_timeout:
+                    timed_out.add((name, label))
     return records
 
 
 def print_irreducibility_table(records, limit):
+    """One row per (field, input), one column per method, then the ratio of
+    the first method's time to the second's (above 1: the second is faster)."""
     names = list(dict.fromkeys(r["method"] for r in records))
-    print(f"{'q':>5} {'p':>3} {'n':>2}  {'input':<12} " + "  ".join(f"{name:>20}" for name in names))
     rows = {}
     for r in records:
         rows.setdefault((r["q"], r["p"], r["n"], r["input"]), {})[r["method"]] = r["seconds"]
-    for (q, p, n, label), times in rows.items():
-        cells = "  ".join(f"{show(times[name], limit):>20}" for name in names)
-        print(f"{q:>5} {p:>3} {n:>2}  {label:<12} {cells}")
+
+    def cell(seconds):
+        return "" if seconds == "skipped" else show(seconds, limit)
+
+    header = f"{'q':>12} {'p':>3} {'n':>3}  {'input':<12} " + "  ".join(f"{name:>20}" for name in names)
+    if len(names) == 2:
+        header += f"  {names[0] + ' / ' + names[1]:>40}"
+    print(header)
+    for (q, p, n, label), times in sorted(rows.items(), key=lambda item: (item[0][0], INPUTS.index(item[0][3]))):
+        line = f"{q:>12} {p:>3} {n:>3}  {label:<12} " + "  ".join(f"{cell(times[name]):>20}" for name in names)
+        if len(names) == 2:
+            a, b = times[names[0]], times[names[1]]
+            if isinstance(a, float) and isinstance(b, float):
+                ratio = f"{a / b:.2f}"
+            elif a is None and isinstance(b, float):
+                ratio = f"> {limit / b:.0f}"     # the first method ran past the limit
+            else:
+                ratio = ""
+            line += f"  {ratio:>40}"
+        print(line, flush=True)
 
 
 def main():
