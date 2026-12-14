@@ -1,0 +1,801 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PRNG Explorer v1</title>
+<style>
+:root {
+  --bg: #fafaf7; --panel: #ffffff; --ink: #1d1d1f; --muted: #6b6b70; --line: #d9d9de;
+  --new: #c0392b; --dot: 30, 90, 160; --dotB: 200, 110, 20; --good: #1e8449; --bad: #c0392b;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 18px; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+#toolbar { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+#toolbar .title { font-weight: 700; margin-right: 8px; }
+#toolbar .ver { color: var(--muted); font-weight: 400; font-size: 14px; }
+button { font: inherit; font-size: 16px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px;
+  background: #fff; cursor: pointer; }
+button:hover { background: #f0f0f3; }
+button.on { background: #1d1d1f; color: #fff; border-color: #1d1d1f; }
+.seg { display: inline-flex; }
+.seg button { border-radius: 0; margin-left: -1px; }
+.seg button:first-child { border-radius: 8px 0 0 8px; margin-left: 0; }
+.seg button:last-child { border-radius: 0 8px 8px 0; }
+.sep { width: 1px; height: 28px; background: var(--line); margin: 0 4px; }
+.spacer { flex: 1; }
+#toolbar input[type=number] { width: 100px; font: inherit; font-size: 16px; padding: 5px; border: 1px solid var(--line); border-radius: 6px; }
+#toolbar label { font-size: 15px; color: var(--muted); }
+.pop { position: relative; }
+.pop > .panel { display: none; position: absolute; right: 0; top: 42px; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 10px; padding: 14px 18px; box-shadow: 0 8px 24px rgba(0,0,0,.12); width: 520px; max-width: 92vw;
+  font-size: 16px; line-height: 1.45; }
+.pop.open > .panel { display: block; }
+main { padding: 16px; max-width: 1500px; margin: 0 auto; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+.card h3 { margin: 0 0 8px; font-size: 19px; }
+.row { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.gencard { width: 330px; flex: 0 0 330px; }
+.gencard select { font: inherit; font-size: 17px; padding: 5px; width: 100%; border: 1px solid var(--line); border-radius: 6px; }
+.gencard label { display: block; margin: 10px 0 3px; color: var(--muted); font-size: 14px; }
+.gencard input { width: 100%; font-family: ui-monospace, Menlo, monospace; font-size: 15px; padding: 6px;
+  border: 1px solid var(--line); border-radius: 6px; }
+.gencard .blurb { color: var(--muted); font-size: 15px; line-height: 1.4; margin-top: 10px; }
+.gencard .phelp { color: var(--muted); font-size: 13px; margin-top: 2px; }
+.gencard .presets { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.gencard .presets button { font-size: 14px; padding: 3px 8px; }
+.err { color: var(--bad); font-size: 15px; min-height: 1em; margin-top: 8px; }
+.view { flex: 1 1 520px; min-width: 0; }
+.viewbox { position: relative; }
+canvas.plot { display: block; background: #fff; border: 1px solid var(--line); border-radius: 10px; touch-action: none; }
+.hint { color: var(--muted); font-size: 13px; margin-top: 4px; }
+.seqbox { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px; overflow-y: auto;
+  font-family: ui-monospace, Menlo, monospace; font-size: 15px; line-height: 1.7; }
+.seqbox span { display: inline-block; padding: 0 5px; margin: 0 2px 2px 0; border-radius: 4px; background: #f3f3f5; }
+.seqbox.bits span { padding: 0 1px; margin: 0; background: none; }
+.seqbox span.newest { background: var(--new); color: #fff; }
+.seqbox .more { color: var(--muted); font-family: inherit; background: none; }
+.status { font-size: 17px; margin: 0 0 8px; }
+.status b { font-variant-numeric: tabular-nums; }
+.stats { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px; }
+.stats .card { flex: 1 1 300px; min-width: 280px; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 16px; }
+.kv .k { color: var(--muted); }
+.kv .v { font-variant-numeric: tabular-nums; }
+.small { font-size: 13px; color: var(--muted); line-height: 1.4; margin-top: 8px; }
+canvas.chart { display: block; width: 100%; height: 180px; }
+#compare .side { flex: 1 1 600px; min-width: 0; }
+#compare .side .row { flex-wrap: nowrap; }
+#compare .gencard { width: 260px; flex: 0 0 260px; }
+table.cmp { border-collapse: collapse; font-size: 16px; width: 100%; }
+table.cmp th, table.cmp td { border-bottom: 1px solid var(--line); padding: 6px 10px; text-align: left; }
+table.cmp td { font-variant-numeric: tabular-nums; }
+table.cmp th { color: var(--muted); font-weight: 600; }
+.tagA { color: rgb(var(--dot)); font-weight: 700; } .tagB { color: rgb(var(--dotB)); font-weight: 700; }
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<div id="toolbar">
+  <span class="title">PRNG Explorer <span class="ver" id="ver">v1</span></span>
+  <span class="seg"><button id="tabExplore" class="on">Explore</button><button id="tabCompare">Compare</button></span>
+  <span class="sep"></span>
+  <button id="bNext">Next</button>
+  <button id="bNext10">Next 10</button>
+  <button id="bAll">Whole sequence</button>
+  <button id="bReset">Reset</button>
+  <label for="len">Length</label><input type="number" id="len" value="1000" min="1" max="200000" step="1">
+  <span class="sep"></span>
+  <span class="seg"><button data-view="seq" class="on">Sequence</button><button data-view="2d">2D</button><button data-view="3d">3D</button></span>
+  <span class="spacer"></span>
+  <span class="pop" id="aboutPop"><button id="aboutBtn">About</button>
+    <div class="panel">
+      <p style="margin-top:0"><b>What this runs.</b> Each generator is a line-for-line JavaScript port of the
+      matching function in <span class="mono">cryspy/prng.py</span> on this branch: same parameters, same seeding,
+      same bit packing, so the same inputs give the same list of numbers (checked against the Python for every
+      default setting). Nothing here is simulated.</p>
+      <p><b>Natural format vs. plots.</b> The Sequence view shows each generator's own output (integers mod m,
+      32-bit words, or packed bits). The 2D and 3D plots and the histogram divide every output by its range
+      (m for the LCG, 2<sup>32</sup> for Mersenne Twister and ChaCha20, 2<sup>bits per value</sup> for the
+      others), so every generator lands in the unit square or cube.</p>
+      <p><b>Statistics</b> follow <span class="mono">cryspy/sequence_analysis.py</span>: empirical Shannon
+      entropy of the raw outputs, <span class="mono">find_period</span> (looks only at outputs), and
+      autocorrelation of the centered outputs. The dashed band on the autocorrelation chart is
+      &plusmn;2/&radic;n, roughly where an ideal random sequence's values would fall.</p>
+      <p style="margin-bottom:0"><b>Plots:</b> scroll to zoom, drag to pan (2D) or rotate (3D), double-click to reset.</p>
+    </div>
+  </span>
+</div>
+
+<main>
+  <!-- Explore -->
+  <section id="explore">
+    <div class="row">
+      <div class="card gencard" id="genA"></div>
+      <div class="view">
+        <div class="status" id="statusA"></div>
+        <div class="viewbox" id="viewA"></div>
+      </div>
+    </div>
+    <div class="stats" id="statsA"></div>
+  </section>
+
+  <!-- Compare -->
+  <section id="compare" class="hidden">
+    <div class="row">
+      <div class="side">
+        <div class="row"><div class="card gencard" id="genC1"></div>
+          <div class="view"><div class="status" id="statusC1"></div><div class="viewbox" id="viewC1"></div></div></div>
+      </div>
+      <div class="side">
+        <div class="row"><div class="card gencard" id="genC2"></div>
+          <div class="view"><div class="status" id="statusC2"></div><div class="viewbox" id="viewC2"></div></div></div>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="card" style="flex: 1 1 520px"><h3>Side by side</h3><table class="cmp" id="cmpTable"></table>
+        <div class="small">Both sequences always have the same number of outputs. Entropy depends on the range:
+        compare each one to its own maximum.</div></div>
+      <div class="card"><h3>Frequency distribution</h3><canvas class="chart" id="cmpHist"></canvas>
+        <div class="small">Outputs divided by their range, in 32 bins (or one bin per value for small ranges).</div></div>
+      <div class="card"><h3>Autocorrelation, lags 1 to 50</h3><canvas class="chart" id="cmpAuto"></canvas>
+        <div class="small">Dashed band: &plusmn;2/&radic;n.</div></div>
+    </div>
+  </section>
+</main>
+
+<!-- ============================================================
+     Core: generators and statistics. No DOM; tested outside the browser.
+     ============================================================ -->
+<script id="core">
+"use strict";
+const MASK32 = 0xFFFFFFFFn;
+
+function parseBig(text, name) {
+  const t = String(text).trim().replace(/_/g, "");
+  if (!/^-?(0x[0-9a-fA-F]+|0b[01]+|\d+)$/.test(t)) throw new Error(name + " must be an integer");
+  return t.startsWith("-") ? -BigInt(t.slice(1)) : BigInt(t);
+}
+function parseSmall(text, name, lo, hi) {
+  const v = parseBig(text, name);
+  if (v < BigInt(lo) || v > BigInt(hi)) throw new Error(name + " must be between " + lo + " and " + hi);
+  return Number(v);
+}
+
+/* Bit-at-a-time generators pack bits_per_value bits per output, most significant first (prng._pack_bits). */
+function packer(nextBit, bpv) {
+  return () => { let v = 0; for (let i = 0; i < bpv; i++) v = 2 * v + nextBit(); return v; };
+}
+
+// ---------------- LCG: x -> (a x + c) mod m, output x ----------------
+function makeLCG(p) {
+  const seed = parseBig(p.seed, "seed"), a = parseBig(p.a, "a"), c = parseBig(p.c, "c"), m = parseBig(p.m, "m");
+  if (m <= 0n) throw new Error("m must be positive");
+  if (m > 2n ** 53n) throw new Error("m must be at most 2^53 in this page");
+  if (seed < 0n || seed >= m) throw new Error("seed must satisfy 0 <= seed < m");
+  let x = seed;
+  return { range: Number(m), next() { x = ((a * x + c) % m + m) % m; return Number(x); } };
+}
+
+// ---------------- LFSR (Fibonacci), output lowest bit ----------------
+function makeLFSR(p) {
+  const width = parseSmall(p.width, "width", 1, 256);
+  const seed = parseBig(p.seed, "seed");
+  const taps = String(p.taps).split(/[\s,]+/).filter(s => s).map(s => parseSmall(s, "each tap", 1, width));
+  const bpv = parseSmall(p.bpv, "bits per value", 1, 32);
+  if (!(seed > 0n && seed < 2n ** BigInt(width))) throw new Error("seed must satisfy 0 < seed < 2^width");
+  if (!taps.includes(width)) throw new Error("taps must include width");
+  const W = BigInt(width), shifts = taps.map(t => BigInt(width - t));
+  let state = seed;
+  function nextBit() {
+    const out = Number(state & 1n);
+    let fb = 0n;
+    for (const s of shifts) fb ^= (state >> s) & 1n;
+    state = (state >> 1n) | (fb << (W - 1n));
+    return out;
+  }
+  return { range: 2 ** bpv, bpv, next: packer(nextBit, bpv) };
+}
+
+// ---------------- Mersenne Twister MT19937, init_genrand seeding ----------------
+function makeMT(p) {
+  const seed = parseBig(p.seed, "seed");
+  if (seed < 0n || seed >= 2n ** 32n) throw new Error("seed must satisfy 0 <= seed < 2^32");
+  const mt = new Uint32Array(624);
+  mt[0] = Number(seed);
+  for (let i = 1; i < 624; i++) {
+    const prev = mt[i - 1];
+    mt[i] = (Math.imul(1812433253, (prev ^ (prev >>> 30)) >>> 0) + i) >>> 0;
+  }
+  let index = 624;
+  return { range: 2 ** 32, next() {
+    if (index === 624) {
+      for (let i = 0; i < 624; i++) {
+        const y = ((mt[i] & 0x80000000) | (mt[(i + 1) % 624] & 0x7FFFFFFF)) >>> 0;
+        let v = (mt[(i + 397) % 624] ^ (y >>> 1)) >>> 0;
+        if (y & 1) v = (v ^ 0x9908B0DF) >>> 0;
+        mt[i] = v;
+      }
+      index = 0;
+    }
+    let y = mt[index++];
+    y = (y ^ (y >>> 11)) >>> 0;
+    y = (y ^ ((y << 7) & 0x9D2C5680)) >>> 0;
+    y = (y ^ ((y << 15) & 0xEFC60000)) >>> 0;
+    y = (y ^ (y >>> 18)) >>> 0;
+    return y;
+  } };
+}
+
+// ---------------- Blum Blum Shub: x -> x^2 mod pq, output lowest bit ----------------
+function makeBBS(p) {
+  const seed = parseBig(p.seed, "seed"), P = parseBig(p.p, "p"), Q = parseBig(p.q, "q");
+  const bpv = parseSmall(p.bpv, "bits per value", 1, 32);
+  if (P % 4n !== 3n || Q % 4n !== 3n) throw new Error("p and q must both be 3 mod 4");
+  if (P === Q) throw new Error("p and q must be different");
+  const M = P * Q;
+  if (!(seed > 1n && seed < M) || seed % P === 0n || seed % Q === 0n)
+    throw new Error("seed must satisfy 1 < seed < p*q, coprime to p*q");
+  let x = seed * seed % M;
+  function nextBit() { x = x * x % M; return Number(x & 1n); }
+  return { range: 2 ** bpv, bpv, next: packer(nextBit, bpv) };
+}
+
+// ---------------- SHA-256 (FIPS 180-4), for the hash-based generator ----------------
+const SHA_K = new Uint32Array([
+  0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+  0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+  0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+  0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+  0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+  0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+  0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+  0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
+function sha256(bytes) {
+  const len = bytes.length, total = Math.ceil((len + 9) / 64) * 64;
+  const m = new Uint8Array(total); m.set(bytes); m[len] = 0x80;
+  const bitLen = len * 8;
+  for (let i = 0; i < 4; i++) m[total - 1 - i] = (bitLen >>> (8 * i)) & 0xff;
+  const H = new Uint32Array([0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19]);
+  const w = new Uint32Array(64);
+  const rotr = (x, k) => (x >>> k) | (x << (32 - k));
+  for (let off = 0; off < total; off += 64) {
+    for (let i = 0; i < 16; i++)
+      w[i] = (m[off + 4*i] << 24) | (m[off + 4*i + 1] << 16) | (m[off + 4*i + 2] << 8) | m[off + 4*i + 3];
+    for (let i = 16; i < 64; i++) {
+      const s0 = rotr(w[i-15], 7) ^ rotr(w[i-15], 18) ^ (w[i-15] >>> 3);
+      const s1 = rotr(w[i-2], 17) ^ rotr(w[i-2], 19) ^ (w[i-2] >>> 10);
+      w[i] = (w[i-16] + s0 + w[i-7] + s1) | 0;
+    }
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+      const ch = (e & f) ^ (~e & g);
+      const t1 = (h + S1 + ch + SHA_K[i] + w[i]) | 0;
+      const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const t2 = (S0 + maj) | 0;
+      h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+    }
+    H[0] += a; H[1] += b; H[2] += c; H[3] += d; H[4] += e; H[5] += f; H[6] += g; H[7] += h;
+  }
+  const out = new Uint8Array(32);
+  for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) out[4*i + j] = (H[i] >>> (24 - 8*j)) & 0xff;
+  return out;
+}
+
+// ---------------- Hash-based: block i = SHA-256(seed || i), 8 bytes each, big-endian ----------------
+function makeHash(p) {
+  const seed = parseBig(p.seed, "seed");
+  const bpv = parseSmall(p.bpv, "bits per value", 1, 32);
+  if (seed < 0n || seed >= 2n ** 64n) throw new Error("seed must satisfy 0 <= seed < 2^64");
+  let counter = 0n, bits = [], pos = 0;
+  function refill() {
+    const data = new Uint8Array(16);
+    for (let i = 0; i < 8; i++) {
+      data[7 - i] = Number((seed >> BigInt(8 * i)) & 0xffn);
+      data[15 - i] = Number((counter >> BigInt(8 * i)) & 0xffn);
+    }
+    counter++;
+    bits = bits.slice(pos); pos = 0;
+    for (const byte of sha256(data)) for (let k = 7; k >= 0; k--) bits.push((byte >> k) & 1);
+  }
+  function nextBit() { if (pos >= bits.length) refill(); return bits[pos++]; }
+  return { range: 2 ** bpv, bpv, next: packer(nextBit, bpv) };
+}
+
+// ---------------- ChaCha20 keystream words (RFC 8439 block function) ----------------
+function chachaBlock(keyWords, counter, nonceWords) {
+  const init = new Uint32Array(16);
+  init.set([0x61707865, 0x3320646E, 0x79622D32, 0x6B206574]);
+  init.set(keyWords, 4); init[12] = counter >>> 0; init.set(nonceWords, 13);
+  const s = new Uint32Array(init);
+  const rotl = (x, k) => ((x << k) | (x >>> (32 - k))) >>> 0;
+  function qr(a, b, c, d) {
+    s[a] += s[b]; s[d] = rotl(s[d] ^ s[a], 16);
+    s[c] += s[d]; s[b] = rotl(s[b] ^ s[c], 12);
+    s[a] += s[b]; s[d] = rotl(s[d] ^ s[a], 8);
+    s[c] += s[d]; s[b] = rotl(s[b] ^ s[c], 7);
+  }
+  for (let r = 0; r < 10; r++) {
+    qr(0, 4, 8, 12); qr(1, 5, 9, 13); qr(2, 6, 10, 14); qr(3, 7, 11, 15);
+    qr(0, 5, 10, 15); qr(1, 6, 11, 12); qr(2, 7, 8, 13); qr(3, 4, 9, 14);
+  }
+  for (let i = 0; i < 16; i++) s[i] += init[i];
+  return s;
+}
+function makeChaCha(p) {
+  const seed = parseBig(p.seed, "seed"), nonce = parseBig(p.nonce, "nonce");
+  if (seed < 0n || seed >= 2n ** 256n) throw new Error("seed must satisfy 0 <= seed < 2^256");
+  if (nonce < 0n || nonce >= 2n ** 96n) throw new Error("nonce must satisfy 0 <= nonce < 2^96");
+  // seed.to_bytes(32, "little") read as little-endian words: word i is bits 32i..32i+31.
+  const key = [], non = [];
+  for (let i = 0; i < 8; i++) key.push(Number((seed >> BigInt(32 * i)) & MASK32));
+  for (let i = 0; i < 3; i++) non.push(Number((nonce >> BigInt(32 * i)) & MASK32));
+  let counter = 0, block = null, idx = 16;
+  return { range: 2 ** 32, next() {
+    if (idx === 16) { block = chachaBlock(key, counter++, non); idx = 0; }
+    return block[idx++];
+  } };
+}
+
+const GENERATORS = {
+  lcg: { name: "Linear congruential (LCG)", py: "linear_congruential_generator", make: makeLCG,
+    params: [["seed", "seed", "1", "0 <= seed < m"], ["a", "a (multiplier)", "65539", ""],
+             ["c", "c (increment)", "0", ""], ["m", "m (modulus)", "2147483648", "at most 2^53 here"]],
+    presets: { "RANDU": { seed: "1", a: "65539", c: "0", m: "2147483648" },
+               "glibc-style": { seed: "1", a: "1103515245", c: "12345", m: "2147483648" },
+               "tiny m = 64": { seed: "1", a: "13", c: "1", m: "64" } },
+    blurb: "One multiply and add mod m per step. Each output is the whole state, so seeing one output tells you the next. The RANDU preset (an IBM generator from the 1960s) looks fine in 2D, then falls onto 15 planes in 3D." },
+  lfsr: { name: "Linear feedback shift register", py: "linear_feedback_shift_register", make: makeLFSR,
+    params: [["seed", "seed (register contents)", "0xACE1", "0 < seed < 2^width"],
+             ["taps", "taps", "16, 14, 13, 11", "must include width"],
+             ["width", "width (bits)", "16", ""], ["bpv", "bits per value", "8", "1 to 32"]],
+    blurb: "A register of bits. Each step outputs the lowest bit and shifts in the XOR of the tapped bits. The default taps give the maximal period 2^16 - 1 bits. Every bit is a linear function of the seed, so a few dozen output bits reveal the whole register." },
+  mt: { name: "Mersenne Twister (MT19937)", py: "mersenne_twister", make: makeMT,
+    params: [["seed", "seed", "5489", "0 <= seed < 2^32"]],
+    blurb: "624 words of state, regenerated in batches (the twist), and each word scrambled (tempered) before output. Period 2^19937 - 1 and excellent statistics, but the tempering can be undone, so 624 consecutive outputs give away the entire state." },
+  bbs: { name: "Blum Blum Shub", py: "blum_blum_shub", make: makeBBS,
+    params: [["seed", "seed", "2026", "1 < seed < pq, coprime to pq"], ["p", "p (prime, 3 mod 4)", "499", ""],
+             ["q", "q (prime, 3 mod 4)", "547", ""], ["bpv", "bits per value", "8", "1 to 32"]],
+    blurb: "Square mod M = pq and output the lowest bit. Predicting the bits is as hard as factoring M, which makes it cryptographically secure when p and q are huge, and slow. With the small default primes the period is short enough to see. (Primality of p and q is not checked, as in prng.py.)" },
+  hash: { name: "SHA-256 counter mode", py: "hash_based_generator", make: makeHash,
+    params: [["seed", "seed", "0", "0 <= seed < 2^64"], ["bpv", "bits per value", "32", "1 to 32"]],
+    blurb: "Block i is SHA-256(seed || i), seed and i as 8 bytes each. The 256-bit blocks are joined and cut into values. Predicting the next output means inverting or breaking SHA-256." },
+  chacha: { name: "ChaCha20", py: "chacha20", make: makeChaCha,
+    params: [["seed", "seed (256-bit key)", "0", "0 <= seed < 2^256"], ["nonce", "nonce", "0", "0 <= nonce < 2^96"]],
+    blurb: "The seed is the key. Blocks 0, 1, 2, ... of the ChaCha20 keystream are output as 32-bit words, 16 per block. This is the generator behind /dev/urandom on Linux and arc4random on macOS." },
+};
+
+// ---------------- Statistics (cryspy/sequence_analysis.py) ----------------
+function shannonEntropy(values) {
+  if (!values.length) return 0;
+  const counts = new Map();
+  for (const v of values) counts.set(v, (counts.get(v) || 0) + 1);
+  let h = 0; const n = values.length;
+  for (const c of counts.values()) h -= (c / n) * Math.log2(c / n);
+  return h;
+}
+function distinctCount(values) { return new Set(values).size; }
+function findPeriod(values) {
+  const length = values.length; let best = null;
+  for (let period = 1; period <= Math.floor(length / 2); period++) {
+    let start = length - period;
+    while (start > 0 && values[start - 1] === values[start - 1 + period]) start--;
+    if (length - start >= 2 * period) {
+      if (best === null || start < best[0]) best = [start, period];
+      if (start === 0) break;
+    }
+  }
+  return best;
+}
+function autocorrelation(values, maxLag) {
+  const n = values.length;
+  if (n < 2) return null;
+  let mean = 0; for (const v of values) mean += v; mean /= n;
+  const x = Float64Array.from(values, v => v - mean);
+  let den = 0; for (const v of x) den += v * v;
+  if (den === 0) return null;
+  maxLag = Math.min(maxLag, n - 1);
+  const out = [];
+  for (let lag = 0; lag <= maxLag; lag++) {
+    let s = 0; for (let i = 0; i + lag < n; i++) s += x[i] * x[i + lag];
+    out.push(s / den);
+  }
+  return out;
+}
+</script>
+
+<!-- ============================================================
+     UI
+     ============================================================ -->
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+let N = 1000;
+let view = "seq";
+let tab = "explore";
+
+/* A Source is one generator with its parameters and the outputs so far. */
+class Source {
+  constructor(key, cardEl, viewEl, statusEl, color) {
+    this.cardEl = cardEl; this.viewEl = viewEl; this.statusEl = statusEl; this.color = color;
+    this.values = []; this.gen = null; this.error = ""; this.params = {};
+    this.plot = new Plot(viewEl, color);
+    this.setKind(key);
+  }
+  setKind(key) {
+    this.key = key;
+    const g = GENERATORS[key];
+    this.params = {}; for (const [k, , d] of g.params) this.params[k] = d;
+    this.buildCard();
+    this.rebuild(0);
+  }
+  buildCard() {
+    const g = GENERATORS[this.key];
+    const c = this.cardEl; c.innerHTML = "";
+    const sel = document.createElement("select");
+    for (const [k, gg] of Object.entries(GENERATORS)) {
+      const o = document.createElement("option"); o.value = k; o.textContent = gg.name; sel.appendChild(o);
+    }
+    sel.value = this.key;
+    sel.onchange = () => { const n = this.values.length; this.setKind(sel.value); this.rebuild(n); refresh(); };
+    c.appendChild(sel);
+    const py = document.createElement("div"); py.className = "phelp mono"; py.textContent = "prng." + g.py; c.appendChild(py);
+    if (g.presets) {
+      const pr = document.createElement("div"); pr.className = "presets";
+      for (const [name, vals] of Object.entries(g.presets)) {
+        const b = document.createElement("button"); b.textContent = name;
+        b.onclick = () => { Object.assign(this.params, vals); this.buildCard(); this.rebuild(this.values.length); refresh(); };
+        pr.appendChild(b);
+      }
+      c.appendChild(pr);
+    }
+    for (const [k, label, , help] of g.params) {
+      const l = document.createElement("label"); l.textContent = label; c.appendChild(l);
+      const inp = document.createElement("input"); inp.value = this.params[k]; inp.spellcheck = false;
+      inp.onchange = () => { this.params[k] = inp.value; this.rebuild(this.values.length); refresh(); };
+      c.appendChild(inp);
+      if (help) { const h = document.createElement("div"); h.className = "phelp"; h.textContent = help; c.appendChild(h); }
+    }
+    this.errEl = document.createElement("div"); this.errEl.className = "err"; c.appendChild(this.errEl);
+    const bl = document.createElement("div"); bl.className = "blurb"; bl.textContent = g.blurb; c.appendChild(bl);
+  }
+  rebuild(count) {
+    this.values = []; this.error = "";
+    try { this.gen = GENERATORS[this.key].make(this.params); }
+    catch (e) { this.gen = null; this.error = e.message; }
+    this.errEl.textContent = this.error;
+    this.advance(count);
+  }
+  advance(k) {
+    if (!this.gen) return;
+    k = Math.min(k, N - this.values.length);
+    for (let i = 0; i < k; i++) this.values.push(this.gen.next());
+  }
+  get range() { return this.gen ? this.gen.range : 1; }
+  get bitsOnly() { return this.gen && this.gen.bpv === 1; }
+  stats() {
+    if (this._statsFor === this.values.length + ":" + this.key) return this._stats;
+    const v = this.values, s = {};
+    s.n = v.length;
+    s.entropy = shannonEntropy(v);
+    s.maxEntropy = v.length ? Math.log2(Math.min(this.range, v.length)) : 0;
+    s.distinct = distinctCount(v);
+    s.period = v.length >= 2 ? findPeriod(v) : null;
+    s.auto = autocorrelation(v, 50);
+    let mean = 0; for (const x of v) mean += x / this.range; s.meanU = v.length ? mean / v.length : NaN;
+    this._statsFor = this.values.length + ":" + this.key; this._stats = s;
+    return s;
+  }
+  invalidate() { this._statsFor = null; }
+}
+
+// ---------------- Plot: sequence list, 2D, 3D ----------------
+class Plot {
+  constructor(host, color) {
+    this.host = host; this.color = color;
+    this.seq = document.createElement("div"); this.seq.className = "seqbox";
+    this.canvas = document.createElement("canvas"); this.canvas.className = "plot";
+    this.hint = document.createElement("div"); this.hint.className = "hint";
+    host.append(this.seq, this.canvas, this.hint);
+    this.resetCamera();
+    this.attach();
+  }
+  resetCamera() { this.zoom = 1; this.panX = 0; this.panY = 0; this.yaw = -0.6; this.pitch = 0.45; }
+  attach() {
+    const c = this.canvas; let drag = null;
+    c.addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY }; c.setPointerCapture(e.pointerId); });
+    c.addEventListener("pointermove", e => {
+      if (!drag) return;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag = { x: e.clientX, y: e.clientY };
+      if (this.mode === "3d") { this.yaw += dx * 0.01; this.pitch = Math.max(-1.5, Math.min(1.5, this.pitch + dy * 0.01)); }
+      else { this.panX += dx / (this.size * this.zoom); this.panY -= dy / (this.size * this.zoom); }
+      this.draw();
+    });
+    c.addEventListener("pointerup", () => drag = null);
+    c.addEventListener("dblclick", () => { this.resetCamera(); this.draw(); });
+    c.addEventListener("wheel", e => {
+      e.preventDefault();
+      const f = Math.exp(-e.deltaY * 0.0015);
+      if (this.mode === "2d") {
+        // keep the point under the mouse fixed
+        const r = c.getBoundingClientRect();
+        const [ux, uy] = this.toData2(e.clientX - r.left, e.clientY - r.top);
+        this.zoom = Math.max(1, Math.min(4000, this.zoom * f));
+        const [vx, vy] = this.toData2(e.clientX - r.left, e.clientY - r.top);
+        this.panX += vx - ux; this.panY += vy - uy;
+      } else this.zoom = Math.max(0.4, Math.min(20, this.zoom * f));
+      this.draw();
+    }, { passive: false });
+  }
+  render(src, mode, size) {
+    this.src = src; this.mode = mode; this.size = size;
+    this.seq.classList.toggle("hidden", mode !== "seq");
+    this.canvas.classList.toggle("hidden", mode === "seq");
+    this.hint.textContent = mode === "2d" ? "Points (xₙ, xₙ₊₁), each divided by the range. Scroll to zoom, drag to pan, double-click to reset."
+      : mode === "3d" ? "Points (xₙ, xₙ₊₁, xₙ₊₂), each divided by the range. Drag to rotate, scroll to zoom, double-click to reset."
+      : "";
+    if (mode === "seq") this.drawSeq(size); else this.draw();
+  }
+  drawSeq(size) {
+    const v = this.src.values, box = this.seq, LIMIT = 4000;
+    box.style.height = size + "px";
+    box.classList.toggle("bits", this.src.bitsOnly);
+    const start = Math.max(0, v.length - LIMIT);
+    const parts = [];
+    if (start > 0) parts.push(`<span class="more">(first ${start.toLocaleString()} outputs not shown) </span>`);
+    for (let i = start; i < v.length; i++)
+      parts.push(`<span title="x${i + 1}"${i === v.length - 1 ? ' class="newest"' : ""}>${v[i]}</span>`);
+    if (!v.length) parts.push(`<span class="more">${this.src.error ? "" : "Press Next to generate the first output."}</span>`);
+    box.innerHTML = parts.join(this.src.bitsOnly ? "" : " ");
+    box.scrollTop = box.scrollHeight;
+  }
+  setupCanvas() {
+    const c = this.canvas, dpr = window.devicePixelRatio || 1, s = this.size;
+    c.style.width = s + "px"; c.style.height = s + "px";
+    if (c.width !== s * dpr) { c.width = s * dpr; c.height = s * dpr; }
+    const ctx = c.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, s, s);
+    return ctx;
+  }
+  // 2D: data square [0,1]^2, margin for labels
+  toScreen2(x, y) { const m = 44, w = this.size - 2 * m;
+    return [m + ((x - 0.5 + this.panX) * this.zoom + 0.5) * w, m + (0.5 - (y - 0.5 + this.panY) * this.zoom) * w]; }
+  toData2(px, py) { const m = 44, w = this.size - 2 * m;
+    return [((px - m) / w - 0.5) / this.zoom + 0.5 - this.panX, (0.5 - (py - m) / w) / this.zoom + 0.5 - this.panY]; }
+  dotSize(n) { return n < 300 ? 5 : n < 3000 ? 3 : n < 30000 ? 2 : 1.3; }
+  draw() {
+    if (!this.src || this.mode === "seq") return;
+    const ctx = this.setupCanvas(), s = this.size, src = this.src, v = src.values, R = src.range;
+    ctx.font = "13px -apple-system, sans-serif"; ctx.fillStyle = "#6b6b70";
+    if (this.mode === "2d") {
+      const m = 44;
+      ctx.save(); ctx.beginPath(); ctx.rect(m, m, s - 2 * m, s - 2 * m); ctx.clip();
+      const [x0, y0] = this.toScreen2(0, 0), [x1, y1] = this.toScreen2(1, 1);
+      ctx.strokeStyle = "#d9d9de"; ctx.strokeRect(x0, y1, x1 - x0, y0 - y1);
+      const d = this.dotSize(v.length) * Math.min(4, Math.sqrt(this.zoom));
+      ctx.fillStyle = `rgba(${this.color}, ${v.length > 20000 ? 0.35 : 0.7})`;
+      for (let i = 0; i + 1 < v.length; i++) {
+        const [px, py] = this.toScreen2(v[i] / R, v[i + 1] / R);
+        ctx.fillRect(px - d / 2, py - d / 2, d, d);
+      }
+      if (v.length >= 2) {
+        const [px, py] = this.toScreen2(v[v.length - 2] / R, v[v.length - 1] / R);
+        ring(ctx, px, py);
+      }
+      ctx.restore();
+      ctx.fillStyle = "#6b6b70"; ctx.textAlign = "center";
+      ctx.fillText("xₙ", s / 2, s - 12);
+      ctx.save(); ctx.translate(14, s / 2); ctx.rotate(-Math.PI / 2); ctx.fillText("xₙ₊₁", 0, 0); ctx.restore();
+      const [ax0, ay0] = this.toData2(m, s - m), [ax1, ay1] = this.toData2(s - m, m);
+      ctx.textAlign = "left"; ctx.fillText(fmtAxis(ax0 * R), m, s - m + 16);
+      ctx.textAlign = "right"; ctx.fillText(fmtAxis(ax1 * R), s - m, s - m + 16);
+      ctx.fillText(fmtAxis(ay0 * R), m - 4, s - m); ctx.fillText(fmtAxis(ay1 * R), m - 4, m + 10);
+      if (v.length < 2) { ctx.textAlign = "center"; ctx.fillText("Needs at least 2 outputs.", s / 2, s / 2); }
+    } else {
+      const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
+      const scale = s * 0.52 * this.zoom;
+      const proj = (x, y, z) => {
+        x -= 0.5; y -= 0.5; z -= 0.5;
+        // data axes: x right, y into screen, z up
+        const X = cy * x - sy * y, Y1 = sy * x + cy * y;
+        const Y = cp * z - sp * Y1, depth = sp * z + cp * Y1;
+        const f = 1 / (1 + 0.35 * depth);
+        return [s / 2 + X * scale * f, s / 2 - Y * scale * f];
+      };
+      ctx.strokeStyle = "#c8c8ce"; ctx.lineWidth = 1;
+      const C = [[0,0,0],[1,0,0],[1,1,0],[0,1,0],[0,0,1],[1,0,1],[1,1,1],[0,1,1]];
+      for (const [a, b] of [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]]) {
+        const p = proj(...C[a]), q = proj(...C[b]);
+        ctx.beginPath(); ctx.moveTo(...p); ctx.lineTo(...q); ctx.stroke();
+      }
+      ctx.fillStyle = "#6b6b70"; ctx.textAlign = "center";
+      ctx.fillText("xₙ", ...proj(0.5, -0.12, 0)); ctx.fillText("xₙ₊₁", ...proj(1.12, 0.5, 0));
+      ctx.fillText("xₙ₊₂", ...proj(-0.1, -0.1, 0.5));
+      const d = this.dotSize(v.length);
+      ctx.fillStyle = `rgba(${this.color}, ${v.length > 20000 ? 0.3 : 0.65})`;
+      for (let i = 0; i + 2 < v.length; i++) {
+        const [px, py] = proj(v[i] / R, v[i + 1] / R, v[i + 2] / R);
+        ctx.fillRect(px - d / 2, py - d / 2, d, d);
+      }
+      if (v.length >= 3) ring(ctx, ...proj(v[v.length - 3] / R, v[v.length - 2] / R, v[v.length - 1] / R));
+      else { ctx.fillStyle = "#6b6b70"; ctx.fillText("Needs at least 3 outputs.", s / 2, s / 2); }
+    }
+  }
+}
+function ring(ctx, x, y) {
+  ctx.strokeStyle = "#c0392b"; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y, 8, 0, 2 * Math.PI); ctx.stroke();
+  ctx.fillStyle = "#c0392b"; ctx.beginPath(); ctx.arc(x, y, 3, 0, 2 * Math.PI); ctx.fill();
+}
+function fmtAxis(x) {
+  const a = Math.abs(x);
+  if (a >= 1e6) return x.toExponential(2);
+  return Number.isInteger(Math.round(x * 100) / 100) ? String(Math.round(x)) : x.toFixed(a < 10 ? 2 : 0);
+}
+
+// ---------------- Charts ----------------
+function chartCtx(canvas) {
+  const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  const ctx = canvas.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+  ctx.font = "12px -apple-system, sans-serif";
+  return [ctx, w, h];
+}
+function histogram(src) {
+  const R = src.range, bins = R <= 64 ? R : 32, counts = new Array(bins).fill(0);
+  for (const v of src.values) counts[Math.min(bins - 1, Math.floor(v / R * bins))]++;
+  return counts;
+}
+function drawHist(canvas, sources) {
+  const [ctx, w, h] = chartCtx(canvas), m = 22;
+  const hs = sources.map(histogram);
+  const maxFrac = Math.max(1e-9, ...hs.map((c, k) => Math.max(...c) / Math.max(1, sources[k].values.length)));
+  sources.forEach((src, k) => {
+    const c = hs[k], n = Math.max(1, src.values.length), bw = (w - 2 * m) / c.length;
+    const sub = bw / sources.length;
+    ctx.fillStyle = `rgba(${src.color}, 0.75)`;
+    c.forEach((cnt, i) => {
+      const bh = (cnt / n) / maxFrac * (h - 2 * m);
+      ctx.fillRect(m + i * bw + k * sub + 0.5, h - m - bh, Math.max(1, sub - 1), bh);
+    });
+    // ideal level: 1/bins
+    ctx.strokeStyle = `rgba(${src.color}, 0.9)`; ctx.setLineDash([5, 4]);
+    const y = h - m - (1 / c.length) / maxFrac * (h - 2 * m);
+    ctx.beginPath(); ctx.moveTo(m, y); ctx.lineTo(w - m, y); ctx.stroke(); ctx.setLineDash([]);
+  });
+  ctx.strokeStyle = "#999"; ctx.beginPath(); ctx.moveTo(m, h - m); ctx.lineTo(w - m, h - m); ctx.stroke();
+  ctx.fillStyle = "#6b6b70"; ctx.textAlign = "left"; ctx.fillText("0", m, h - 6);
+  ctx.textAlign = "right"; ctx.fillText("range", w - m, h - 6);
+}
+function drawAuto(canvas, sources) {
+  const [ctx, w, h] = chartCtx(canvas), m = 40;
+  const ys = sources.map(s => { const a = s.stats().auto; return a ? a.slice(1) : []; });
+  const lim = Math.max(0.1, ...ys.flat().map(Math.abs)) * 1.1;
+  const Y = v => h / 2 - v / lim * (h / 2 - m);
+  ctx.strokeStyle = "#999"; ctx.beginPath(); ctx.moveTo(m, Y(0)); ctx.lineTo(w - 6, Y(0)); ctx.stroke();
+  ctx.fillStyle = "#6b6b70"; ctx.textAlign = "right";
+  ctx.fillText(lim.toFixed(2), m - 2, Y(lim) + 10); ctx.fillText((-lim).toFixed(2), m - 2, Y(-lim) - 2);
+  ctx.textAlign = "left"; ctx.fillText("lag 1", m, h - 4); ctx.textAlign = "right"; ctx.fillText("50", w - 6, h - 4);
+  const step = (w - m - 10) / 50;
+  sources.forEach((src, k) => {
+    const n = src.values.length;
+    if (n > 1) {
+      const band = 2 / Math.sqrt(n);
+      ctx.strokeStyle = `rgba(${src.color}, 0.6)`; ctx.setLineDash([5, 4]);
+      for (const b of [band, -band]) if (Math.abs(b) < lim) { ctx.beginPath(); ctx.moveTo(m, Y(b)); ctx.lineTo(w - 6, Y(b)); ctx.stroke(); }
+      ctx.setLineDash([]);
+    }
+    ctx.strokeStyle = `rgba(${src.color}, 0.9)`; ctx.fillStyle = `rgb(${src.color})`; ctx.lineWidth = 2;
+    ys[k].forEach((v, i) => {
+      const x = m + (i + 0.5) * step + (k - (sources.length - 1) / 2) * 3;
+      ctx.beginPath(); ctx.moveTo(x, Y(0)); ctx.lineTo(x, Y(v)); ctx.stroke();
+      ctx.beginPath(); ctx.arc(x, Y(v), 2.2, 0, 2 * Math.PI); ctx.fill();
+    });
+    ctx.lineWidth = 1;
+  });
+}
+
+// ---------------- Text formatting ----------------
+const f3 = x => (x === undefined || Number.isNaN(x)) ? "-" : x.toFixed(3);
+function periodText(s) {
+  if (s.n < 2) return "-";
+  if (!s.period) return "none seen yet";
+  const [start, p] = s.period;
+  return `${p.toLocaleString()}` + (start ? ` (starts at output ${start + 1})` : "");
+}
+function lag1(s) { return s.auto && s.auto.length > 1 ? s.auto[1] : NaN; }
+function maxAuto(s) { return s.auto && s.auto.length > 1 ? Math.max(...s.auto.slice(1).map(Math.abs)) : NaN; }
+function statusLine(src) {
+  const v = src.values;
+  if (src.error) return `<span style="color:var(--bad)">Fix the parameters to generate.</span>`;
+  const last = v.length ? ` &nbsp; latest x<sub>${v.length}</sub> = <b class="mono">${v[v.length - 1]}</b>` : "";
+  return `<b>${v.length.toLocaleString()}</b> of ${N.toLocaleString()} outputs${last}`;
+}
+
+// ---------------- Explore tab ----------------
+const A = new Source("lcg", $("genA"), $("viewA"), $("statusA"), "30, 90, 160");
+const C1 = new Source("lcg", $("genC1"), $("viewC1"), $("statusC1"), "30, 90, 160");
+const C2 = new Source("chacha", $("genC2"), $("viewC2"), $("statusC2"), "200, 110, 20");
+
+$("statsA").innerHTML = `
+  <div class="card"><h3>Statistics</h3><div class="kv" id="kvA"></div>
+    <div class="small">Entropy: empirical Shannon entropy of the outputs. Its maximum is log<sub>2</sub> of
+    min(range, n). Period: from <span class="mono">find_period</span>, looking at outputs only.</div></div>
+  <div class="card"><h3>Frequency distribution</h3><canvas class="chart" id="histA"></canvas>
+    <div class="small">Dashed line: the level every bin would have if outputs were perfectly even.</div></div>
+  <div class="card"><h3>Autocorrelation, lags 1 to 50</h3><canvas class="chart" id="autoA"></canvas>
+    <div class="small">Dashed band: &plusmn;2/&radic;n.</div></div>`;
+
+function kvHTML(src) {
+  const s = src.stats();
+  return [
+    ["outputs", s.n.toLocaleString()], ["range", src.range.toLocaleString()],
+    ["distinct values", s.distinct.toLocaleString()],
+    ["entropy", `${f3(s.entropy)} bits <span style="color:var(--muted)">(max ${f3(s.maxEntropy)})</span>`],
+    ["period", periodText(s)],
+    ["mean / range", `${f3(s.meanU)} <span style="color:var(--muted)">(ideal 0.500)</span>`],
+    ["lag-1 autocorrelation", f3(lag1(s))],
+  ].map(([k, v]) => `<div class="k">${k}</div><div class="v">${v}</div>`).join("");
+}
+
+function plotSize(host, max) { return Math.max(300, Math.min(max, host.clientWidth || max)); }
+
+function refresh() {
+  for (const b of document.querySelectorAll("[data-view]")) b.classList.toggle("on", b.dataset.view === view);
+  if (tab === "explore") {
+    A.invalidate();
+    A.statusEl.innerHTML = statusLine(A);
+    A.plot.render(A, view, plotSize($("viewA"), 640));
+    $("kvA").innerHTML = kvHTML(A);
+    drawHist($("histA"), [A]); drawAuto($("autoA"), [A]);
+  } else {
+    for (const S of [C1, C2]) {
+      S.invalidate();
+      S.statusEl.innerHTML = statusLine(S);
+      S.plot.render(S, view, plotSize(S.viewEl, 460));
+    }
+    const s1 = C1.stats(), s2 = C2.stats();
+    const rows = [
+      ["generator", GENERATORS[C1.key].name, GENERATORS[C2.key].name],
+      ["outputs", s1.n.toLocaleString(), s2.n.toLocaleString()],
+      ["range", C1.range.toLocaleString(), C2.range.toLocaleString()],
+      ["distinct values", s1.distinct.toLocaleString(), s2.distinct.toLocaleString()],
+      ["entropy (max)", `${f3(s1.entropy)} (${f3(s1.maxEntropy)})`, `${f3(s2.entropy)} (${f3(s2.maxEntropy)})`],
+      ["period seen", periodText(s1), periodText(s2)],
+      ["mean / range (ideal 0.5)", f3(s1.meanU), f3(s2.meanU)],
+      ["lag-1 autocorrelation", f3(lag1(s1)), f3(lag1(s2))],
+      ["largest |autocorrelation|, lags 1-50", f3(maxAuto(s1)), f3(maxAuto(s2))],
+    ];
+    $("cmpTable").innerHTML = `<tr><th></th><th class="tagA">Left</th><th class="tagB">Right</th></tr>` +
+      rows.map(r => `<tr><th>${r[0]}</th><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("");
+    drawHist($("cmpHist"), [C1, C2]); drawAuto($("cmpAuto"), [C1, C2]);
+  }
+}
+
+function active() { return tab === "explore" ? [A] : [C1, C2]; }
+$("bNext").onclick = () => { active().forEach(s => s.advance(1)); refresh(); };
+$("bNext10").onclick = () => { active().forEach(s => s.advance(10)); refresh(); };
+$("bAll").onclick = () => { active().forEach(s => s.advance(N)); refresh(); };
+$("bReset").onclick = () => { active().forEach(s => s.rebuild(0)); refresh(); };
+$("len").onchange = () => {
+  const v = Math.round(Number($("len").value));
+  N = Math.max(1, Math.min(200000, Number.isFinite(v) ? v : 1000)); $("len").value = N;
+  for (const s of [A, C1, C2]) if (s.values.length > N) s.values.length = N;
+  refresh();
+};
+for (const b of document.querySelectorAll("[data-view]")) b.onclick = () => { view = b.dataset.view; refresh(); };
+$("tabExplore").onclick = () => { tab = "explore"; $("tabExplore").classList.add("on"); $("tabCompare").classList.remove("on");
+  $("explore").classList.remove("hidden"); $("compare").classList.add("hidden"); refresh(); };
+$("tabCompare").onclick = () => { tab = "compare"; $("tabCompare").classList.add("on"); $("tabExplore").classList.remove("on");
+  $("compare").classList.remove("hidden"); $("explore").classList.add("hidden"); refresh(); };
+$("aboutBtn").onclick = e => { e.stopPropagation(); $("aboutPop").classList.toggle("open"); };
+document.addEventListener("click", e => { if (!$("aboutPop").contains(e.target)) $("aboutPop").classList.remove("open"); });
+window.addEventListener("resize", refresh);
+refresh();
+</script>
+</body>
+</html>
