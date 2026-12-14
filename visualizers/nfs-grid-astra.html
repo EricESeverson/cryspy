@@ -1,0 +1,681 @@
+<!doctype html><meta charset="utf-8" /><meta
+  name="viewport"
+  content="width=device-width,initial-scale=1"
+/>
+<title>Two paths to a square · Astra</title>
+<style>
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    max-width: 1160px;
+    margin: auto;
+    padding: clamp(12px, 3vw, 36px);
+    background: #f5f5ef;
+    color: #172c36;
+    font: 16px/1.45 system-ui;
+  }
+  header,
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 9px;
+  }
+  header {
+    border-top: 4px solid #172c36;
+    justify-content: space-between;
+    padding: 14px 0;
+  }
+  h1 {
+    font: normal clamp(30px, 4vw, 48px) Georgia;
+    margin: 0;
+    letter-spacing: -0.04em;
+  }
+  small,
+  h3 {
+    font: 600 12px/1.6 system-ui;
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    color: #44616c;
+  }
+  h3 {
+    margin: 0 0 10px;
+  }
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+    border: 1px solid #b5c6c7;
+    border-radius: 7px;
+    background: white;
+    padding: 7px 11px;
+    max-width: 100%;
+  }
+  input[type="number"] {
+    width: 7em;
+  }
+  button {
+    cursor: pointer;
+    font-weight: 550;
+  }
+  button:hover {
+    border-color: #087c76;
+    background: #dcf4ee;
+  }
+  button.on,
+  .on {
+    background: #116b66;
+    color: white;
+  }
+  button:disabled {
+    opacity: 0.45;
+  }
+  section {
+    padding: clamp(12px, 2vw, 22px);
+    background: white;
+    border: 1px solid #d9dfdd;
+    border-radius: 14px;
+    min-width: 0;
+    margin: 10px 0;
+  }
+  .split {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr;
+    gap: 16px;
+  }
+  .split > * {
+    min-width: 0;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    touch-action: none;
+  }
+  b {
+    color: #076861;
+  }
+  p {
+    margin: 8px 0;
+  }
+  code,
+  pre,
+  textarea {
+    font:
+      15px/1.6 ui-monospace,
+      monospace;
+  }
+  pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .big {
+    font: 32px Georgia;
+  }
+  .dark {
+    background: #172c36;
+    color: white;
+    padding: 16px;
+    border-radius: 10px;
+  }
+  .hot {
+    color: #bb4626;
+  }
+  input {
+    accent-color: #116b66;
+    vertical-align: middle;
+  }
+  footer {
+    font-size: 13px;
+    color: #48616e;
+    margin: 14px 0;
+  }
+  @media (max-width: 760px) {
+    .split {
+      display: block;
+    }
+    button {
+      padding: 6px 8px;
+    }
+    body {
+      font-size: 14px;
+    }
+  }
+</style>
+<header>
+  <h1>Two paths to a square</h1>
+  <small>cryspy &nbsp; / &nbsp; Astra 01</small>
+</header>
+<script>
+  const $ = (id) => document.getElementById(id),
+    range = (n) => Array.from({ length: n }, (_, i) => i),
+    ctx = (id) => $(id).getContext("2d"),
+    pos = (ev, c) => {
+      let r = c.getBoundingClientRect();
+      return [
+        ((ev.clientX - r.left) * c.width) / r.width,
+        ((ev.clientY - r.top) * c.height) / r.height,
+      ];
+    };
+  function line(c, x, y, u, v, col = "#cedad9", w = 1) {
+    c.strokeStyle = col;
+    c.lineWidth = w;
+    c.beginPath();
+    c.moveTo(x, y);
+    c.lineTo(u, v);
+    c.stroke();
+  }
+  function dot(c, x, y, r, col) {
+    c.fillStyle = col;
+    c.beginPath();
+    c.arc(x, y, r, 0, 7);
+    c.fill();
+  }
+  function txt(c, s, x, y, col = "#172c36", size = 16) {
+    c.fillStyle = col;
+    c.font = size + "px system-ui";
+    c.textAlign = "center";
+    c.fillText(s, x, y);
+  }
+</script>
+<style>
+  [hidden] {
+    display: none !important;
+  }
+  canvas {
+    cursor: crosshair;
+  }
+  progress {
+    accent-color: #116b66;
+    width: 100%;
+  }
+  section {
+    overflow: auto;
+  }
+  summary {
+    cursor: pointer;
+  }
+</style>
+<style>
+  #bits {
+    max-height: 320px;
+    overflow: auto;
+  }
+  table {
+    border-spacing: 3px;
+    text-align: center;
+    font: 14px monospace;
+  }
+  td,
+  th {
+    padding: 3px 6px;
+    white-space: nowrap;
+  }
+  th {
+    background: #edf2f1;
+    position: sticky;
+    top: 0;
+  }
+  td:first-child,
+  th:first-child {
+    position: sticky;
+    left: 0;
+    background: #edf2f1;
+  }
+  td.lit {
+    background: #135c67;
+    color: white;
+  }
+  tr {
+    cursor: pointer;
+  }
+  tr:hover,
+  tr.chosen td:first-child {
+    background: #ffd095;
+  }
+  #results {
+    overflow-wrap: anywhere;
+  }
+  #badge {
+    font: 25px Georgia;
+  }
+</style>
+<section>
+  <div class="row">
+    <label
+      >m
+      <input
+        type="number"
+        id="m"
+        min="2"
+        max="10000"
+        list="examples"
+        value="8" /></label
+    ><datalist id="examples"></datalist>
+    <label
+      >Bound B <input type="number" id="bound" min="2" max="97" value="13"
+    /></label>
+    <label
+      >|a| ≤ <input type="number" min="5" max="200" value="12" id="A"
+    /></label>
+    <label
+      >1 ≤ b ≤ <input type="number" min="1" max="20" value="5" id="H"
+    /></label>
+    <button class="on" onclick="setup()">Apply</button
+    ><button onclick="example()">Reset</button>
+  </div>
+  <p id="error" class="hot"></p>
+  <span id="badge"></span>
+  <button onclick="reveal()" id="reveal">Reveal factors</button>
+  <p>
+    Use f(x) = x² + 1. Since m² ≡ −1 mod N, sending i to m takes a + bi to a +
+    bm. Look for pairs that factor over small primes on both sides.
+  </p>
+</section>
+<section>
+  <div class="row">
+    <h3 id="total"></h3>
+    <select id="view" onchange="plot()">
+      <option>Both sides</option>
+      <option>Rational</option>
+      <option>Gaussian norm</option>
+      <option>Divisibility by p</option></select
+    ><label id="div"
+      >p
+      <select id="prime" onchange="plot()"></select
+    ></label>
+  </div>
+  <canvas id="board" width="1080" height="310"></canvas>
+  <p id="legend"></p>
+  <div class="dark" id="inspect"></div>
+</section>
+<div class="split">
+  <section>
+    <h3>Combine relations · parity matrix</h3>
+    <div class="row">
+      <button class="on" id="findBtn" onclick="combine()">
+        Find a combination</button
+      ><button onclick="clearAll()">Clear</button><span id="which"></span>
+    </div>
+    <p>
+      Choose rows to cancel the dark squares in each column. The last column
+      tracks powers of i.
+    </p>
+    <div id="bits"></div>
+  </section>
+  <section id="results"></section>
+</div>
+<footer>
+  Gaussian integer example · a + bi uses the plus convention throughout. Norm
+  smoothness filters candidates. Actual Gaussian factors distinguish conjugates
+  before testing for a square.
+</footer>
+<script>
+  let m,
+    N,
+    B,
+    A,
+    H,
+    rows = [],
+    rels = [],
+    cols = [],
+    deps = [],
+    selected = new Set(),
+    step = -1,
+    focusCell,
+    dx,
+    dy;
+  const gcd = (x, y) => (y ? gcd(y, x % y) : Math.abs(x)),
+    factor = (x) => {
+      let d = [];
+      x = Math.abs(x);
+      for (let k = 2; k * k <= x; k++)
+        while (x % k === 0) {
+          d.push(k);
+          x /= k;
+        }
+      if (x > 1) d.push(x);
+      return d;
+    },
+    fmt = (x) => (x < 0 ? "−1 × " : "") + (factor(x).join(" × ") || "1");
+  const label = ([a, b]) =>
+    a + (b < 0 ? " − " : " + ") + (Math.abs(b) === 1 ? "" : Math.abs(b)) + "i";
+  function gaussian(x, y) {
+    let e = new Map(),
+      put = (k) => e.set(k, (e.get(k) || 0) + 1);
+    // Divide by c + di exactly, using its conjugate.
+    for (let [c, d] of cols.filter((c) => Array.isArray(c))) {
+      let q = c * c + d * d;
+      while ((x * c + y * d) % q === 0 && (y * c - x * d) % q === 0) {
+        put(label([c, d]));
+        [x, y] = [(x * c + y * d) / q, (y * c - x * d) / q];
+      }
+    }
+    if (x * x + y * y !== 1) throw Error("Incomplete Gaussian factorization");
+    e.set("i", x === 1 ? 0 : y === 1 ? 1 : x === -1 ? 2 : 3);
+    return e;
+  }
+  function setup() {
+    let values = ["m", "bound", "A", "H"].map((k) => $(k));
+    if (values.some((el) => !el.value || !el.checkValidity())) {
+      $("error").textContent =
+        "Use whole numbers. m ranges from 2 to 10000, B from 2 to 97, |a| from 5 to 200, and b from 1 to 20.";
+      return;
+    }
+    $("error").textContent = "";
+    [m, B, A, H] = values.map((el) => +el.value);
+    N = m * m + 1;
+    if (location.protocol !== "about:") location.hash = "m=" + m;
+    $("badge").textContent = "N = " + m + "² + 1 = " + N;
+    $("reveal").hidden = false;
+    let primes = range(B + 1).filter((i) => i > 1 && factor(i).length === 1);
+    $("prime").innerHTML = primes
+      .map((i) => "<option>" + i + "</option>")
+      .join("");
+    cols = [-1, ...primes, [1, 1]];
+    for (let q of primes)
+      if (q % 4 === 1)
+        for (let d = 1; d * d < q; d++) {
+          let c = Math.sqrt(q - d * d);
+          if (Number.isInteger(c)) {
+            cols.push([c, d], [c, -d]);
+            break;
+          }
+        }
+    cols.push("i");
+    rels = [];
+    rows = [];
+    selected.clear();
+    step = -1;
+    for (let b = 1; b <= H; b++)
+      for (let a = -A; a <= A; a++) {
+        let v = a + b * m,
+          w = a * a + b * b,
+          F = factor(v),
+          G = factor(w),
+          ok = gcd(a, b) === 1 && v !== 0,
+          r = {
+            a,
+            b,
+            v,
+            w,
+            ok,
+            left: ok && F.every((x) => x <= B),
+            right: ok && G.every((x) => x <= B),
+          };
+        rows.push(r);
+        if (!r.left || !r.right) continue;
+        let e = gaussian(a, b);
+        for (let x of F) e.set(x, (e.get(x) || 0) + 1);
+        if (v < 0) e.set(-1, 1);
+        r.E = cols.map((q) => e.get(Array.isArray(q) ? label(q) : q) || 0);
+        r.index = rels.length;
+        rels.push(r);
+      }
+    focusCell = rels[0] || rows[0];
+    dependencies();
+    $("total").textContent =
+      rels.length +
+      " relations / " +
+      rows.filter((r) => r.ok).length +
+      " eligible pairs";
+    $("bits").innerHTML =
+      "<table><thead><tr><th>(a,b)</th>" +
+      cols
+        .map((q) => "<th>" + (Array.isArray(q) ? label(q) : q) + "</th>")
+        .join("") +
+      "</tr></thead><tbody>" +
+      rels
+        .map(
+          (r, i) =>
+            '<tr onclick="toggle(' +
+            i +
+            ')" id="r' +
+            i +
+            '"><td>(' +
+            r.a +
+            ", " +
+            r.b +
+            ")</td>" +
+            r.E.map(
+              (x) =>
+                '<td class="' +
+                (x % 2 ? "lit" : "") +
+                '" title="Exponent ' +
+                x +
+                '">' +
+                (x % 2) +
+                "</td>",
+            ).join("") +
+            "</tr>",
+        )
+        .join("") +
+      "</tbody></table>";
+    refresh();
+  }
+  function reveal() {
+    $("badge").textContent = "N = " + N + " = " + fmt(N);
+    $("reveal").hidden = true;
+  }
+  function example() {
+    ["m", "bound", "A", "H"].forEach(
+      (k, i) => ($(k).value = [8, 13, 12, 5][i]),
+    );
+    setup();
+  }
+  function dependencies() {
+    let piv = new Map();
+    deps = [];
+    rels.forEach((r, i) => {
+      let x = r.E.reduce((t, v) => 2n * t + BigInt(v % 2), 0n),
+        mask = 1n << BigInt(i);
+      while (x) {
+        let bit = x & -x;
+        if (!piv.has(bit)) {
+          piv.set(bit, [x, mask]);
+          return;
+        }
+        let [u, v] = piv.get(bit);
+        x ^= u;
+        mask ^= v;
+      }
+      let choice = [];
+      for (let j = 0; mask; j++, mask >>= 1n) if (mask & 1n) choice.push(j);
+      deps.push(choice);
+    });
+    deps.sort((a, b) => a.length - b.length);
+  }
+  function combine() {
+    if (!deps.length) return;
+    step = (step + 1) % deps.length;
+    selected = new Set(deps[step]);
+    focusCell = rels[deps[step][0]];
+    refresh();
+  }
+  function clearAll() {
+    step = -1;
+    selected.clear();
+    refresh();
+  }
+  function toggle(i) {
+    step = -1;
+    focusCell = rels[i];
+    if (selected.has(i)) selected.delete(i);
+    else selected.add(i);
+    refresh();
+  }
+  function plot() {
+    let c = ctx("board"),
+      v = $("view").selectedIndex,
+      q = +$("prime").value;
+    $("div").hidden = v !== 3;
+    let h = Math.max(220, Math.min(650, 50 * H + 65));
+    $("board").height = h;
+    dx = 1000 / (2 * A + 1);
+    dy = (h - 60) / H;
+    let colors = ["#ebefed", "#4b83b7", "#e7a44e", "#08796c"];
+    for (let r of rows) {
+      let { a, b, w, v: t, left, right, ok, index } = r;
+      if (v === 1) right = false;
+      if (v === 2) left = false;
+      if (v === 3) {
+        left = t % q === 0;
+        right = w % q === 0;
+      }
+      let x = 54 + (a + A) * dx,
+        y = 16 + (H - b) * dy;
+      c.fillStyle = ok ? colors[+left + 2 * right] : "#fff";
+      c.fillRect(x, y, dx * 0.93, dy * 0.9);
+      if (selected.has(index))
+        dot(c, x + dx * 0.46, y + dy * 0.45, Math.min(6, dx * 0.35), "#fff");
+      if (focusCell === r) {
+        c.strokeStyle = "#162936";
+        c.lineWidth = 2;
+        c.strokeRect(x, y, dx * 0.93, dy * 0.9);
+      }
+      if (a === -A) txt(c, b, 30, y + dy * 0.5 + 5);
+      if (b === 1 && a % Math.ceil((2 * A + 1) / 32) === 0)
+        txt(c, a, x + dx * 0.47, h - 19);
+    }
+    txt(c, "a", 1065, h - 19);
+    txt(c, "b", 12, 16);
+    $("legend").innerHTML =
+      '<b>Green · both</b> &nbsp; <span style="color:#315e9d">Blue · rational</span> &nbsp; <span style="color:#935c0b">Gold · norm</span> &nbsp; Gray · neither shown &nbsp; White · excluded' +
+      (v === 3 ? " &nbsp; Testing divisibility by " + q + " only." : "");
+    inspect(focusCell);
+  }
+  function inspect(r) {
+    $("inspect").textContent =
+      "(" +
+      r.a +
+      ", " +
+      r.b +
+      ")   ·   a + bm = " +
+      r.v +
+      (r.v ? " = " + fmt(r.v) : "") +
+      "   /   a² + b² = " +
+      r.w +
+      " = " +
+      fmt(r.w) +
+      "   ·   " +
+      (!r.ok
+        ? "Excluded (nonprimitive or zero rational value)"
+        : r.index != null
+          ? "Click to toggle this relation."
+          : "Outside the smooth bound.");
+  }
+  function hit(e) {
+    let [x, y] = pos(e, $("board")),
+      j = Math.floor((x - 54) / dx),
+      b = H - Math.floor((y - 16) / dy);
+    return j >= 0 && j <= 2 * A && b > 0 && b <= H
+      ? rows[(b - 1) * (2 * A + 1) + j]
+      : null;
+  }
+  $("board").onpointermove = (e) => inspect(hit(e) || focusCell);
+  $("board").onpointerleave = () => inspect(focusCell);
+  $("board").onclick = (e) => {
+    let r = hit(e);
+    if (!r) return;
+    if (r.index != null) toggle(r.index);
+    else {
+      focusCell = r;
+      plot();
+    }
+  };
+  function refresh() {
+    plot();
+    rels.forEach(
+      (r, i) => ($("r" + i).className = selected.has(i) ? "chosen" : ""),
+    );
+    $("which").textContent = !deps.length
+      ? "No dependency. Increase the box or B."
+      : step < 0
+        ? deps.length + " basis dependencies"
+        : step + 1 + " / " + deps.length;
+    let sum = cols.map(() => 0);
+    for (let i of selected) rels[i].E.forEach((x, j) => (sum[j] += x));
+    let odd = cols
+      .filter((q, j) => sum[j] % 2)
+      .map((q) => (Array.isArray(q) ? label(q) : q));
+    let out = "<h3>" + selected.size + " selected · square check</h3>";
+    if (!selected.size)
+      out +=
+        "<p class=big>Can both products be squares?</p><p>Pick a green cell or use Find a combination. Each row records the odd exponents. A second copy of an odd exponent cancels the first.</p>";
+    else if (odd.length)
+      out +=
+        "<p>Still odd</p><b>" +
+        odd.join(" &nbsp; / &nbsp; ") +
+        "</b><p>Try another row with matching dark squares.</p>";
+    else {
+      let x = 1n,
+        u = 1n,
+        v = 0n;
+      cols.forEach((q, j) => {
+        let e = BigInt(sum[j] / 2);
+        if (typeof q === "number") {
+          if (q > 0) x *= BigInt(q) ** e;
+          return;
+        }
+        let [a, b] = q === "i" ? [0n, 1n] : q.map(BigInt);
+        while (e-- > 0n) [u, v] = [u * a - v * b, u * b + v * a];
+      });
+      let mod = (z) => ((z % BigInt(N)) + BigInt(N)) % BigInt(N),
+        X = Number(mod(x)),
+        Y = Number(mod(u + v * BigInt(m))),
+        g = gcd(X - Y, N),
+        k = gcd(X + Y, N);
+      if (mod(x * x) !== mod(BigInt(Y) ** 2n))
+        throw Error("Square check failed");
+      let split = [g, k].find((d) => d > 1 && d < N);
+      out +=
+        "<div class=dark>All exponents even<br>√ rational product = " +
+        x +
+        "<br>Gaussian root = " +
+        u +
+        (v < 0 ? " − " + -v : " + " + v) +
+        "i</div><p>Substitute i ↦ " +
+        m +
+        " and reduce mod " +
+        N +
+        ".</p><p class=big>" +
+        X +
+        "² ≡ " +
+        Y +
+        "²</p><p>Both leave remainder " +
+        mod(x * x) +
+        ".</p>gcd(" +
+        X +
+        " − " +
+        Y +
+        ", " +
+        N +
+        ") = " +
+        g +
+        "<br>gcd(" +
+        X +
+        " + " +
+        Y +
+        ", " +
+        N +
+        ") = " +
+        k +
+        "<p><b>" +
+        (split
+          ? N + " = " + split + " × " + N / split
+          : "Trivial gcds. Try another combination.") +
+        "</b></p>";
+    }
+    $("results").innerHTML = out;
+  }
+  $("examples").innerHTML = [8, 12, 30, 34, 50, 64, 76, 100]
+    .map((x) => '<option value="' + x + '">')
+    .join("");
+  for (let k of ["m", "bound", "A", "H"]) $(k).onchange = setup;
+  let initial = +new URLSearchParams(location.hash.slice(1)).get("m");
+  if (Number.isInteger(initial) && initial >= 2 && initial <= 10000)
+    $("m").value = initial;
+  setup();
+</script>
