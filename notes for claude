@@ -1,3 +1,62 @@
+12/14/2026
+
+# Interactive PRNG Explorer
+
+Build an interactive tool that allows users to explore and compare different pseudorandom number generators.
+
+### 1. PRNG Selection
+Allow users to choose between:
+- LCG
+- LFSR
+- Mersenne Twister
+- Blum Blum Shub
+- SHA-256-based generator
+- ChaCha20
+
+Display the appropriate input parameters for each generator.
+
+### 2. Sequence Explorer
+Show the actual generated numbers or bits in a sequence.
+
+Include controls to:
+- Generate the next output (step forward one at a time).
+- Generate the next 10 outputs.
+- Generate the entire sequence.
+- Reset to the initial seed.
+- Adjust the total sequence length.
+
+Clearly highlight the most recently generated output.
+
+### 3. Visualizations
+Allow users to switch between:
+
+- **Plain sequence:** Display the generated numbers in order.
+- **2D plot:** Plot consecutive outputs \((x_n,x_{n+1})\).
+- **3D plot:** Plot consecutive triples \((x_n,x_{n+1},x_{n+2})\).
+
+All visualizations should update as the sequence is generated.
+
+### 4. Compare Mode
+Create a separate Compare tab where users can select two different PRNGs.
+
+- Generate sequences from both using their respective parameters.
+- Display both sequences side by side.
+- Compare their 2D and 3D plots.
+- Compare frequency distributions, entropy, autocorrelation, and visible periods.
+- Allow users to generate more outputs and see both sequences update together.
+
+### 5. General Requirements
+- Use the actual implementation of each PRNG, not simulated or fake outputs.
+- Preserve each generator's natural output format, while providing consistent numerical representations for comparisons.
+- Make plots interactive, zoomable, and rotatable.
+- Use a clean, intuitive interface.
+- Include short explanations of each generator and its parameters.
+
+
+
+
+
+
 12/11/2026
 yo @ claude
 
