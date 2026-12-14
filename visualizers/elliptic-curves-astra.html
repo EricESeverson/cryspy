@@ -1,0 +1,820 @@
+<!doctype html><meta charset="utf-8" /><meta
+  name="viewport"
+  content="width=device-width,initial-scale=1"
+/>
+<title>Elliptic curves · Astra</title>
+<style>
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    max-width: 1160px;
+    margin: auto;
+    padding: clamp(12px, 3vw, 36px);
+    background: #f5f5ef;
+    color: #172c36;
+    font: 16px/1.45 system-ui;
+  }
+  header,
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 9px;
+  }
+  header {
+    border-top: 4px solid #172c36;
+    justify-content: space-between;
+    padding: 14px 0;
+  }
+  h1 {
+    font: normal clamp(30px, 4vw, 48px) Georgia;
+    margin: 0;
+    letter-spacing: -0.04em;
+  }
+  small,
+  h3 {
+    font: 600 12px/1.6 system-ui;
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    color: #44616c;
+  }
+  h3 {
+    margin: 0 0 10px;
+  }
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+    border: 1px solid #b5c6c7;
+    border-radius: 7px;
+    background: white;
+    padding: 7px 11px;
+    max-width: 100%;
+  }
+  input[type="number"] {
+    width: 7em;
+  }
+  button {
+    cursor: pointer;
+    font-weight: 550;
+  }
+  button:hover {
+    border-color: #087c76;
+    background: #dcf4ee;
+  }
+  button.on,
+  .on {
+    background: #116b66;
+    color: white;
+  }
+  button:disabled {
+    opacity: 0.45;
+  }
+  section {
+    padding: clamp(12px, 2vw, 22px);
+    background: white;
+    border: 1px solid #d9dfdd;
+    border-radius: 14px;
+    min-width: 0;
+    margin: 10px 0;
+  }
+  .split {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr;
+    gap: 16px;
+  }
+  .split > * {
+    min-width: 0;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    touch-action: none;
+  }
+  b {
+    color: #076861;
+  }
+  p {
+    margin: 8px 0;
+  }
+  code,
+  pre,
+  textarea {
+    font:
+      15px/1.6 ui-monospace,
+      monospace;
+  }
+  pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .big {
+    font: 32px Georgia;
+  }
+  .dark {
+    background: #172c36;
+    color: white;
+    padding: 16px;
+    border-radius: 10px;
+  }
+  .hot {
+    color: #bb4626;
+  }
+  input {
+    accent-color: #116b66;
+    vertical-align: middle;
+  }
+  footer {
+    font-size: 13px;
+    color: #48616e;
+    margin: 14px 0;
+  }
+  @media (max-width: 760px) {
+    .split {
+      display: block;
+    }
+    button {
+      padding: 6px 8px;
+    }
+    body {
+      font-size: 14px;
+    }
+  }
+</style>
+<header>
+  <h1>Elliptic curves</h1>
+  <small>cryspy &nbsp; / &nbsp; Astra 01</small>
+</header>
+<script>
+  const $ = (id) => document.getElementById(id),
+    range = (n) => Array.from({ length: n }, (_, i) => i),
+    ctx = (id) => $(id).getContext("2d"),
+    pos = (ev, c) => {
+      let r = c.getBoundingClientRect();
+      return [
+        ((ev.clientX - r.left) * c.width) / r.width,
+        ((ev.clientY - r.top) * c.height) / r.height,
+      ];
+    };
+  function line(c, x, y, u, v, col = "#cedad9", w = 1) {
+    c.strokeStyle = col;
+    c.lineWidth = w;
+    c.beginPath();
+    c.moveTo(x, y);
+    c.lineTo(u, v);
+    c.stroke();
+  }
+  function dot(c, x, y, r, col) {
+    c.fillStyle = col;
+    c.beginPath();
+    c.arc(x, y, r, 0, 7);
+    c.fill();
+  }
+  function txt(c, s, x, y, col = "#172c36", size = 16) {
+    c.fillStyle = col;
+    c.font = size + "px system-ui";
+    c.textAlign = "center";
+    c.fillText(s, x, y);
+  }
+</script>
+<style>
+  [hidden] {
+    display: none !important;
+  }
+  canvas {
+    cursor: crosshair;
+  }
+  progress {
+    accent-color: #116b66;
+    width: 100%;
+  }
+  section {
+    overflow: auto;
+  }
+  summary {
+    cursor: pointer;
+  }
+</style>
+<style>
+  #table {
+    width: auto;
+    touch-action: auto;
+    cursor: pointer;
+  }
+  #scroll {
+    overflow: auto;
+    max-height: 395px;
+  }
+  #answer {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    margin: 10px 0;
+  }
+  #field {
+    max-width: 550px;
+    margin: auto;
+  }
+</style>
+<nav class="row">
+  <button onclick="tab(0)">Real curve</button
+  ><button onclick="tab(1)">Finite group</button
+  ><button onclick="tab(2)">Multiples & logs</button>
+</nav>
+<section class="row">
+  <span style="font: 24px Georgia">y² = x³ + ax + b</span>
+  <label>a <input id="a" type="number" step="any" value="-2" /></label
+  ><label>b <input id="b" type="number" step="any" value="2" /></label>
+  <label id="pl"
+    >p
+    <select id="p"></select></label
+  ><button onclick="reset()">Reset</button><span class="hot" id="err"></span>
+</section>
+<main id="work">
+  <div id="realPanel">
+    <div class="split">
+      <section><canvas id="real" width="800" height="660"></canvas></section>
+      <section>
+        <h3>Drag either point or choose a destination</h3>
+        <div class="row">
+          <button id="pick0" onclick="choose(0)">Move P</button
+          ><button id="pick1" onclick="choose(1)">Move Q</button
+          ><button
+            onclick="
+              points[active] = null;
+              draw();
+            "
+          >
+            Send to O
+          </button>
+        </div>
+        <p>
+          Click near the curve to place the selected point. Nearby points snap
+          to a tangent or a vertical line.
+        </p>
+        <div class="row">
+          <button
+            onclick="
+              points[1] = points[0];
+              draw();
+            "
+          >
+            Q = P</button
+          ><button
+            onclick="
+              points[1] = neg(points[0]);
+              draw();
+            "
+          >
+            Q = −P</button
+          ><button onclick="swap()">Swap</button>
+        </div>
+        <pre id="coords"></pre>
+        <div id="why" class="dark"></div>
+        <p>
+          View radius
+          <input
+            id="zoom"
+            type="range"
+            min="2"
+            max="16"
+            value="5"
+            oninput="draw()"
+          />
+        </p>
+        <p id="off"></p>
+      </section>
+    </div>
+  </div>
+  <div id="finitePanel">
+    <div class="row">
+      <label
+        >P
+        <select id="P"></select></label
+      ><label
+        >Q
+        <select id="Q"></select></label
+      ><button onclick="swap()">Swap</button><b id="size"></b>
+    </div>
+    <div id="answer" class="dark"></div>
+    <div id="group">
+      <div class="split">
+        <section><canvas id="field" width="600" height="600"></canvas></section>
+        <section>
+          <h3>Pick a point on the grid</h3>
+          <div class="row">
+            <button id="put0" onclick="choose(0)">Set P</button
+            ><button id="put1" onclick="choose(1)">Set Q</button
+            ><button onclick="pick(0)">○ O</button>
+          </div>
+          <p>
+            Color tracks x from left to right. Opposites share x, so their
+            shades differ. White denotes the identity.
+          </p>
+          <p id="eq"></p>
+          <p id="ord" class="big"></p>
+          <button onclick="tab(2)">Follow P around its cycle →</button>
+          <p>
+            Choose any square in the table to pin both inputs and the result.
+            The outlined row and column stay selected while scrolling.
+          </p>
+        </section>
+      </div>
+      <section>
+        <h3>Group table · row P + column Q</h3>
+        <div id="scroll"><canvas id="table"></canvas></div>
+      </section>
+    </div>
+    <section id="mult">
+      <h3>x(nP) against n · click a dot to set Q</h3>
+      <canvas id="chart" width="1060" height="400"></canvas>
+      <div class="row">
+        <button class="on" id="solve" onclick="findLog()">
+          Find k with kP = Q</button
+        ><span id="log"></span>
+      </div>
+      <p id="cycle"></p>
+      <p>
+        Compare n and ord(P) − n. The two points are negatives, so their
+        x-coordinates agree. A match in x alone can give two answers.
+      </p>
+    </section>
+  </div>
+</main>
+<script>
+  let mode = 0,
+    active = 0,
+    a = -2,
+    b = 2,
+    p = 17,
+    points = [],
+    group = [],
+    ids = new Map(),
+    idx = [1, 2],
+    M = [],
+    realCloud = [],
+    cell = 24,
+    drag = false,
+    lookup = [],
+    params = [
+      [-2, 2],
+      [2, 2],
+    ];
+  const prime = (n) =>
+    n >= 2 &&
+    !range(Math.floor(Math.sqrt(n)) + 1).some((i) => i >= 2 && n % i === 0);
+  $("p").innerHTML = range(252)
+    .filter((n) => n >= 5 && prime(n))
+    .map((n) => "<option>" + n + "</option>")
+    .join("");
+  $("p").value = 17;
+  const mod = (x) => ((x % p) + p) % p,
+    f = (x) => x ** 3 + a * x + b,
+    neg = (P) => (P ? [P[0], -P[1]] : null);
+  function show(P) {
+    return P ? "(" + P.map((v) => +v.toFixed(4)).join(", ") + ")" : "O";
+  }
+  function add(P, Q, finite = true) {
+    if (!P || !Q) return P || Q;
+    let [x, y] = P,
+      [u, v] = Q,
+      red = finite ? mod : (t) => t;
+    if (x === u && red(y + v) === 0) return null;
+    let [num, den] = x === u ? [3 * x * x + a, 2 * y] : [v - y, u - x],
+      m = num / den;
+    if (finite) {
+      let inv = 1;
+      while (mod(den * inv) !== 1 && inv < p) inv++;
+      m = mod(num * inv);
+    }
+    let X = red(m * m - x - u);
+    return [X, red(m * (x - X) - y)];
+  }
+  function choose(i) {
+    active = i;
+    for (let k of ["pick", "put"])
+      for (let j of [0, 1]) $(k + j).className = i === j ? "on" : "";
+  }
+  function swap() {
+    if (mode) idx.reverse();
+    else points.reverse();
+    draw();
+  }
+  function tab(i) {
+    mode = i;
+    document
+      .querySelectorAll("nav button")
+      .forEach((el, j) => (el.className = i === j ? "on" : ""));
+    $("realPanel").hidden = !!i;
+    $("pl").hidden = $("finitePanel").hidden = !i;
+    $("mult").hidden = i !== 2;
+    $("group").hidden = i !== 1;
+    let pair = params[+!!mode];
+    $("a").value = pair[0];
+    $("b").value = pair[1];
+    choose(active);
+    update();
+  }
+  function reset() {
+    params[+!!mode] = mode ? [2, 2] : [-2, 2];
+    $("p").value = 17;
+    $("zoom").value = 5;
+    points = [];
+    group = [];
+    tab(mode);
+  }
+  function update() {
+    let A = $("a").valueAsNumber,
+      B = $("b").valueAsNumber;
+    p = +$("p").value;
+    let D = 4 * A ** 3 + 27 * B ** 2;
+    let error = ![A, B].every(
+      (v) =>
+        Number.isFinite(v) &&
+        Math.abs(v) <= 1000 &&
+        (!mode || Number.isInteger(v)),
+    )
+      ? "Use " + (mode ? "integers" : "numbers") + " from −1000 to 1000."
+      : (mode ? mod(D) === 0 : Math.abs(D) < 1e-12)
+        ? "Singular curve. Change a or b."
+        : "";
+    $("err").textContent = error;
+    $("work").hidden = !!error;
+    if (error) return;
+    a = A;
+    b = B;
+    let key = +!!mode,
+      changed = params[key].join() != [a, b].join();
+    params[key] = [a, b];
+    if (!mode) {
+      if (changed || !points.length) {
+        let x = 0;
+        while (f(x) < 0) x++;
+        points = [
+          [x, Math.sqrt(f(x))],
+          [x + 2, Math.sqrt(f(x + 2))],
+        ];
+        if (!Number.isFinite(points[1][1])) points[1] = neg(points[0]);
+      }
+    } else if (changed || !group.length || group.p !== p) {
+      group = [null];
+      group.p = p;
+      for (let x = 0; x < p; x++)
+        for (let y = 0; y < p; y++) if (!mod(y * y - f(x))) group.push([x, y]);
+      ids = new Map(group.map((P, i) => [show(P), i]));
+      idx = [1, Math.min(2, group.length - 1)];
+      if (p === 17 && a === 2 && b === 2)
+        idx = [ids.get("(5, 1)"), ids.get("(6, 3)")];
+      let html = group
+        .map((P, i) => '<option value="' + i + '">' + show(P) + "</option>")
+        .join("");
+      for (let k of ["P", "Q"]) $(k).innerHTML = html;
+      lookup = group.map((P) => group.map((Q) => ids.get(show(add(P, Q)))));
+    }
+    draw();
+  }
+  for (let k of ["a", "b", "p"]) $(k).onchange = update;
+  ["P", "Q"].forEach(
+    (k, j) =>
+      ($(k).onchange = () => {
+        idx[j] = +$(k).value;
+        draw();
+      }),
+  );
+  function draw() {
+    if (!mode) return realDraw();
+    let [u, v] = idx,
+      S = lookup[u][v];
+    $("P").value = u;
+    $("Q").value = v;
+    M = [0];
+    for (let k = 1; k <= group.length; k++) M.push(lookup[M[k - 1]][u]);
+    let order = M.indexOf(0, 1);
+    $("size").textContent = group.length + " points over F" + p;
+    $("answer").textContent =
+      "P " +
+      show(group[u]) +
+      "  +  Q " +
+      show(group[v]) +
+      "  =  " +
+      show(group[S]) +
+      "  ·  table IDs " +
+      [u, v, S].map((k) => k || "O").join(" / ");
+    $("ord").textContent = "ord(P) = " + order;
+    $("eq").textContent =
+      "4a³ + 27b² ≡ " + mod(4 * a ** 3 + 27 * b ** 2) + " (mod " + p + ")";
+    $("cycle").textContent =
+      order +
+      "P = O is the first positive return to the identity. The plot covers n = 0 through " +
+      group.length +
+      ".";
+    $("log").textContent = "";
+    if (mode === 2) return chart();
+    let c = ctx("field");
+    c.clearRect(0, 0, 600, 600);
+    let h = 520 / (p - 1),
+      X = (x) => 40 + h * x,
+      Y = (y) => 560 - h * y;
+    for (let i = 0; i < p; i += Math.ceil(p / 25)) {
+      line(c, X(i), 40, X(i), 560);
+      line(c, 40, Y(i), 560, Y(i));
+      txt(c, i, X(i), 586);
+      txt(c, i, 23, Y(i) + 5);
+    }
+    group.forEach((P, j) => {
+      if (P) dot(c, X(P[0]), Y(P[1]), Math.min(12, h * 0.39 + 1), color(j));
+    });
+    let labels = {};
+    [u, v, S].forEach((i, k) => (labels[i] ??= []).push(["P", "Q", "Σ"][k]));
+    for (let i in labels) {
+      let P = group[i];
+      if (!P) continue;
+      let x = X(P[0]),
+        y = Y(P[1]);
+      dot(c, x, y, 13, "#142c36");
+      dot(c, x, y, 10, color(+i));
+      txt(c, labels[i].join("="), x, y - 16, "#112735", 18);
+    }
+    let t = $("table"),
+      n = group.length;
+    cell = n > 110 ? 12 : n > 45 ? 18 : 32;
+    t.width = t.height = cell * (n + 1);
+    c = ctx("table");
+    for (let i = 0; i < n; i++)
+      for (let j = 0; j < n; j++) {
+        let k = lookup[i][j];
+        c.fillStyle = color(k);
+        c.fillRect((j + 1) * cell, (i + 1) * cell, cell - 1, cell - 1);
+        if (cell >= 30)
+          txt(
+            c,
+            k || "O",
+            (j + 1.5) * cell,
+            (i + 1.67) * cell,
+            k ? "#fff" : "#172c36",
+            13,
+          );
+      }
+    for (let j = 0; j < n; j++) {
+      c.fillStyle = color(j);
+      for (let [x, y] of [
+        [0, j + 1],
+        [j + 1, 0],
+      ]) {
+        c.fillRect(x * cell, y * cell, cell - 2, cell - 2);
+        if (cell >= 30)
+          txt(
+            c,
+            j || "O",
+            (x + 0.5) * cell,
+            (y + 0.67) * cell,
+            j ? "white" : "black",
+            13,
+          );
+      }
+    }
+    c.strokeStyle = "#172c36";
+    c.lineWidth = 3;
+    c.strokeRect(1, (u + 1) * cell, t.width - 2, cell);
+    c.strokeRect((v + 1) * cell, 1, cell, t.height - 2);
+    c.strokeStyle = "white";
+    c.strokeRect((v + 1) * cell + 3, (u + 1) * cell + 3, cell - 6, cell - 6);
+  }
+  function color(i) {
+    return !i
+      ? "white"
+      : "hsl(" +
+          ((group[i][0] - group[1][0]) * 278) /
+            Math.max(1, group.at(-1)[0] - group[1][0]) +
+          " 76% " +
+          (group[i][1] > p / 2 ? 48 : 34) +
+          "%)";
+  }
+  function pick(i) {
+    idx[active] = i;
+    choose(1 - active);
+    draw();
+  }
+  $("field").onclick = (e) => {
+    let [x, y] = pos(e, $("field")),
+      scale = (p - 1) / 520;
+    let i = ids.get(
+      show([Math.round((x - 40) * scale), Math.round((560 - y) * scale)]),
+    );
+    if (i !== undefined) pick(i);
+  };
+  $("table").onclick = (e) => {
+    let [v, u] = pos(e, $("table")).map((x) => Math.floor(x / cell) - 1);
+    if (u >= 0) idx[0] = u;
+    if (v >= 0) idx[1] = v;
+    draw();
+  };
+  function chart() {
+    let c = ctx("chart");
+    c.clearRect(0, 0, 1060, 400);
+    let X = (n) => 55 + (960 * n) / group.length,
+      Y = (i) => (i ? 345 - (group[i][0] * 260) / (p - 1) : 36);
+    for (let x = 0; x < p; x += Math.ceil(p / 8)) {
+      let y = 345 - (x * 260) / (p - 1);
+      line(c, 55, y, 1015, y);
+      txt(c, x, 28, y + 5);
+    }
+    txt(c, "O", 28, 42);
+    line(c, 55, 36, 1015, 36);
+    txt(c, "n", 1040, 377);
+    M.forEach((i, n) => {
+      let x = X(n),
+        y = Y(i);
+      if (i === idx[1]) dot(c, x, y, 11, "#ed9c35");
+      dot(
+        c,
+        x,
+        y,
+        Math.min(7, 400 / group.length + 2),
+        i ? color(i) : "#172c36",
+      );
+      if (n % Math.ceil(group.length / 20) === 0) txt(c, n, x, 376);
+    });
+  }
+  $("chart").onclick = (e) => {
+    let n = Math.round(((pos(e, $("chart"))[0] - 55) * group.length) / 960);
+    if (M[n] != null) {
+      idx[1] = M[n];
+      draw();
+      findLog();
+    }
+  };
+  function findLog() {
+    let k = M.indexOf(idx[1]);
+    $("log").textContent =
+      k < 0
+        ? "Q lies outside ⟨P⟩. No solution."
+        : "k ≡ " +
+          k +
+          " (mod " +
+          M.indexOf(0, 1) +
+          ") · first occurrence in the plotted orbit";
+  }
+  function realDraw() {
+    let c = ctx("real"),
+      R = +$("zoom").value,
+      X = (x) => 400 + (365 * x) / R,
+      Y = (y) => 350 - (274 * y) / R;
+    c.clearRect(0, 0, 800, 660);
+    c.fillStyle = "#d5efeb";
+    c.fillRect(0, 0, 800, 60);
+    txt(
+      c,
+      "O   ·   Drag P or Q here to reach infinity",
+      400,
+      24,
+      "#075c56",
+      20,
+    );
+    for (let i = -R; i <= R; i += Math.ceil(R / 8)) {
+      line(c, X(i), 76, X(i), 624, i ? "#e2e9e7" : "#70858a");
+      line(c, 35, Y(i), 765, Y(i), i ? "#e2e9e7" : "#70858a");
+      txt(c, i, X(i), 647);
+      txt(c, i, 17, Y(i) + 5);
+    }
+    c.save();
+    c.beginPath();
+    c.rect(34, 75, 732, 550);
+    c.clip();
+    realCloud = [];
+    for (let sign of [1, -1]) {
+      let last = null;
+      for (let i = 0; i <= 3000; i++) {
+        let x = R * (i / 1500 - 1),
+          y = sign * Math.sqrt(f(x));
+        if (i && Boolean(last) !== Number.isFinite(y)) {
+          let lo = x - R / 1500,
+            hi = x;
+          for (let k = 0; k < 48; k++) {
+            let mid = (lo + hi) / 2;
+            if (f(mid) >= 0 === f(lo) >= 0) lo = mid;
+            else hi = mid;
+          }
+          let root = (lo + hi) / 2;
+          if (last) line(c, ...last, X(root), Y(0), "#1b4051", 3);
+          else last = [X(root), Y(0)];
+          realCloud.push([root, 0, X(root), Y(0)]);
+        }
+        if (!Number.isFinite(y)) {
+          last = null;
+          continue;
+        }
+        if (last) line(c, ...last, X(x), Y(y), "#1b4051", 3);
+        last = [X(x), Y(y)];
+        if (Math.abs(y) <= R) realCloud.push([x, y, ...last]);
+      }
+    }
+    let [P, Q] = points,
+      S = add(P, Q, false),
+      T = neg(S),
+      explain = "O is the identity. Adding it leaves the other point fixed.";
+    if (P && Q) {
+      if (!S) {
+        line(c, X(P[0]), 76, X(P[0]), 624, "#c24827", 3);
+        explain = "A vertical line meets the curve at infinity. The sum is O.";
+      } else {
+        let m =
+          P[0] === Q[0]
+            ? (3 * P[0] ** 2 + a) / (2 * P[1])
+            : (Q[1] - P[1]) / (Q[0] - P[0]);
+        let y = (x) => m * (x - P[0]) + P[1];
+        line(c, 35, Y(y(-R)), 765, Y(y(R)), "#c24827", 3);
+        c.setLineDash([6, 5]);
+        line(c, X(S[0]), Y(S[1]), X(S[0]), Y(-S[1]), "#086d69", 3);
+        c.setLineDash([]);
+        explain =
+          (P[0] === Q[0] ? "Tangent" : "Chord") +
+          " slope " +
+          m.toFixed(3) +
+          ". Reflect the third intersection across the x-axis to get P + Q.";
+      }
+    }
+    c.restore();
+    let marks = new Map(),
+      off = [];
+    [P, Q, ...(P && Q ? [T] : []), S].forEach((v, i, arr) => {
+      let label = i === arr.length - 1 ? "P+Q" : ["P", "Q", "−(P+Q)"][i];
+      if (!marks.has(show(v))) marks.set(show(v), { v, l: [] });
+      marks.get(show(v)).l.push(label);
+    });
+    for (let { v, l } of marks.values()) {
+      if (!v) {
+        txt(c, l.join(" = ") + " = O", 400, 50);
+        continue;
+      }
+      let [x, y] = v;
+      if (Math.max(Math.abs(x), Math.abs(y)) > R) {
+        off.push(l.join("="));
+        continue;
+      }
+      let col = l.includes("P+Q")
+        ? "#057870"
+        : l.includes("P")
+          ? "#c54c23"
+          : "#6f48af";
+      dot(c, X(x), Y(y), 12, "white");
+      dot(c, X(x), Y(y), 9, col);
+      txt(
+        c,
+        l.join("="),
+        Math.max(72, Math.min(728, X(x))),
+        Y(y) + (y < 0 ? 27 : -16),
+        col,
+        19,
+      );
+    }
+    $("off").textContent = off.length
+      ? "Outside this view: " + off.join(", ") + ". Increase the radius."
+      : "";
+    $("why").textContent = explain;
+    $("coords").textContent =
+      "P     " + show(P) + "\nQ     " + show(Q) + "\nP + Q " + show(S);
+  }
+  function move(e) {
+    let [x, y] = pos(e, $("real"));
+    if (y < 61) points[active] = null;
+    else {
+      let best = Infinity,
+        V;
+      for (let [u, v, s, t] of realCloud) {
+        let d = (s - x) ** 2 + (t - y) ** 2;
+        if (d < best) {
+          best = d;
+          V = [u, v];
+        }
+      }
+      if (!V) return;
+      let W = points[1 - active];
+      if (W && Math.abs(W[0] - V[0]) < 0.04 * +$("zoom").value)
+        V = W[1] * V[1] >= 0 ? W : neg(W);
+      points[active] = V;
+    }
+    realDraw();
+  }
+  $("real").onpointerdown = (e) => {
+    let [x, y] = pos(e, $("real")),
+      r = +$("zoom").value;
+    let near = points.map(
+      (v) =>
+        v &&
+        Math.hypot(x - 400 - (365 * v[0]) / r, y - 350 + (274 * v[1]) / r) < 20,
+    );
+    if (near[1 - active] && !near[active]) choose(1 - active);
+    drag = true;
+    $("real").setPointerCapture(e.pointerId);
+    move(e);
+  };
+  $("real").onpointermove = (e) => {
+    if (drag) move(e);
+  };
+  $("real").onlostpointercapture = () => (drag = false);
+  tab(0);
+</script>
