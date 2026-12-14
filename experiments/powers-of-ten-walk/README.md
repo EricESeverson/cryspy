@@ -55,6 +55,30 @@ reflected until the file is rebuilt with `scripts/build_challenges.py`.
    and are not counted as open problems. Results:
    [`results-next-prime.json`](results-next-prime.json).
 
+6. **Index calculus, night of Dec 12** (10 cores, 20-30 min cap per prime,
+   d = 24 to 49): only d = 24 finished, g^x = 67 mod 10^24 + 7 (g = 5),
+   x = 216709615742816391351427, 529 s.
+7. **Factor-base tables** (Dec 12-14, index calculus with a sieve, up to 10
+   cores): for every d from 2 to 50, the next prime p, its generator g, the
+   bound, and the discrete log of every prime in the factor base. d = 50 has
+   4200 primes up to 39971 and took 52 minutes. One file per d in
+   [`results-index-calculus-tables/`](results-index-calculus-tables).
+8. **Trial division and rho on every untried number** (Dec 13): all 8649 walk
+   numbers that run 5 marked `"untried"`. 3502 are now fully factored; for
+   the other 5147 the leftover composite (`remaining`) is still open, and
+   `bound` says what is known about it. One JSON object per line:
+   [`results-untried.jsonl`](results-untried.jsonl).
+9. **p - 1 climb and SNFS overnight** (Dec 13-14): the special number field
+   sieve on p - 1 for next primes from d = 72 to 100. 14 split (3 of them
+   finished by the quadratic sieve), 8 starved (d = 87, 91, 92, 95, 96, 98,
+   99, 100). Plus one p - 1 split at d = 64. Factors are Miller-Rabin
+   probable primes, not certified.
+   [`results-snfs-overnight.jsonl`](results-snfs-overnight.jsonl),
+   [`results-p-minus-1.jsonl`](results-p-minus-1.jsonl).
+
+`challenges.json` has not been rebuilt since run 5, so it still lists some
+problems that runs 6-9 solved.
+
 The walk results files (runs 1, 2 and 5) have one entry per d with a row per number (`k` for
 10^d + k): `factors` as `[prime, exponent]` pairs, `unresolved` for parts not
 yet split, `seconds` and `method`, `cracked` when run 2 or 3 finished it, and
