@@ -250,3 +250,26 @@ def test_irreducibility_inputs(p, n):
 def test_degree_cases():
     from cryspy.finite_field.scaling import degree_cases
     assert degree_cases(2, 2, 5) == [(2, 2), (2, 3), (2, 4), (2, 5)]
+
+
+def test_time_per_call_single_call_timeout():
+    import time
+    from cryspy.finite_field.scaling import time_per_call
+    assert time_per_call(lambda: time.sleep(0.5), limit=0.05) == (None, None, 1)
+
+
+def test_time_per_call_batch_timeout_retries_smaller():
+    import time
+    from cryspy.finite_field.scaling import time_per_call
+    calls = []
+
+    def call():                                  # first call fast, later calls slower
+        calls.append(1)
+        if len(calls) > 1:
+            time.sleep(0.002)
+        return "ok"
+
+    answer, seconds, batch = time_per_call(call, limit=0.05, repeats=3, target=1.0)
+    assert answer == "ok"
+    assert seconds is not None and seconds >= 0.002
+    assert batch * 0.002 < 0.05                  # the batch was cut down to fit the limit

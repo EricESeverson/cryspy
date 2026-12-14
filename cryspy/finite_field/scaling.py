@@ -224,16 +224,23 @@ def irreducibility_inputs(p, n):
 
 
 def time_per_call(call, limit, repeats=5, target=0.005, max_batch=10_000):
-    """Median seconds per call of call(), over `repeats` timed samples.
+    """Time call() and return (answer, seconds_per_call, batch).
 
-    A fast call is timed in batches: one sample is `batch` calls in a row,
-    with batch chosen so that a sample takes about `target` seconds, and the
-    sample time is divided by batch. Returns (seconds_per_call, batch), or
-    (None, 1) if a single sample ran past the limit.
+    The first call is timed on its own, and its return value is the answer
+    (so the caller can check it without calling again). If that single call
+    runs past the limit, returns (None, None, 1): a real timeout.
+
+    Then `repeats` samples are timed, and the median time per call is
+    returned. A fast call is timed in batches: one sample is `batch` calls in
+    a row, with batch chosen so that a sample takes about `target` seconds,
+    and the sample time is divided by batch. If a batch runs past the limit,
+    the batch is halved and that sample retried; only a batch of one call
+    running past the limit counts as a timeout (seconds_per_call None).
     """
-    first = timed(call, limit)
+    answers = []
+    first = timed(lambda: answers.append(call()), limit)
     if first is None:
-        return None, 1
+        return None, None, 1
     batch = 1 if first >= target else min(max_batch, max(1, round(target / max(first, 1e-7))))
 
     def run_batch():
@@ -241,28 +248,37 @@ def time_per_call(call, limit, repeats=5, target=0.005, max_batch=10_000):
             call()
 
     samples = []
-    for _ in range(repeats):
+    while len(samples) < repeats:
         seconds = timed(run_batch, limit)
-        if seconds is None:
-            return None, batch
-        samples.append(seconds / batch)
-    return median(samples), batch
+        if seconds is not None:
+            samples.append(seconds / batch)
+        elif batch > 1:
+            batch //= 2                  # a slow batch, not a slow call: retry smaller
+        else:
+            return answers[0], None, 1
+    return answers[0], median(samples), batch
 
 
-def time_irreducibility(names, cases, limit, repeats=5, skip_after_timeout=False):
+def time_irreducibility(names, cases, limit, repeats=5, skip_after_timeout=False,
+                        progress=False):
     """Check and time Polynomial methods on the same inputs for each (p, n).
 
     Inputs come from irreducibility_inputs and are built before any timing.
+    The answer of the first timed call is checked; a wrong answer raises
+    ValueError naming the method, polynomial and expected result.
+
     Returns one dict per (method, input, p, n) with keys method, input, p, n,
     q, polynomial, batch and seconds: the median time per call, None if a
-    run went past the limit, or "skipped". With skip_after_timeout (used for
-    the fixed-p mode, where cases grow), a method that timed out on an input
-    is skipped for that input in every later case.
+    single call went past the limit, or "skipped". With skip_after_timeout
+    (used for the fixed-p mode, where cases grow), a method that timed out on
+    an input is skipped for that input in every later case; the other method
+    and inputs go on. With progress, prints one line per case as it finishes.
     """
     methods = {name: getattr(Polynomial, name) for name in names}
     timed_out = set()
     records = []
-    for p, n in cases:
+    for index, (p, n) in enumerate(cases, start=1):
+        new_timeouts = []
         for label, f, expected in irreducibility_inputs(p, n):
             for name, method in methods.items():
                 record = {"method": name, "input": label, "p": p, "n": n, "q": p ** n,
@@ -271,15 +287,24 @@ def time_irreducibility(names, cases, limit, repeats=5, skip_after_timeout=False
                 if (name, label) in timed_out:
                     record["seconds"] = "skipped"
                     continue
-                answer = method(f, p)
-                if answer != expected:
+                answer, seconds, batch = time_per_call(lambda: method(f, p), limit, repeats)
+                if seconds is not None and answer != expected:
                     raise ValueError(
                         f"{name} returned {answer!r} for {f} over F_{p}; expected {expected}"
                     )
-                seconds, batch = time_per_call(lambda: method(f, p), limit, repeats)
                 record["seconds"], record["batch"] = seconds, batch
-                if seconds is None and skip_after_timeout:
-                    timed_out.add((name, label))
+                if seconds is None:
+                    new_timeouts.append(f"{name} on {label}")
+                    if skip_after_timeout:
+                        timed_out.add((name, label))
+        if progress:
+            where = f"degree {n}/{cases[-1][1]}" if skip_after_timeout else f"field {p}^{n} ({index}/{len(cases)})"
+            line = f"[{where}] done"
+            if new_timeouts:
+                line += f"; past {limit:g} s limit: " + ", ".join(new_timeouts)
+            if skip_after_timeout and timed_out:
+                line += "; skipping from now on: " + ", ".join(f"{a} on {b}" for a, b in sorted(timed_out))
+            print(line, flush=True)
     return records
 
 

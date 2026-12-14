@@ -26,7 +26,8 @@ Each point is the median of 5 timed samples, per call. Fast calls are timed
 in batches (a sample is many calls in a row, divided by the number of calls).
 Answers are checked. A run past --limit is a hollow triangle at the limit;
 in degree mode that method is then skipped for that input at higher degrees,
-and skipped cases are left blank. The timing table is printed too, with the
+and skipped cases are left blank. A progress line is printed after each
+degree (or field), with any timeouts. The timing table is printed at the end, with the
 ratio trial division / Rabin (above 1 means Rabin is faster).
 
 Needs matplotlib (already on Colab; otherwise pip install matplotlib).
@@ -133,7 +134,8 @@ def main():
         out = args.out or "irreducibility.png"
 
     records = time_irreducibility(METHODS, cases, args.limit,
-                                  skip_after_timeout=(args.mode == "degree"))
+                                  skip_after_timeout=(args.mode == "degree"), progress=True)
+    print()
     print_irreducibility_table(records, args.limit)
     plot(records, args.limit, out, args.mode)
 
