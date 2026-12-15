@@ -72,5 +72,32 @@ and also the elliptic curve values. Have this return an EllipticPoint, I'm not s
 for example you could make it a different way to initialize an EllipticPoint
 however probably there should be also a regular function which is exposed that just does this
 
+### request 6: visualizer
+
+The visualizer puts the multiples of P in 3D tab under the Over F_p tab,
+but I think it should go to the Multiples of P tab.
+Keep the colored arrows described as for the 2D case
+further, get rid of the find k button,
+instead make it so that you input the k and don't have Q at all.
+also, copy the bar graph on the side of the graph like eric has it
+where it shows how many times each value is hit
+Also, when you enter an invalid P or Q on this page,
+the text box suddenly moves down to the next line, and then it goes back after a point is entered
+
+### request 7: code
+
+can you generate some elliptic curve challenges for eric?
+specifically, make some examples which are weak to things in this list (chatgpt generated):
+Check	What you want
+Nonsingularity	Valid elliptic curve
+Group order	Calculate \(\#E(\mathbb F_p)\)
+Base point order	Large prime \(n\)
+Pohlig–Hellman	No smooth subgroup order
+Pollard rho	Large enough \(n\)
+MOV attack	Large embedding degree
+Special curves	Avoid known weak curve families
+
+and then probably put one which is completely secure
+
 
 thanks claude
