@@ -1,0 +1,26 @@
+{"parameter": 34, "order": "17179869183", "base": 11831756635, "modulus_terms": [0, 1, 3, 4, 34], "order_factors": {"3": 1, "43691": 1, "131071": 1}, "target": [1, 0, 0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 0, 0, 1, 0, 1, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 1], "bound": "17179869183", "method": "setup", "status": "ready", "seconds": 0.069}
+{"parameter": 36, "order": "68719476735", "base": 57027503253, "modulus_terms": [0, 2, 4, 5, 36], "order_factors": {"3": 3, "5": 1, "7": 1, "13": 1, "19": 1, "37": 1, "73": 1, "109": 1}, "target": [0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 1, 0, 1, 0, 0, 0, 0, 1, 1, 0, 1, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 1], "bound": "68719476735", "method": "setup", "status": "ready", "seconds": 0.095}
+{"parameter": 38, "order": "274877906943", "base": 2, "modulus_terms": [0, 1, 5, 6, 38], "order_factors": {"3": 1, "174763": 1, "524287": 1}, "target": [0, 1, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 1, 0, 0, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1], "bound": "274877906943", "method": "setup", "status": "ready", "seconds": 0.187}
+{"parameter": 40, "order": "1099511627775", "base": 2, "modulus_terms": [0, 3, 4, 5, 40], "order_factors": {"3": 1, "5": 2, "11": 1, "17": 1, "31": 1, "41": 1, "61681": 1}, "target": [0, 1, 0, 0, 0, 1, 1, 0, 0, 1, 0, 1, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1], "bound": "1099511627775", "method": "setup", "status": "ready", "seconds": 0.106}
+{"parameter": 44, "order": "17592186044415", "base": 7716239239710, "modulus_terms": [0, 5, 44], "order_factors": {"3": 1, "5": 1, "23": 1, "89": 1, "397": 1, "683": 1, "2113": 1}, "target": [0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1], "bound": "17592186044415", "method": "setup", "status": "ready", "seconds": 0.088}
+{"parameter": 34, "method": "baby-step giant-step", "budget_seconds": 5, "grind": false, "status": "timeout", "seconds": 5.0158}
+{"parameter": 34, "method": "Pohlig-Hellman", "budget_seconds": 5, "grind": false, "status": "verified", "exponent_matches": true, "seconds": 0.0552}
+{"parameter": 36, "method": "baby-step giant-step", "budget_seconds": 5, "grind": false, "status": "timeout", "seconds": 5.0182}
+{"parameter": 36, "method": "Pohlig-Hellman", "budget_seconds": 5, "grind": false, "status": "verified", "exponent_matches": true, "seconds": 0.0751}
+{"parameter": 38, "method": "baby-step giant-step", "budget_seconds": 5, "grind": false, "status": "timeout", "seconds": 5.0189}
+{"parameter": 38, "method": "Pohlig-Hellman", "budget_seconds": 5, "grind": false, "status": "verified", "exponent_matches": true, "seconds": 0.1372}
+{"parameter": 40, "method": "baby-step giant-step", "budget_seconds": 5, "grind": false, "status": "timeout", "seconds": 5.0191}
+{"parameter": 40, "method": "Pohlig-Hellman", "budget_seconds": 5, "grind": false, "status": "verified", "exponent_matches": true, "seconds": 0.0923}
+{"parameter": 44, "method": "baby-step giant-step", "budget_seconds": 5, "grind": false, "status": "timeout", "seconds": 5.0105}
+{"parameter": 44, "method": "Pohlig-Hellman", "budget_seconds": 5, "grind": false, "status": "verified", "exponent_matches": true, "seconds": 0.0817}
+{"parameter": 34, "method": "baby-step giant-step", "budget_seconds": 60, "grind": false, "babies": 131072, "giants": 55392, "status": "verified", "exponent_matches": true, "seconds": 7.8159}
+{"parameter": 36, "method": "baby-step giant-step", "budget_seconds": 60, "grind": false, "babies": 131072, "giants": 238833, "status": "verified", "exponent_matches": true, "seconds": 16.8959}
+{"parameter": 38, "method": "baby-step giant-step", "budget_seconds": 60, "grind": false, "status": "timeout", "seconds": 60.0243}
+{"parameter": 40, "method": "baby-step giant-step", "budget_seconds": 60, "grind": false, "status": "timeout", "seconds": 60.0152}
+{"parameter": 44, "method": "baby-step giant-step", "budget_seconds": 60, "grind": false, "status": "timeout", "seconds": 60.0258}
+{"parameter": 38, "method": "baby-step giant-step", "budget_seconds": 600, "grind": false, "babies": 131072, "giants": 1944871, "status": "verified", "exponent_matches": true, "seconds": 87.4803}
+{"parameter": 40, "method": "baby-step giant-step", "budget_seconds": 600, "grind": false, "babies": 131072, "giants": 3979179, "status": "verified", "exponent_matches": true, "seconds": 193.0971}
+{"parameter": 44, "method": "baby-step giant-step", "budget_seconds": 600, "grind": false, "status": "timeout", "seconds": 600.0247}
+{"parameter": 44, "method": "baby-step giant-step", "budget_seconds": 31536.63, "grind": true, "status": "running"}
+{"parameter": 44, "method": "baby-step giant-step", "budget_seconds": 31536.63, "grind": true, "babies": 131072, "giants": 78215518, "status": "verified", "exponent_matches": true, "seconds": 3803.5795}
+{"method": "run", "status": "finished", "pending": [], "finished_at": "2026-12-15T01:17:46"}
