@@ -215,3 +215,61 @@ def test_aes_example():
 def test_constructor_rejects(p, f):
     with pytest.raises(ValueError):
         FiniteField(p, f)
+
+
+# ---------------------------------------------------------------- scaling helpers (issue #70)
+
+def test_field_cases_up_to_256():
+    from cryspy.finite_field.scaling import field_cases
+    cases = field_cases(256)
+    assert all(n >= 2 and p ** n <= 256 for p, n in cases)
+    assert {(2, 8), (3, 2), (5, 3), (7, 2), (13, 2)} <= set(cases)
+    assert (17, 2) not in cases
+    assert field_cases(256, {3}) == [(3, 2), (3, 3), (3, 4), (3, 5)]
+
+
+def test_time_irreducibility_checks_both_methods():
+    from cryspy.finite_field.scaling import time_irreducibility
+    records = time_irreducibility(["is_irreducible_slow", "is_irreducible"], [(3, 2)], limit=2)
+    assert len(records) == 6                     # 2 methods x 3 inputs
+    assert all(isinstance(r["seconds"], float) and r["q"] == 9 for r in records)
+
+
+@pytest.mark.parametrize("p, n", [(2, 2), (2, 3), (2, 8), (2, 32), (3, 4), (5, 3)])
+def test_irreducibility_inputs(p, n):
+    from cryspy.finite_field.scaling import irreducibility_inputs
+    inputs = irreducibility_inputs(p, n)
+    assert [label for label, _, _ in inputs] == ["irreducible", "x^n", "product"]
+    for label, f, expected in inputs:
+        assert f.deg() == n
+        assert f.is_irreducible(p) == expected
+    product = inputs[2][1]
+    assert product.coeffs[0] % p != 0            # no factor x, unlike x^n
+
+
+def test_degree_cases():
+    from cryspy.finite_field.scaling import degree_cases
+    assert degree_cases(2, 2, 5) == [(2, 2), (2, 3), (2, 4), (2, 5)]
+
+
+def test_time_per_call_single_call_timeout():
+    import time
+    from cryspy.finite_field.scaling import time_per_call
+    assert time_per_call(lambda: time.sleep(0.5), limit=0.05) == (None, None, 1)
+
+
+def test_time_per_call_batch_timeout_retries_smaller():
+    import time
+    from cryspy.finite_field.scaling import time_per_call
+    calls = []
+
+    def call():                                  # first call fast, later calls slower
+        calls.append(1)
+        if len(calls) > 1:
+            time.sleep(0.002)
+        return "ok"
+
+    answer, seconds, batch = time_per_call(call, limit=0.05, repeats=3, target=1.0)
+    assert answer == "ok"
+    assert seconds is not None and seconds >= 0.002
+    assert batch * 0.002 < 0.05                  # the batch was cut down to fit the limit
