@@ -807,6 +807,14 @@ function drawFp() {
   g.font = `${13 * 1.15}px ${serif}`; g.fillStyle = dim; g.fillText('identity', idX, idY + rO + 48);
   g.textAlign = 'left';
 
+  // the mirror for negation: −(x, y) = (x, p − y), a reflection across the line halfway up (y = 0 is its own mirror image)
+  {
+    const my = MT + G - (p / 2 + 0.5) * cell;
+    g.strokeStyle = c3; g.lineWidth = 1.4; g.globalAlpha = 0.7; g.setLineDash([7, 5]);
+    g.beginPath(); g.moveTo(ML, my); g.lineTo(ML + G, my); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
+    g.fillStyle = c3; g.font = `italic ${13 * 1.15}px ${serif}`; g.textBaseline = 'middle'; g.textAlign = 'left';
+    g.fillText('mirror', ML + G + 6, my - 9); g.fillText('y ↔ p − y', ML + G + 6, my + 10);
+  }
   // grid points the line has passed through, curve or not
   if ($('latChk').checked) {
     g.strokeStyle = accent; g.lineWidth = 1.6;

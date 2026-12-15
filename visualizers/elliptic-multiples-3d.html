@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Multiples of P in 3D v1</title>
+<title>Multiples of P in 3D v2</title>
 <script>try{if(localStorage.getItem('handout-motif')==='hd')document.documentElement.dataset.motif='hd';}catch(e){}</script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/dreampulse/computer-modern-web-font@master/font/Serif/cmun-serif.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/dreampulse/computer-modern-web-font@master/font/Typewriter/cmun-typewriter.css">
@@ -56,7 +56,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 </head>
 <body data-mode="real">
 <div id="bar">
-  <span class="title">Multiples of <i>P</i> in 3D<span class="ver">v1</span></span>
+  <span class="title">Multiples of <i>P</i> in 3D<span class="ver">v2</span></span>
   <div class="grp"><button id="mReal" class="on">Real curve</button><button id="mFp">Over F<sub>p</sub></button></div>
   <span class="sep"></span>
   <div class="grp rOnly"><span class="var">y</span>² = <span class="var">x</span>³ + <input type="text" id="ra" value="-2"> <span class="var">x</span> + <input type="text" id="rb" value="1"></div>
@@ -66,11 +66,14 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   <div class="grp"><span><span class="var">n</span> up to</span>
     <button id="nDn">−</button><span class="cnt" id="nLab">8</span><button id="nUp">+</button>
     <button id="play">▶ grow</button></div>
+  <span class="sep"></span>
+  <div class="grp"><span>how <i>kP</i> is made:</span>
+    <button id="kDn">◀</button><span class="cnt" id="kLab" style="min-width:5ch;text-align:center">k = 3</span><button id="kUp">▶</button></div>
   <div class="grp" style="margin-left:auto"><button id="reset">Reset view</button></div>
 </div>
 <main>
   <div class="win">
-    <h2>The point <i>nP</i> drawn at height <i>n</i> <span class="sub">click a point on the floor curve to make it P. Drag to turn, wheel to zoom.</span></h2>
+    <h2>The point <i>nP</i> drawn at height <i>n</i> <span class="sub">drag P along the floor curve; click a point of the stack to see how it is made. Drag elsewhere to turn, wheel to zoom.</span></h2>
     <div class="cvw" id="wrap"><canvas id="cv"></canvas></div>
     <div class="read" id="read"></div>
   </div>
@@ -85,7 +88,7 @@ function isPrime(n) { if (n < 2) return false; for (let d = 2; d * d <= n; d++) 
 const fmt = v => (v < 0 ? '−' : '') + Math.abs(v).toFixed(3);
 
 /* ---------- state ---------- */
-const S = { mode: 'real', a: -2, b: 1, p: 17, fa: -2, fb: 1, N: 8, P: null, cam: { yaw: -0.6, pitch: 0.5, zoom: 1 }, hover: null };
+const S = { mode: 'real', a: -2, b: 1, p: 17, fa: -2, fb: 1, N: 8, P: null, cam: { yaw: -0.6, pitch: 0.5, zoom: 1 }, hover: null, k: 3 };
 const O = { inf: true };
 
 /* ---------- real curve ---------- */
@@ -231,6 +234,13 @@ function draw() {
       g.beginPath(); g.arc(q[0], q[1], 4.5, 0, 2 * Math.PI); g.fillStyle = FP.cols[k]; g.fill();
     });
   }
+  // the mirror for negation: over the reals the x axis (y -> -y); mod p the line halfway up (y -> p - y; y = 0 is its own mirror image)
+  if (S.mode === 'fp') {
+    const v = 2 * (S.p / 2 + 0.5) / S.p - 1;
+    g.strokeStyle = css('--s3'); g.lineWidth = 1.5; g.setLineDash([7, 5]); seg(proj(-1, v, 0), proj(1, v, 0)); g.setLineDash([]);
+    const q = proj(1.04, v, 0); g.fillStyle = css('--s3'); g.font = `italic ${13 * 1.15}px ${serif}`; g.textAlign = 'left';
+    g.fillText('mirror: y ↔ p − y', q[0] + 4, q[1]);
+  }
   // the pole for O
   g.strokeStyle = faint; g.setLineDash([3, 4]); seg(proj(...OUV, 0), proj(...OUV, hOf(S.N))); g.setLineDash([]);
   { const q = proj(...OUV, 0); g.beginPath(); g.arc(q[0], q[1], 6, 0, 2 * Math.PI); g.fillStyle = '#FFFFFF'; g.fill(); g.strokeStyle = faint; g.stroke();
@@ -266,8 +276,78 @@ function draw() {
       g.fillStyle = s.n === 1 ? c1 : ink; g.fillText(t, s.q[0] + 11, s.q[1]);
     }
   }
+  S.Pq = proj(...floorUV(S.P), 0);
+  drawStep(ms, pos);
   S.pos = pos;
   readout(pos);
+}
+
+/* how kP is made, drawn on the floor: the line through P and (k-1)P meets the curve again at -kP;
+   the mirror takes -kP to kP, which is then lifted to height k */
+function torusPieces(x0, y0, dx, dy, Sx, p) {
+  const ts = [0, Sx];
+  const cuts = (a, da) => { if (!da) return; const lo = Math.min(a, a + da * Sx), hi = Math.max(a, a + da * Sx);
+    for (let b = Math.ceil((lo + 0.5) / p) * p - 0.5; b <= hi; b += p) { const t = (b - a) / da; if (t > 0 && t < Sx) ts.push(t); } };
+  cuts(x0, dx); cuts(y0, dy); ts.sort((u, v) => u - v);
+  const out = [];
+  for (let q = 0; q + 1 < ts.length; q++) { const t0 = ts[q], t1 = ts[q + 1]; if (t1 - t0 < 1e-9) continue;
+    const tm = (t0 + t1) / 2, ox = Math.floor((x0 + tm * dx + 0.5) / p) * p, oy = Math.floor((y0 + tm * dy + 0.5) / p) * p;
+    out.push([x0 + t0 * dx - ox, y0 + t0 * dy - oy, x0 + t1 * dx - ox, y0 + t1 * dy - oy]); }
+  return out;
+}
+const gcdI = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a; };
+function drawStep(ms, pos) {
+  const k = S.k; if (k < 2 || k > S.N) { S.stepInfo = null; return; }
+  const g = G.g, A = S.P, B = ms[k - 2], sum = ms[k - 1];
+  const accent = css('--accent'), c1 = css('--s1'), c2 = css('--s2'), c3 = css('--s3'), faint = css('--faint'), bg = css('--bg'), serif = css('--serif');
+  const third = sum.inf ? O : { x: sum.x, y: S.mode === 'real' ? -sum.y : mod(-sum.y, S.p) };
+  const fq = pt => pt.inf ? proj(...OUV, 0) : proj(...floorUV(pt), 0);
+  const seg = (a, b) => { g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); };
+  const B2 = B.inf ? null : B;
+  const vertical = !B2 || sum.inf;
+  g.save(); g.strokeStyle = accent; g.lineWidth = 2.4; g.globalAlpha = 0.85;
+  if (S.mode === 'real') {
+    if (vertical) { const u = floorUV(A)[0]; if (Math.abs(u) <= 1) seg(proj(u, -1, 0), proj(u, 1, 0)); }
+    else {
+      const lam = Math.abs(A.x - B2.x) < 1e-12 ? (3 * A.x * A.x + S.a) / (2 * A.y) : (B2.y - A.y) / (B2.x - A.x);
+      g.beginPath(); let pen = false;
+      for (let i = 0; i <= 600; i++) {
+        const x = CX - BOX + 2 * BOX * i / 600, [u, v] = floorUV({ x, y: A.y + lam * (x - A.x) });
+        if (Math.abs(v) > 1) { pen = false; continue; }
+        const q = proj(u, v, 0); pen ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); pen = true;
+      }
+      g.stroke();
+    }
+  } else {
+    const p = S.p;
+    let dx, dy;
+    if (vertical) { dx = 0; dy = 1; }
+    else if (A.x !== B2.x || A.y !== B2.y) { dx = B2.x - A.x; dy = B2.y - A.y; const gg = gcdI(dx, dy); dx /= gg; dy /= gg; }
+    else { dx = 1; dy = mod((3 * A.x * A.x + S.fa) * inv(2 * A.y, p), p); if (dy > p / 2) dy -= p; }
+    g.beginPath();
+    for (const [xa, ya, xb, yb] of torusPieces(A.x, A.y, dx, dy, p, p)) { const a = proj(...floorUV({ x: xa, y: ya }), 0), b = proj(...floorUV({ x: xb, y: yb }), 0); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); }
+    g.stroke();
+  }
+  g.restore();
+  if (!sum.inf) {
+    g.strokeStyle = c3; g.lineWidth = 2.2; g.setLineDash([6, 5]); seg(fq(third), fq(sum)); g.setLineDash([]);
+    const top = pos[k - 1]; if (top && top.ok) { g.lineWidth = 2.5; seg(fq(sum), top.q); }
+  }
+  const ring = (pt, col, label, hollow) => {
+    if (!pt.inf && S.mode === 'real') { const [u, v] = floorUV(pt); if (Math.abs(u) > 1 || Math.abs(v) > 1) return; }
+    const q = fq(pt); g.beginPath(); g.arc(q[0], q[1], 9, 0, 2 * Math.PI); g.lineWidth = 2.8; g.strokeStyle = col;
+    if (hollow) { g.fillStyle = bg; g.fill(); } g.stroke();
+    g.font = `700 ${14 * 1.15}px ${serif}`; g.textAlign = 'left'; g.textBaseline = 'middle';
+    const tw = g.measureText(label).width; g.fillStyle = bg; g.globalAlpha = 0.85; g.fillRect(q[0] + 12, q[1] + 6, tw + 4, 20); g.globalAlpha = 1;
+    g.fillStyle = col; g.fillText(label, q[0] + 14, q[1] + 16);
+  };
+  ring(A, c1, 'P', false);
+  if (k > 2 && !B.inf) ring(B, c2, `${k - 1}P`, false);
+  if (!third.inf) ring(third, faint, `−${k}P`, true);
+  if (!sum.inf) ring(sum, c3, `${k}P`, false);
+  const sr = (n, col) => { const s = pos[n - 1]; if (!s || !s.ok) return; g.beginPath(); g.arc(s.q[0], s.q[1], 11, 0, 2 * Math.PI); g.lineWidth = 2.5; g.strokeStyle = col; g.stroke(); };
+  sr(1, c1); sr(k - 1, c2); sr(k, c3);
+  S.stepInfo = { k, B, sum, third };
 }
 
 function name(pt) { return pt.inf ? 'O' : S.mode === 'real' ? `(${fmt(pt.x)}, ${fmt(pt.y)})` : `(${pt.x}, ${pt.y})`; }
@@ -276,6 +356,8 @@ function readout(pos) {
   if (S.P && S.mode === 'fp') h += `<span><span class="lab">P has order</span> ${orderFp()}<span class="lab">: nP comes back to O, then the pattern repeats</span></span>`;
   const off = pos.filter(s => !s.ok).map(s => s.n);
   if (off.length) h += `<span class="lab">off the floor (|x| or |y| too large): n = ${off.slice(0, 8).join(', ')}${off.length > 8 ? ', …' : ''}</span>`;
+  const I = S.stepInfo;
+  if (I) h += `<span><span class="lab">${I.k}P:</span> the line through P and ${I.k === 2 ? 'P (tangent)' : (I.k - 1) + 'P'} meets the curve again at −${I.k}P = ${name(I.third)}; <span class="lab">mirror</span> → ${I.k}P = ${name(I.sum)}</span>`;
   if (S.hover != null && pos[S.hover - 1]) h += `<span>${S.hover}P = ${name(pos[S.hover - 1].pt)}</span>`;
   $('read').innerHTML = h;
 }
@@ -288,7 +370,10 @@ function defaultP() {
   for (const [x, y] of FP.pts) { S.P = { x, y }; const o = orderFp(); if (o > bo) { bo = o; best = S.P; } }
   S.P = best;
 }
-function setN(n) { S.N = Math.max(1, Math.min(n, 99)); $('nLab').textContent = S.N; draw(); }
+function setN(n) { S.N = Math.max(1, Math.min(n, 99)); $('nLab').textContent = S.N; setK(S.k); }
+function setK(k) { S.k = Math.max(2, Math.min(k, Math.max(2, S.N))); $('kLab').textContent = 'k = ' + S.k; draw(); }
+$('kUp').onclick = () => setK(S.k + 1);
+$('kDn').onclick = () => setK(S.k - 1);
 function setMode(m) {
   S.mode = m; document.body.dataset.mode = m;
   $('mReal').classList.toggle('on', m === 'real'); $('mFp').classList.toggle('on', m === 'fp');
@@ -328,11 +413,17 @@ function readCurve() {
 const cv = $('cv');
 let drag = null;
 const mpos = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-cv.addEventListener('pointerdown', e => { const [x, y] = mpos(e); drag = { x, y, x0: x, y0: y, moved: false }; cv.setPointerCapture(e.pointerId); cv.style.cursor = 'grabbing'; });
+function nearestFloor(x, y, lim) { let best = null, bd = lim; for (const s of S.floor || []) { const d = Math.hypot(s.q[0] - x, s.q[1] - y); if (d < bd) { bd = d; best = s.pt; } } return best; }
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = mpos(e);
+  const onP = S.Pq && Math.hypot(S.Pq[0] - x, S.Pq[1] - y) < 16;
+  drag = { x, y, x0: x, y0: y, moved: false, P: onP }; cv.setPointerCapture(e.pointerId); cv.style.cursor = 'grabbing';
+});
 cv.addEventListener('pointermove', e => {
   const [x, y] = mpos(e);
   if (drag) {
     if (Math.hypot(x - drag.x0, y - drag.y0) > 4) drag.moved = true;
+    if (drag.P) { const b = nearestFloor(x, y, 60); if (b && (b.x !== S.P.x || b.y !== S.P.y)) { S.P = { ...b }; draw(); } return; }
     if (drag.moved) {
       S.cam.yaw += (x - drag.x) * 0.008;
       S.cam.pitch = Math.max(0.05, Math.min(1.45, S.cam.pitch + (y - drag.y) * 0.006));
@@ -340,16 +431,17 @@ cv.addEventListener('pointermove', e => {
     }
     return;
   }
+  cv.style.cursor = S.Pq && Math.hypot(S.Pq[0] - x, S.Pq[1] - y) < 16 ? 'move' : 'grab';
   let h = null, bd = 12;
   for (const s of S.pos || []) if (s.ok) { const d = Math.hypot(s.q[0] - x, s.q[1] - y); if (d < bd) { bd = d; h = s.n; } }
   if (h !== S.hover) { S.hover = h; draw(); }
 });
 cv.addEventListener('pointerup', e => {
   const [x, y] = mpos(e);
-  if (drag && !drag.moved) {
-    let best = null, bd = 14;
-    for (const s of S.floor || []) { const d = Math.hypot(s.q[0] - x, s.q[1] - y); if (d < bd) { bd = d; best = s.pt; } }
-    if (best) { S.P = { ...best }; if (S.mode === 'fp') S.N = orderFp(); $('nLab').textContent = S.N; draw(); }
+  if (drag && drag.P && S.mode === 'fp') { setN(orderFp()); }
+  else if (drag && !drag.moved) {
+    if (S.hover != null && S.hover >= 2) setK(S.hover);
+    else { const best = nearestFloor(x, y, 14); if (best) { S.P = { ...best }; if (S.mode === 'fp') S.N = orderFp(); $('nLab').textContent = S.N; setK(S.k); } }
   }
   drag = null; cv.style.cursor = 'grab';
 });
