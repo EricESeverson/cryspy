@@ -54,5 +54,23 @@ no need to include any visualizations of the log finding process
 take inspiration from https://eric-severson.netlify.app/cryptography/discrete-log/#window
 although you don't need anything that is more advanced than what is described
 
+### request 4: visualizer
+
+In the bottom bar of the multiples of P,
+the last line of information does not make sense.
+Delete this line, instead make the thing that shows up while hovering permanent.
+Keep the clickability of multiples.
+visualize the double and add algorithm. for each clickable point,
+show the points which appear as steps of the double and add algorithm.
+Between a double step, add one color arrow,
+and then on an add step, add a different colored arrow.
+
+### request 5: code
+
+add something to EllipticPoint which recovers a possible y coordinate given the x coordinate
+and also the elliptic curve values. Have this return an EllipticPoint, I'm not sure where to put this
+for example you could make it a different way to initialize an EllipticPoint
+however probably there should be also a regular function which is exposed that just does this
+
 
 thanks claude
