@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PRNG Explorer v2</title>
+<title>PRNG Explorer v3</title>
 <style>
 :root {
   --bg: #fafaf7; --panel: #ffffff; --ink: #1d1d1f; --muted: #6b6b70; --line: #d9d9de;
@@ -114,8 +114,8 @@ table.ops .chg { color: #c0392b; font-weight: 700; }
 <body>
 
 <div id="toolbar">
-  <span class="title">PRNG Explorer <span class="ver" id="ver">v2</span></span>
-  <span class="seg"><button id="tabExplore" class="on">Explore</button><button id="tabCompare">Compare</button><button id="tabInside">Inside</button></span>
+  <span class="title">PRNG Explorer <span class="ver" id="ver">v3</span></span>
+  <span class="seg"><button id="tabInside" class="on">Algorithm Walkthrough</button><button id="tabExplore">Explore</button><button id="tabCompare">Compare</button></span>
   <span class="sep"></span>
   <button id="bNext">Next</button>
   <button id="bNext10">Next 10</button>
@@ -488,7 +488,7 @@ function autocorrelation(values, maxLag) {
 const $ = id => document.getElementById(id);
 let N = 1000;
 let view = "seq";
-let tab = "explore";
+let tab = "inside";
 
 /* A Source is one generator with its parameters and the outputs so far. */
 class Source {
@@ -871,16 +871,25 @@ function insideDuration(src) {
     default: return 1400;
   }
 }
-function startInsideAnim() {
-  const dur = insideDuration(A);
-  anim = dur ? { t0: performance.now(), dur } : null;
-  if (anim) requestAnimationFrame(frame);
+let queued = 0;   // outputs still to play after this one (Next 10)
+function startInsideAnim(speed = 1) {
+  const dur = insideDuration(A) / speed;
+  anim = dur ? { t0: performance.now(), dur, speed } : null;
+  if (anim) requestAnimationFrame(frame); else playQueued(speed);
 }
 function frame(now) {
   if (!anim || tab !== "inside") return;
   const t = Math.min(1, (now - anim.t0) / anim.dur);
   drawInside(t);
-  if (t < 1) requestAnimationFrame(frame); else anim = null;
+  if (t < 1) requestAnimationFrame(frame);
+  else { const sp = anim.speed; anim = null; playQueued(sp); }
+}
+/* Next 10 on the walkthrough: play each output's steps quickly, one after another. */
+function playQueued(speed) {
+  if (queued <= 0 || tab !== "inside" || !A.gen || A.values.length >= N) { queued = 0; refresh(); return; }
+  queued--;
+  A.advance(1); refresh();
+  startInsideAnim(speed);
 }
 
 function drawInside(t) {
@@ -1057,7 +1066,7 @@ function chachaGrid(words, opts = {}) {
 function insideChaCha(el, g, tr, t, src) {
   let h = `<div class="cap">One block is a 4 × 4 grid of 32-bit words: <span class="legend"><span style="background:#f6e7c8">constants</span><span style="background:#d9e8f7">key (the seed)</span><span style="background:#dcefdc">block counter</span><span style="background:#efdcef">nonce</span></span>
     20 rounds of quarter rounds scramble it (each mixes the four outlined words with add, XOR and rotate), then the starting grid is added back.
-    The 16 resulting words are the next 16 outputs. <a href="chacha20.html" target="_blank">Step through single operations in the ChaCha20 block widget →</a></div>`;
+    The 16 resulting words are the next 16 outputs.</div>`;
   if (!tr) { const p = g.peek(); el.innerHTML = h + `<div class="now">Block ${p.counter}, before any rounds:</div>` + chachaGrid(p.init, { roles: true }) + (src.values.length ? staleNote : pressNext(0)); return; }
   const r = tr.rec;
   if (tr.fresh && r.snaps && t < 0.85) {
@@ -1076,13 +1085,17 @@ function insideChaCha(el, g, tr, t, src) {
 
 function active() { return tab === "compare" ? [C1, C2] : [A]; }
 $("bNext").onclick = () => {
-  anim = null;
+  anim = null; queued = 0;
   active().forEach(s => s.advance(1)); refresh();
   if (tab === "inside") startInsideAnim();
 };
-$("bNext10").onclick = () => { anim = null; active().forEach(s => s.advance(10)); refresh(); };
-$("bAll").onclick = () => { anim = null; active().forEach(s => s.advance(N)); refresh(); };
-$("bReset").onclick = () => { anim = null; active().forEach(s => s.rebuild(0)); refresh(); };
+$("bNext10").onclick = () => {
+  anim = null; queued = 0;
+  if (tab === "inside") { queued = 10; playQueued(4); return; }
+  active().forEach(s => s.advance(10)); refresh();
+};
+$("bAll").onclick = () => { anim = null; queued = 0; active().forEach(s => s.advance(N)); refresh(); };
+$("bReset").onclick = () => { anim = null; queued = 0; active().forEach(s => s.rebuild(0)); refresh(); };
 $("len").onchange = () => {
   const v = Math.round(Number($("len").value));
   N = Math.max(1, Math.min(200000, Number.isFinite(v) ? v : 1000)); $("len").value = N;
@@ -1091,8 +1104,8 @@ $("len").onchange = () => {
 };
 for (const b of document.querySelectorAll("[data-view]")) b.onclick = () => { view = b.dataset.view; refresh(); };
 function setTab(name) {
-  tab = name; anim = null;
-  for (const [id, t] of [["tabExplore", "explore"], ["tabCompare", "compare"], ["tabInside", "inside"]]) $(id).classList.toggle("on", t === name);
+  tab = name; anim = null; queued = 0;
+  for (const [id, t] of [["tabInside", "inside"], ["tabExplore", "explore"], ["tabCompare", "compare"]]) $(id).classList.toggle("on", t === name);
   $("explore").classList.toggle("hidden", name === "compare");
   $("compare").classList.toggle("hidden", name !== "compare");
   refresh();
