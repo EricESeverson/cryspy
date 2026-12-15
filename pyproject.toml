@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cryspy"
+dynamic = ["version"]
+description = "The class library for Mathematical Cryptography, Block 2, 2026."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+profiling = ["line_profiler", "ipython"]
+dev = ["pytest"]
+
+[tool.setuptools]
+packages = ["cryspy", "cryspy.unit1_test"]
+
+[tool.setuptools.dynamic]
+version = { attr = "cryspy.__version__" }
+
+[tool.setuptools.package-data]
+cryspy = ["*.json"]
+"cryspy.unit1_test" = ["*.txt", "*.json"]
