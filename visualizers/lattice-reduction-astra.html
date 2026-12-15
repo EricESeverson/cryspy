@@ -1,0 +1,776 @@
+<!doctype html><meta charset="utf-8" /><meta
+  name="viewport"
+  content="width=device-width,initial-scale=1"
+/>
+<title>Reduce a lattice basis · Astra</title>
+<style>
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    max-width: 1160px;
+    margin: auto;
+    padding: clamp(12px, 3vw, 36px);
+    background: #f5f5ef;
+    color: #172c36;
+    font: 16px/1.45 system-ui;
+  }
+  header,
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 9px;
+  }
+  header {
+    border-top: 4px solid #172c36;
+    justify-content: space-between;
+    padding: 14px 0;
+  }
+  h1 {
+    font: normal clamp(30px, 4vw, 48px) Georgia;
+    margin: 0;
+    letter-spacing: -0.04em;
+  }
+  small,
+  h3 {
+    font: 600 12px/1.6 system-ui;
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    color: #44616c;
+  }
+  h3 {
+    margin: 0 0 10px;
+  }
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+    border: 1px solid #b5c6c7;
+    border-radius: 7px;
+    background: white;
+    padding: 7px 11px;
+    max-width: 100%;
+  }
+  input[type="number"] {
+    width: 7em;
+  }
+  button {
+    cursor: pointer;
+    font-weight: 550;
+  }
+  button:hover {
+    border-color: #087c76;
+    background: #dcf4ee;
+  }
+  button.on,
+  .on {
+    background: #116b66;
+    color: white;
+  }
+  button:disabled {
+    opacity: 0.45;
+  }
+  section {
+    padding: clamp(12px, 2vw, 22px);
+    background: white;
+    border: 1px solid #d9dfdd;
+    border-radius: 14px;
+    min-width: 0;
+    margin: 10px 0;
+  }
+  .split {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr;
+    gap: 16px;
+  }
+  .split > * {
+    min-width: 0;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    touch-action: none;
+  }
+  b {
+    color: #076861;
+  }
+  p {
+    margin: 8px 0;
+  }
+  code,
+  pre,
+  textarea {
+    font:
+      15px/1.6 ui-monospace,
+      monospace;
+  }
+  pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .big {
+    font: 32px Georgia;
+  }
+  .dark {
+    background: #172c36;
+    color: white;
+    padding: 16px;
+    border-radius: 10px;
+  }
+  .hot {
+    color: #bb4626;
+  }
+  input {
+    accent-color: #116b66;
+    vertical-align: middle;
+  }
+  footer {
+    font-size: 13px;
+    color: #48616e;
+    margin: 14px 0;
+  }
+  @media (max-width: 760px) {
+    .split {
+      display: block;
+    }
+    button {
+      padding: 6px 8px;
+    }
+    body {
+      font-size: 14px;
+    }
+  }
+</style>
+<header>
+  <h1>Reduce a lattice basis</h1>
+  <small>cryspy &nbsp; / &nbsp; Astra 01</small>
+</header>
+<script>
+  const $ = (id) => document.getElementById(id),
+    range = (n) => Array.from({ length: n }, (_, i) => i),
+    ctx = (id) => $(id).getContext("2d"),
+    pos = (ev, c) => {
+      let r = c.getBoundingClientRect();
+      return [
+        ((ev.clientX - r.left) * c.width) / r.width,
+        ((ev.clientY - r.top) * c.height) / r.height,
+      ];
+    };
+  function line(c, x, y, u, v, col = "#cedad9", w = 1) {
+    c.strokeStyle = col;
+    c.lineWidth = w;
+    c.beginPath();
+    c.moveTo(x, y);
+    c.lineTo(u, v);
+    c.stroke();
+  }
+  function dot(c, x, y, r, col) {
+    c.fillStyle = col;
+    c.beginPath();
+    c.arc(x, y, r, 0, 7);
+    c.fill();
+  }
+  function txt(c, s, x, y, col = "#172c36", size = 16) {
+    c.fillStyle = col;
+    c.font = size + "px system-ui";
+    c.textAlign = "center";
+    c.fillText(s, x, y);
+  }
+</script>
+<style>
+  [hidden] {
+    display: none !important;
+  }
+  canvas {
+    cursor: crosshair;
+  }
+  progress {
+    accent-color: #116b66;
+    width: 100%;
+  }
+  section {
+    overflow: auto;
+  }
+  summary {
+    cursor: pointer;
+  }
+</style>
+<style>
+  #matrix {
+    display: flex;
+    gap: 5px;
+    overflow: auto;
+    margin: 12px 0;
+  }
+  #matrix button {
+    flex: 1;
+    font: 18px/1.85 monospace;
+    padding: 6px;
+  }
+  #history button {
+    font-size: 13px;
+  }
+  #plane {
+    cursor: grab;
+  }
+  textarea {
+    width: 100%;
+  }
+</style>
+<div class="row">
+  <label
+    >Dimension
+    <select id="n" onchange="generate()">
+      <option>2</option>
+      <option>3</option>
+      <option>4</option>
+      <option>5</option>
+      <option>6</option>
+    </select></label
+  >
+  <button onclick="generate()">New puzzle</button
+  ><button onclick="edit()">Enter basis</button
+  ><button onclick="rewind(0)">Restart</button
+  ><button id="undo" onclick="rewind(hist.length - 2)">Undo</button>
+</div>
+<section hidden id="editor">
+  <p>
+    One column per line, with 2 to 6 integer coordinates per column between
+    −1000 and 1000.
+  </p>
+  <textarea id="input" rows="4"></textarea>
+  <div class="row">
+    <button class="on" onclick="custom()">Use these columns</button
+    ><button onclick="$('editor').hidden = true">Cancel</button
+    ><span id="error" class="hot"></span>
+  </div>
+</section>
+<div class="split">
+  <section>
+    <h3>Make the columns as perpendicular as possible</h3>
+    <div class="row">
+      <span class="big" id="ratio"></span><small>Hadamard ratio</small
+      ><span id="delta"></span>
+    </div>
+    <progress id="score" max="1"></progress>
+    <div id="matrix"></div>
+    <div class="row">
+      <button id="add" onclick="operation(1)">+=</button
+      ><button id="sub" onclick="operation(-1)">−=</button>
+      <label
+        >Factor
+        <input type="number" id="times" value="1" min="1" max="100" /></label
+      ><button
+        onclick="
+          target = -1;
+          sign = 0;
+          render();
+        "
+      >
+        Clear
+      </button>
+    </div>
+    <p id="status"></p>
+    <div id="stats" class="dark"></div>
+    <p>
+      Ratio = (|det B| / product of column lengths)<sup>1/n</sup>. Each move
+      preserves the lattice and its cell volume. A ratio of 1 means the columns
+      are perpendicular.
+    </p>
+    <button onclick="reveal()">Show best basis</button>
+    <div id="best" hidden></div>
+  </section>
+  <section>
+    <h3 id="visualTitle"></h3>
+    <canvas width="610" height="560" id="plane"></canvas>
+    <div id="space">
+      <div class="row">
+        <label
+          >Zoom
+          <input
+            type="range"
+            min="-4"
+            max="6"
+            value="0"
+            step=".1"
+            id="zoom"
+            oninput="picture()"
+        /></label>
+        <button onclick="fit()">Fit</button>
+      </div>
+      <div class="row">
+        <label
+          >Point radius
+          <input
+            id="radius"
+            type="range"
+            min="1"
+            max="45"
+            value="16"
+            oninput="picture()" /></label
+        ><span id="rval"></span>
+      </div>
+      <div id="angles" class="row">
+        <label
+          >Rotate
+          <input
+            type="range"
+            id="yaw"
+            min="-180"
+            max="180"
+            value="32"
+            oninput="picture()" /></label
+        ><label
+          >Tilt
+          <input
+            type="range"
+            id="pitch"
+            min="-90"
+            max="90"
+            value="25"
+            oninput="picture()"
+        /></label>
+      </div>
+    </div>
+    <p id="caption"></p>
+  </section>
+</div>
+<section>
+  <h3>Moves · select a step to rewind</h3>
+  <div class="row" id="history"></div>
+</section>
+<footer>
+  Try subtracting 10 copies of the first column from the second in the opening
+  puzzle. What stays fixed?
+</footer>
+<script>
+  const colors = [
+    "#007972",
+    "#ce4f21",
+    "#6954b5",
+    "#9a5b09",
+    "#4264ae",
+    "#942f70",
+  ];
+  let B,
+    base,
+    n,
+    hist,
+    target = -1,
+    sign = 0,
+    known,
+    cloud = [],
+    scale,
+    drag,
+    limited = false;
+  const inner = (v, w) => v.reduce((s, x, i) => s + x * w[i], 0),
+    norm = (v) => Math.hypot(...v),
+    plus = (v, w, k) => v.map((x, i) => x + k * w[i]),
+    copy = (A) => A.map((v) => v.slice());
+  function det(A) {
+    if (A.length === 1) return BigInt(A[0][0]);
+    return A[0].reduce(
+      (s, x, i) =>
+        x
+          ? s +
+            BigInt(x) *
+              (i % 2 ? -1n : 1n) *
+              det(A.slice(1).map((v) => v.filter((_, j) => j !== i)))
+          : s,
+      0n,
+    );
+  }
+  const volume = (A) => Math.abs(Number(det(A))),
+    ratio = (A) =>
+      Math.min(
+        1,
+        (volume(A) / A.reduce((p, v) => p * norm(v), 1)) ** (1 / A.length),
+      );
+  function generate() {
+    let d = +$("n").value,
+      U = range(d).map((i) =>
+        range(d).map((j) => (i === j ? 1 + Math.floor(4 * Math.random()) : 0)),
+      ),
+      A = copy(U);
+    for (let k = 0; k < d; k++) {
+      let i = (k + 1) % d;
+      A[i] = plus(A[i], A[k], (Math.random() < 0.5 ? 1 : -1) * 2);
+    }
+    start(A, U);
+  }
+  function start(A, U = null) {
+    base = copy(A);
+    B = copy(A);
+    known = U;
+    n = A.length;
+    $("n").value = n;
+    hist = [{ name: "Start", A: copy(A) }];
+    target = -1;
+    sign = 0;
+    $("editor").hidden = true;
+    $("best").hidden = true;
+    cloud = [];
+    limited = false;
+    if (n <= 3) makeCloud();
+    fit();
+    render();
+  }
+  function edit() {
+    $("editor").hidden = false;
+    $("input").value = base.map((v) => v.join(" ")).join("\n");
+    $("error").textContent = "";
+  }
+  function custom() {
+    let A = $("input")
+      .value.trim()
+      .split(/\n/)
+      .map((s) =>
+        s
+          .replace(/[\[\]()]/g, "")
+          .trim()
+          .split(/[,\s]+/)
+          .map((x) => (/^[+-]?\d+$/.test(x) ? Number(x) : NaN)),
+      );
+    if (
+      A.length < 2 ||
+      A.length > 6 ||
+      A.some(
+        (v) =>
+          v.length !== A.length ||
+          v.some((x) => !Number.isInteger(x) || Math.abs(x) > 1000),
+      )
+    )
+      return ($("error").textContent =
+        "Enter a square list of integers in range.");
+    if (!det(A))
+      return ($("error").textContent =
+        "Determinant zero. The columns are dependent.");
+    start(A);
+  }
+  function operation(k) {
+    sign = k;
+    render();
+  }
+  function selectCol(j) {
+    if (target === -1 || !sign || target === j) {
+      target = target === j ? -1 : j;
+      sign = 0;
+      render();
+      return;
+    }
+    let k = +$("times").value;
+    if (!Number.isInteger(k) || k < 1 || k > 100)
+      return ($("status").textContent = "Use a whole factor from 1 to 100.");
+    let col = plus(B[target], B[j], sign * k);
+    if (col.some((x) => Math.abs(x) > 1e6))
+      return ($("status").textContent =
+        "Coordinate limit reached. Try a smaller move.");
+    B[target] = col;
+    hist.push({
+      name:
+        "C" +
+        (target + 1) +
+        (sign > 0 ? " + " : " − ") +
+        (k === 1 ? "" : k) +
+        "C" +
+        (j + 1),
+      A: copy(B),
+    });
+    sign = 0;
+    $("best").hidden = true;
+    render();
+  }
+  function rewind(i) {
+    hist = hist.slice(0, i + 1);
+    B = copy(hist[i].A);
+    target = -1;
+    sign = 0;
+    $("best").hidden = true;
+    render();
+  }
+  function render() {
+    let r = ratio(B),
+      lens = B.map(norm);
+    $("ratio").textContent = r.toFixed(5);
+    $("score").value = r;
+    $("delta").textContent = "Start " + ratio(base).toFixed(5);
+    $("matrix").innerHTML = B.map(
+      (v, i) =>
+        '<button onclick="selectCol(' +
+        i +
+        ')" style="border-top:5px solid ' +
+        colors[i] +
+        '" class="' +
+        (i === target ? "on" : "") +
+        '">C' +
+        (i + 1) +
+        "<br>" +
+        v.join("<br>") +
+        "</button>",
+    ).join("");
+    $("stats").innerHTML =
+      "|det B| = " +
+      String(det(B)).replace("-", "") +
+      " &nbsp; · &nbsp; Defect " +
+      (r ** -n).toPrecision(4) +
+      "<br>Lengths &nbsp; " +
+      lens.map((x) => x.toFixed(2)).join(" &nbsp; / &nbsp; ");
+    $("status").textContent =
+      target < 0
+        ? r > 1 - 1e-12
+          ? "Perfect. These columns are orthogonal."
+          : "Choose the column to change."
+        : !sign
+          ? "Now choose += or −=."
+          : "Choose a column to " +
+            (sign === 1 ? "add to " : "subtract from ") +
+            "C" +
+            (target + 1) +
+            ".";
+    $("undo").disabled = hist.length === 1;
+    $("add").disabled = $("sub").disabled = target < 0;
+    $("add").className = sign === 1 ? "on" : "";
+    $("sub").className = sign === -1 ? "on" : "";
+    $("history").innerHTML = hist
+      .map(
+        (h, i) =>
+          '<button onclick="rewind(' +
+          i +
+          ')">' +
+          h.name +
+          " · " +
+          ratio(h.A).toFixed(3) +
+          "</button>",
+      )
+      .join("");
+    picture();
+  }
+  function reduced(A) {
+    let U = copy(A);
+    for (let k = 0; k < 500; k++) {
+      U.sort((v, w) => norm(v) - norm(w));
+      let changed = false;
+      for (let i = 1; i < U.length; i++)
+        for (let j = 0; j < i; j++) {
+          let x = U[i],
+            y = U[j],
+            v = plus(x, y, -Math.round(inner(x, y) / inner(y, y)));
+          if (inner(v, v) < inner(x, x)) {
+            U[i] = v;
+            changed = true;
+          }
+        }
+      if (!changed) break;
+    }
+    return U;
+  }
+  function reveal() {
+    let best = known || reduced(B);
+    $("best").hidden = !$("best").hidden;
+    $("best").innerHTML =
+      "<p><b>" +
+      (known || n === 2 || ratio(best) === 1
+        ? "Optimal"
+        : "Pairwise reduction · may be suboptimal") +
+      " · " +
+      ratio(best).toFixed(5) +
+      "</b></p><pre>" +
+      best
+        .map((v, i) => "C" + (i + 1) + "   (" + v.join(", ") + ")")
+        .join("\n") +
+      "</pre>" +
+      (known
+        ? "The puzzle was generated from these orthogonal vectors."
+        : n === 2
+          ? "Gauss reduction in the plane minimizes the product of the two lengths."
+          : "Each reduction subtracts an integer multiple of a shorter column.");
+  }
+  // Enumerate a sphere in Gram-Schmidt coordinates, with a rendering cap.
+  function makeCloud() {
+    let A = reduced(base),
+      U = [],
+      mu = [];
+    for (let i = 0; i < n; i++) {
+      let w = A[i];
+      mu[i] = [];
+      for (let j = 0; j < i; j++) {
+        mu[i][j] = inner(A[i], U[j]) / inner(U[j], U[j]);
+        w = plus(w, U[j], -mu[i][j]);
+      }
+      U.push(w);
+    }
+    let z = range(n).map(() => 0),
+      budget = 85000;
+    function visit(i, left) {
+      if (--budget < 0) {
+        limited = true;
+        return;
+      }
+      if (i < 0) {
+        cloud.push(
+          A.reduce(
+            (v, w, j) => plus(v, w, z[j]),
+            z.map(() => 0),
+          ),
+        );
+        return;
+      }
+      let shift = 0;
+      for (let j = i + 1; j < n; j++) shift += mu[j][i] * z[j];
+      let d = norm(U[i]),
+        r = Math.sqrt(Math.max(0, left)) / d;
+      for (
+        let t = Math.ceil(-shift - r - 1e-7);
+        t <= -shift + r + 1e-7 && budget >= 0;
+        t++
+      ) {
+        z[i] = t;
+        visit(i - 1, left - ((t + shift) * d) ** 2);
+      }
+    }
+    visit(n - 1, 45 ** 2);
+  }
+  function fit() {
+    $("zoom").value = 0;
+    scale = 224 / Math.max(...B.map(norm));
+    picture();
+  }
+  function picture() {
+    let c = ctx("plane");
+    c.clearRect(0, 0, 610, 560);
+    $("space").hidden = n > 3;
+    $("angles").hidden = n !== 3;
+    $("visualTitle").textContent =
+      n > 3
+        ? "Pairwise angles · degrees"
+        : n === 3
+          ? "Basis vectors · drag to rotate"
+          : "Basis vectors · fixed lattice";
+    if (n > 3) {
+      let h = 470 / n;
+      for (let i = 0; i < n; i++) {
+        txt(c, "C" + (i + 1), 83 + (i + 0.5) * h, 46);
+        txt(c, "C" + (i + 1), 53, 63 + (i + 0.55) * h);
+        for (let j = 0; j < n; j++) {
+          let cos = inner(B[i], B[j]) / norm(B[i]) / norm(B[j]);
+          c.fillStyle = "rgba(12,120,111," + (1 - Math.abs(cos)) * 0.75 + ")";
+          c.fillRect(83 + j * h, 63 + i * h, h - 2, h - 2);
+          txt(
+            c,
+            i === j
+              ? "·"
+              : (
+                  (Math.acos(Math.max(-1, Math.min(1, cos))) * 180) /
+                  Math.PI
+                ).toFixed(1),
+            83 + (j + 0.5) * h,
+            63 + (i + 0.55) * h,
+          );
+        }
+      }
+      $("caption").textContent = "Darker squares are closer to a right angle.";
+      return;
+    }
+    let a = n === 3 ? (+$("yaw").value * Math.PI) / 180 : 0,
+      b = n === 3 ? (+$("pitch").value * Math.PI) / 180 : 0,
+      s = scale * 2 ** +$("zoom").value,
+      R = +$("radius").value;
+    function project([x, y, z = 0]) {
+      let u = x * Math.cos(a) - y * Math.sin(a),
+        v = x * Math.sin(a) + y * Math.cos(a);
+      return [
+        305 + s * u,
+        280 - s * (n === 3 ? v * Math.sin(b) + z * Math.cos(b) : v),
+      ];
+    }
+    for (let i = 0; i < n; i++) {
+      let v = range(n).map((j) => (i === j ? 600 / s : 0));
+      line(c, ...project(v), ...project(v.map((x) => -x)));
+    }
+    let count = 0;
+    for (let v of cloud) {
+      let d = norm(v);
+      if (d > R) continue;
+      count++;
+      let [x, y] = project(v);
+      if (x < 0 || x > 610 || y < 0 || y > 560) continue;
+      dot(
+        c,
+        x,
+        y,
+        Math.min(4, Math.max(1, s / 5)),
+        "rgba(47,77,95," + (n === 3 ? 0.12 + 0.6 * (1 - d / R) : 0.43) + ")",
+      );
+    }
+    if (n === 2) {
+      let T = plus(B[0], B[1], 1);
+      c.fillStyle = "#087a7014";
+      c.beginPath();
+      c.moveTo(305, 280);
+      for (let v of [B[0], T, B[1]]) c.lineTo(...project(v));
+      c.closePath();
+      c.fill();
+      for (let v of B) line(c, ...project(v), ...project(T), "#609591", 2);
+    }
+    let outside = false;
+    B.forEach((v, i) => {
+      let [x, y] = project(v),
+        a = Math.atan2(y - 280, x - 305);
+      if (x < 15 || x > 595 || y < 15 || y > 545) outside = true;
+      line(c, 305, 280, x, y, colors[i], i === target ? 7 : 4);
+      for (let t of [-0.5, 0.5])
+        line(
+          c,
+          x,
+          y,
+          x - 14 * Math.cos(a + t),
+          y - 14 * Math.sin(a + t),
+          colors[i],
+          4,
+        );
+      txt(
+        c,
+        "C" + (i + 1),
+        x + 16 * Math.cos(a),
+        y + 16 * Math.sin(a) + 6,
+        colors[i],
+        19,
+      );
+    });
+    dot(c, 305, 280, 5, "#172c36");
+    $("rval").textContent = R;
+    $("caption").textContent =
+      (outside ? "Arrow outside view. Use Fit. " : "") +
+      count +
+      " points within radius " +
+      R +
+      (limited ? " (sample capped)." : ".") +
+      " Scroll over the plot to zoom.";
+  }
+  $("plane").onwheel = (e) => {
+    if (n > 3) return;
+    e.preventDefault();
+    $("zoom").value = +$("zoom").value - Math.sign(e.deltaY) * 0.25;
+    picture();
+  };
+  $("plane").onpointerdown = (e) => {
+    if (n !== 3) return;
+    drag = [e.clientX, e.clientY, +$("yaw").value, +$("pitch").value];
+    $("plane").setPointerCapture(e.pointerId);
+  };
+  $("plane").onpointermove = (e) => {
+    if (drag) {
+      $("yaw").value = drag[2] + e.clientX - drag[0];
+      $("pitch").value = drag[3] + e.clientY - drag[1];
+      picture();
+    }
+  };
+  $("plane").onlostpointercapture = () => (drag = null);
+  start([
+    [2, 2],
+    [20, 22],
+  ]);
+</script>
