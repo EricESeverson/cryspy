@@ -8,6 +8,8 @@ seeds. For every seed and size the runner times generating the bits, then
 counts ones, runs and adjacent pairs, for all bits and for the lowest bit of
 each output.
 
+**Start with [results.html](results.html)**: open it in a browser for pictures of everything below (speed, balance of 0s and 1s, neighbouring pairs, streaks, byte counts), with switches for the run size and for every bit versus the lowest bit of each output.
+
 ## Time to generate the bits
 
 Median over the seeds where all six generators finished that size
@@ -37,7 +39,7 @@ flips every single time.
 ## Files
 
 - `run_comparison.py`: the runner. From the repo root:
-  `python experiments/overnight-dec14-15/run_comparison.py . out.jsonl 2026-12-16T08:00 --seeds 2 --bit-powers 18 22`
+  `python experiments/prng-overnight-experiments/run_comparison.py . out.jsonl 2026-12-16T08:00 --seeds 2 --bit-powers 18 22`
 - `results/prng-brandon-A2.jsonl.gz`, `results/prng-brandon-B2.jsonl.gz`:
   the overnight runs (gzip; `gzip.open(path, "rt")` reads them line by line).
 - `results/prng-brandon-A.jsonl`, `results/prng-brandon-B.jsonl`: the
