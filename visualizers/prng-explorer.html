@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PRNG Explorer v1</title>
+<title>PRNG Explorer v2</title>
 <style>
 :root {
   --bg: #fafaf7; --panel: #ffffff; --ink: #1d1d1f; --muted: #6b6b70; --line: #d9d9de;
@@ -76,13 +76,46 @@ table.cmp td { font-variant-numeric: tabular-nums; }
 table.cmp th { color: var(--muted); font-weight: 600; }
 .tagA { color: rgb(var(--dot)); font-weight: 700; } .tagB { color: rgb(var(--dotB)); font-weight: 700; }
 .hidden { display: none !important; }
+button:disabled { opacity: .35; cursor: default; }
+button:disabled:hover { background: #fff; } button.on:disabled:hover { background: #1d1d1f; }
+/* Inside tab */
+#insideA { font-size: 17px; }
+#insideA .cap { color: var(--muted); font-size: 15px; margin: 4px 0 10px; line-height: 1.4; }
+#insideA .now { font-size: 18px; margin: 8px 0; min-height: 1.5em; }
+#insideA canvas { display: block; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.igrid { display: grid; grid-template-columns: repeat(4, 118px); gap: 6px; margin: 6px 0; }
+.icell { border: 2px solid var(--line); border-radius: 8px; padding: 6px 4px; text-align: center;
+  font-family: ui-monospace, Menlo, monospace; font-size: 17px; background: #fff; position: relative; }
+.icell .ix { position: absolute; left: 4px; top: 0; font-size: 10px; color: var(--muted); }
+.icell.c { background: #f6e7c8; } .icell.k { background: #d9e8f7; } .icell.t { background: #dcefdc; } .icell.n { background: #efdcef; }
+.icell.qr { border-color: #c0392b; box-shadow: 0 0 0 2px #c0392b; }
+.icell.used { color: #b5b5bb; }
+.icell.out { border-color: #1e8449; box-shadow: 0 0 0 3px #1e8449; }
+.legend span { display: inline-block; padding: 1px 8px; border-radius: 5px; margin-right: 6px; font-size: 14px; }
+.reg { display: flex; flex-wrap: wrap; gap: 2px; margin: 8px 0; }
+.reg b { display: inline-block; width: 22px; height: 30px; line-height: 30px; text-align: center; border: 1px solid var(--line);
+  border-radius: 4px; font-family: ui-monospace, Menlo, monospace; font-weight: 400; background: #fff; }
+.reg b.tap { background: #fde3cf; border-color: #c86e14; }
+.reg b.outbit { border-color: #c0392b; border-width: 2px; }
+.reg b.inbit { background: #d9e8f7; }
+.reg b.cur { background: #c0392b; color: #fff; }
+.reg b.used { background: #ededf0; color: #9a9aa0; }
+.reg b.empty { color: transparent; }
+table.ops { border-collapse: collapse; font-family: ui-monospace, Menlo, monospace; font-size: 15px; }
+table.ops td { padding: 3px 10px 3px 0; white-space: nowrap; }
+table.ops td.lbl { font-family: -apple-system, sans-serif; color: var(--muted); }
+table.ops .chg { color: #c0392b; font-weight: 700; }
+.bar { position: relative; height: 26px; border: 1px solid var(--line); border-radius: 6px; background: #fff; margin: 8px 0 22px; }
+.bar .mk { position: absolute; top: -4px; width: 3px; height: 32px; background: #c0392b; }
+.bar .lo, .bar .hi { position: absolute; top: 28px; font-size: 13px; color: var(--muted); }
+.bar .hi { right: 0; }
 </style>
 </head>
 <body>
 
 <div id="toolbar">
-  <span class="title">PRNG Explorer <span class="ver" id="ver">v1</span></span>
-  <span class="seg"><button id="tabExplore" class="on">Explore</button><button id="tabCompare">Compare</button></span>
+  <span class="title">PRNG Explorer <span class="ver" id="ver">v2</span></span>
+  <span class="seg"><button id="tabExplore" class="on">Explore</button><button id="tabCompare">Compare</button><button id="tabInside">Inside</button></span>
   <span class="sep"></span>
   <button id="bNext">Next</button>
   <button id="bNext10">Next 10</button>
@@ -119,6 +152,7 @@ table.cmp th { color: var(--muted); font-weight: 600; }
       <div class="view">
         <div class="status" id="statusA"></div>
         <div class="viewbox" id="viewA"></div>
+        <div id="insideA" class="hidden"></div>
       </div>
     </div>
     <div class="stats" id="statsA"></div>
@@ -178,7 +212,14 @@ function makeLCG(p) {
   if (m > 2n ** 53n) throw new Error("m must be at most 2^53 in this page");
   if (seed < 0n || seed >= m) throw new Error("seed must satisfy 0 <= seed < m");
   let x = seed;
-  return { range: Number(m), next() { x = ((a * x + c) % m + m) % m; return Number(x); } };
+  const g = { range: Number(m), trace: null, peek: () => ({ x, a, c, m }),
+    next() {
+      const prev = x, big = a * prev + c;
+      x = (big % m + m) % m;
+      g.trace = { prev, big, q: (big - x) / m, x, a, c, m };
+      return Number(x);
+    } };
+  return g;
 }
 
 // ---------------- LFSR (Fibonacci), output lowest bit ----------------
@@ -190,15 +231,20 @@ function makeLFSR(p) {
   if (!(seed > 0n && seed < 2n ** BigInt(width))) throw new Error("seed must satisfy 0 < seed < 2^width");
   if (!taps.includes(width)) throw new Error("taps must include width");
   const W = BigInt(width), shifts = taps.map(t => BigInt(width - t));
-  let state = seed;
+  let state = seed, steps = [];
   function nextBit() {
+    const before = state;
     const out = Number(state & 1n);
     let fb = 0n;
     for (const s of shifts) fb ^= (state >> s) & 1n;
     state = (state >> 1n) | (fb << (W - 1n));
+    steps.push({ before, after: state, out, fb: Number(fb) });
     return out;
   }
-  return { range: 2 ** bpv, bpv, next: packer(nextBit, bpv) };
+  const pack = packer(nextBit, bpv);
+  const g = { range: 2 ** bpv, bpv, trace: null, peek: () => ({ state, width, taps }),
+    next() { steps = []; const v = pack(); g.trace = { steps, width, taps, value: v, bpv }; return v; } };
+  return g;
 }
 
 // ---------------- Mersenne Twister MT19937, init_genrand seeding ----------------
@@ -211,24 +257,31 @@ function makeMT(p) {
     const prev = mt[i - 1];
     mt[i] = (Math.imul(1812433253, (prev ^ (prev >>> 30)) >>> 0) + i) >>> 0;
   }
-  let index = 624;
-  return { range: 2 ** 32, next() {
+  let index = 624, twists = 0;
+  const g = { range: 2 ** 32, trace: null, peek: () => ({ mt: Uint32Array.from(mt), index, twists }),
+    next() {
+    let before = null;
     if (index === 624) {
+      if (g.tracing) before = Uint32Array.from(mt);
       for (let i = 0; i < 624; i++) {
         const y = ((mt[i] & 0x80000000) | (mt[(i + 1) % 624] & 0x7FFFFFFF)) >>> 0;
         let v = (mt[(i + 397) % 624] ^ (y >>> 1)) >>> 0;
         if (y & 1) v = (v ^ 0x9908B0DF) >>> 0;
         mt[i] = v;
       }
-      index = 0;
+      index = 0; twists++;
     }
+    const at = index;
     let y = mt[index++];
-    y = (y ^ (y >>> 11)) >>> 0;
-    y = (y ^ ((y << 7) & 0x9D2C5680)) >>> 0;
-    y = (y ^ ((y << 15) & 0xEFC60000)) >>> 0;
-    y = (y ^ (y >>> 18)) >>> 0;
+    const temper = [y];
+    y = (y ^ (y >>> 11)) >>> 0; temper.push(y);
+    y = (y ^ ((y << 7) & 0x9D2C5680)) >>> 0; temper.push(y);
+    y = (y ^ ((y << 15) & 0xEFC60000)) >>> 0; temper.push(y);
+    y = (y ^ (y >>> 18)) >>> 0; temper.push(y);
+    g.trace = { before, after: before ? Uint32Array.from(mt) : null, mt, at, temper, twists };
     return y;
   } };
+  return g;
 }
 
 // ---------------- Blum Blum Shub: x -> x^2 mod pq, output lowest bit ----------------
@@ -240,9 +293,12 @@ function makeBBS(p) {
   const M = P * Q;
   if (!(seed > 1n && seed < M) || seed % P === 0n || seed % Q === 0n)
     throw new Error("seed must satisfy 1 < seed < p*q, coprime to p*q");
-  let x = seed * seed % M;
-  function nextBit() { x = x * x % M; return Number(x & 1n); }
-  return { range: 2 ** bpv, bpv, next: packer(nextBit, bpv) };
+  let x = seed * seed % M, steps = [];
+  function nextBit() { const prev = x; x = x * x % M; steps.push({ prev, x, bit: Number(x & 1n) }); return Number(x & 1n); }
+  const pack = packer(nextBit, bpv);
+  const g = { range: 2 ** bpv, bpv, trace: null, peek: () => ({ x, M, P, Q }),
+    next() { steps = []; const v = pack(); g.trace = { steps, M, value: v, bpv }; return v; } };
+  return g;
 }
 
 // ---------------- SHA-256 (FIPS 180-4), for the hash-based generator ----------------
@@ -293,33 +349,42 @@ function makeHash(p) {
   const seed = parseBig(p.seed, "seed");
   const bpv = parseSmall(p.bpv, "bits per value", 1, 32);
   if (seed < 0n || seed >= 2n ** 64n) throw new Error("seed must satisfy 0 <= seed < 2^64");
-  let counter = 0n, bits = [], pos = 0;
+  let counter = 0n, bits = [], pos = 0, used = 0, blocks = [];
   function refill() {
     const data = new Uint8Array(16);
     for (let i = 0; i < 8; i++) {
       data[7 - i] = Number((seed >> BigInt(8 * i)) & 0xffn);
       data[15 - i] = Number((counter >> BigInt(8 * i)) & 0xffn);
     }
+    const out = sha256(data);
+    blocks.push({ counter, input: data, output: out });
+    if (blocks.length > 2) blocks.shift();
     counter++;
     bits = bits.slice(pos); pos = 0;
-    for (const byte of sha256(data)) for (let k = 7; k >= 0; k--) bits.push((byte >> k) & 1);
+    for (const byte of out) for (let k = 7; k >= 0; k--) bits.push((byte >> k) & 1);
   }
-  function nextBit() { if (pos >= bits.length) refill(); return bits[pos++]; }
-  return { range: 2 ** bpv, bpv, next: packer(nextBit, bpv) };
+  function nextBit() { if (pos >= bits.length) refill(); used++; return bits[pos++]; }
+  const pack = packer(nextBit, bpv);
+  const g = { range: 2 ** bpv, bpv, trace: null, peek: () => ({ seed, counter, used }),
+    next() { const start = used; const v = pack();
+      g.trace = { start, end: used, blocks: blocks.slice(), value: v, bpv }; return v; } };
+  return g;
 }
 
 // ---------------- ChaCha20 keystream words (RFC 8439 block function) ----------------
-function chachaBlock(keyWords, counter, nonceWords) {
+function chachaBlock(keyWords, counter, nonceWords, record) {
   const init = new Uint32Array(16);
   init.set([0x61707865, 0x3320646E, 0x79622D32, 0x6B206574]);
   init.set(keyWords, 4); init[12] = counter >>> 0; init.set(nonceWords, 13);
   const s = new Uint32Array(init);
+  if (record) { record.init = Uint32Array.from(init); record.snaps = []; }
   const rotl = (x, k) => ((x << k) | (x >>> (32 - k))) >>> 0;
   function qr(a, b, c, d) {
     s[a] += s[b]; s[d] = rotl(s[d] ^ s[a], 16);
     s[c] += s[d]; s[b] = rotl(s[b] ^ s[c], 12);
     s[a] += s[b]; s[d] = rotl(s[d] ^ s[a], 8);
     s[c] += s[d]; s[b] = rotl(s[b] ^ s[c], 7);
+    if (record) record.snaps.push({ cells: [a, b, c, d], s: Uint32Array.from(s) });
   }
   for (let r = 0; r < 10; r++) {
     qr(0, 4, 8, 12); qr(1, 5, 9, 13); qr(2, 6, 10, 14); qr(3, 7, 11, 15);
@@ -336,11 +401,16 @@ function makeChaCha(p) {
   const key = [], non = [];
   for (let i = 0; i < 8; i++) key.push(Number((seed >> BigInt(32 * i)) & MASK32));
   for (let i = 0; i < 3; i++) non.push(Number((nonce >> BigInt(32 * i)) & MASK32));
-  let counter = 0, block = null, idx = 16;
-  return { range: 2 ** 32, next() {
-    if (idx === 16) { block = chachaBlock(key, counter++, non); idx = 0; }
-    return block[idx++];
-  } };
+  let counter = 0, block = null, idx = 16, rec = null;
+  const g = { range: 2 ** 32, trace: null,
+    peek: () => { const r = {}; chachaBlock(key, counter, non, r); return { init: r.init, counter }; },
+    next() {
+      let fresh = false;
+      if (idx === 16) { rec = { counter }; block = chachaBlock(key, counter++, non, g.tracing ? rec : null); rec.out = Uint32Array.from(block); idx = 0; fresh = true; }
+      g.trace = { rec, idx, fresh };
+      return block[idx++];
+    } };
+  return g;
 }
 
 const GENERATORS = {
@@ -746,7 +816,15 @@ function plotSize(host, max) { return Math.max(300, Math.min(max, host.clientWid
 
 function refresh() {
   for (const b of document.querySelectorAll("[data-view]")) b.classList.toggle("on", b.dataset.view === view);
-  if (tab === "explore") {
+  for (const b of document.querySelectorAll("[data-view]")) b.disabled = tab === "inside";
+  if (A.gen) A.gen.tracing = tab === "inside";
+  $("viewA").classList.toggle("hidden", tab === "inside");
+  $("insideA").classList.toggle("hidden", tab !== "inside");
+  $("statsA").classList.toggle("hidden", tab === "inside");
+  if (tab === "inside") {
+    A.statusEl.innerHTML = statusLine(A);
+    if (!anim) drawInside(1);
+  } else if (tab === "explore") {
     A.invalidate();
     A.statusEl.innerHTML = statusLine(A);
     A.plot.render(A, view, plotSize($("viewA"), 640));
@@ -776,11 +854,235 @@ function refresh() {
   }
 }
 
-function active() { return tab === "explore" ? [A] : [C1, C2]; }
-$("bNext").onclick = () => { active().forEach(s => s.advance(1)); refresh(); };
-$("bNext10").onclick = () => { active().forEach(s => s.advance(10)); refresh(); };
-$("bAll").onclick = () => { active().forEach(s => s.advance(N)); refresh(); };
-$("bReset").onclick = () => { active().forEach(s => s.rebuild(0)); refresh(); };
+// ---------------- Inside tab: how each output is made ----------------
+const hex32 = w => (w >>> 0).toString(16).padStart(8, "0");
+const bin32 = w => (w >>> 0).toString(2).padStart(32, "0");
+const big = x => x.toLocaleString();
+let anim = null;   // { t0, dur }
+
+function insideDuration(src) {
+  const tr = src.gen && src.gen.trace;
+  if (!tr) return 0;
+  switch (src.key) {
+    case "mt": return tr.before ? 6500 : 1400;
+    case "chacha": return tr.fresh && tr.rec.snaps ? 6500 : 700;
+    case "lfsr": return Math.min(5000, tr.steps.length * 420);
+    case "bbs": return Math.min(5000, tr.steps.length * 380);
+    default: return 1400;
+  }
+}
+function startInsideAnim() {
+  const dur = insideDuration(A);
+  anim = dur ? { t0: performance.now(), dur } : null;
+  if (anim) requestAnimationFrame(frame);
+}
+function frame(now) {
+  if (!anim || tab !== "inside") return;
+  const t = Math.min(1, (now - anim.t0) / anim.dur);
+  drawInside(t);
+  if (t < 1) requestAnimationFrame(frame); else anim = null;
+}
+
+function drawInside(t) {
+  t = Math.max(0, Math.min(1, t));
+  const el = $("insideA"), src = A, g = src.gen;
+  if (!g) { el.innerHTML = ""; return; }
+  const tr = g.trace;
+  const fn = { lcg: insideLCG, lfsr: insideLFSR, mt: insideMT, bbs: insideBBS, hash: insideHash, chacha: insideChaCha }[src.key];
+  fn(el, g, tr, t, src);
+}
+const pressNext = n => n ? "" : `<div class="now">Press <b>Next</b> to watch the first output being made.</div>`;
+function stale(tr, src) { return src.values.length && !tr; }
+const staleNote = `<div class="now">Press <b>Next</b> to see the next output being made.</div>`;
+
+// LCG
+function insideLCG(el, g, tr, t, src) {
+  const p = g.peek();
+  let h = `<div class="cap">The whole state is one number x. Each step: multiply by a, add c, divide by m and keep the remainder.
+    The remainder is both the output and the new state.</div>`;
+  if (!tr) { el.innerHTML = h + `<div class="now">x = <b class="mono">${big(p.x)}</b></div>` + (src.values.length ? staleNote : pressNext(0)); return; }
+  const lines = [
+    ["state", `x<sub>n</sub> = ${big(tr.prev)}`],
+    ["multiply, add", `a·x<sub>n</sub> + c = ${big(tr.a)} · ${big(tr.prev)} + ${big(tr.c)} = ${big(tr.big)}`],
+    ["divide by m", `= ${big(tr.q)} · ${big(tr.m)} + <span class="chg">${big(tr.x)}</span>`],
+    ["output", `x<sub>n+1</sub> = <span class="chg">${big(tr.x)}</span>`]];
+  const k = Math.min(4, 1 + Math.floor(t * 4));
+  h += `<table class="ops">` + lines.slice(0, k).map(([a, b]) => `<tr><td class="lbl">${a}</td><td>${b}</td></tr>`).join("") + `</table>`;
+  if (k >= 3) {
+    const frac = Number(tr.x) / Number(tr.m);
+    h += `<div class="cap" style="margin-top:14px">a·x<sub>n</sub> + c went around 0 … m ${big(tr.q)} times and landed here:</div>
+      <div class="bar"><div class="mk" style="left:calc(${(frac * 100).toFixed(3)}% - 1px)"></div><span class="lo">0</span><span class="hi">m = ${big(tr.m)}</span></div>`;
+  }
+  el.innerHTML = h;
+}
+
+// LFSR
+function regHTML(state, width, taps, opts = {}) {
+  const W = BigInt(width), show = Math.min(width, 64), tapPos = new Set(taps.map(tp => width - tp));
+  let h = `<div class="reg">`;
+  for (let pos = width - 1; pos >= width - show; pos--) {
+    const bit = Number((state >> BigInt(pos)) & 1n);
+    const cls = [tapPos.has(pos) && opts.taps ? "tap" : "", pos === 0 ? "outbit" : "", pos === width - 1 && opts.newTop ? "inbit" : ""].join(" ");
+    h += `<b class="${cls}" title="bit ${pos}">${bit}</b>`;
+  }
+  if (show < width) h += `<span class="cap">&nbsp;… ${width - show} more bits</span>`;
+  return h + `</div>`;
+}
+function valueBits(bits, bpv, cur) {
+  let h = `<div class="reg">`;
+  for (let i = 0; i < bpv; i++)
+    h += i < bits.length ? `<b class="${i === cur ? "cur" : ""}">${bits[i]}</b>` : `<b class="empty">·</b>`;
+  return h + `</div>`;
+}
+function insideLFSR(el, g, tr, t, src) {
+  const p = g.peek();
+  let h = `<div class="cap">The register, top bit on the left, bit 0 on the right. Each step outputs bit 0 (red outline),
+    XORs the tapped bits (orange), shifts everything one place right, and puts the XOR in at the left (blue).
+    ${p.width > 64 ? "Only the top 64 bits are drawn." : ""}</div>`;
+  if (!tr) { el.innerHTML = h + regHTML(p.state, p.width, p.taps, { taps: true }) + (src.values.length ? staleNote : pressNext(0)); return; }
+  const n = tr.steps.length, k = Math.min(n - 1, Math.floor(t * n)), st = tr.steps[k], done = t >= 1;
+  const tapBits = tr.taps.map(tp => Number((st.before >> BigInt(tr.width - tp)) & 1n));
+  h += `<div class="now">Step ${k + 1} of ${n}: output bit <b>${st.out}</b>; taps ${tapBits.join(" ⊕ ")} = <b>${st.fb}</b> goes in on the left.</div>`;
+  h += `<div class="cap">before the step</div>` + regHTML(st.before, tr.width, tr.taps, { taps: true });
+  h += `<div class="cap">after the step</div>` + regHTML(st.after, tr.width, tr.taps, { newTop: true });
+  const bits = tr.steps.slice(0, k + 1).map(s => s.out);
+  h += `<div class="cap" style="margin-top:12px">Output bits so far, packed ${tr.bpv} per value${done ? ` → <b class="mono" style="color:var(--ink)">${tr.value}</b>` : ""}</div>` +
+    valueBits(bits, tr.bpv, done ? -1 : k);
+  el.innerHTML = h;
+}
+
+// BBS
+function insideBBS(el, g, tr, t, src) {
+  const p = g.peek();
+  let h = `<div class="cap">The state is x, a number mod M = p·q = ${big(p.M)}. Each step squares it mod M and outputs its lowest bit (odd → 1, even → 0).</div>`;
+  if (!tr) { el.innerHTML = h + `<div class="now">x = <b class="mono">${big(p.x)}</b></div>` + (src.values.length ? staleNote : pressNext(0)); return; }
+  const n = tr.steps.length, k = Math.min(n - 1, Math.floor(t * n)), done = t >= 1;
+  const rows = tr.steps.slice(0, k + 1).slice(-12);
+  h += `<table class="ops">` + rows.map(s => `<tr><td>${big(s.prev)}² mod ${big(tr.M)}</td><td>= ${big(s.x)}</td><td class="lbl">lowest bit</td><td class="chg">${s.bit}</td></tr>`).join("") + `</table>`;
+  h += `<div class="cap" style="margin-top:12px">Output bits so far, packed ${tr.bpv} per value${done ? ` → <b class="mono" style="color:var(--ink)">${tr.value}</b>` : ""}</div>` +
+    valueBits(tr.steps.slice(0, k + 1).map(s => s.bit), tr.bpv, done ? -1 : k);
+  el.innerHTML = h;
+}
+
+// SHA-256 counter
+function insideHash(el, g, tr, t, src) {
+  let h = `<div class="cap">Block i is SHA-256 of 16 bytes: the seed (8 bytes, blue) then the counter i (8 bytes, green).
+    Its 256 output bits are read in order, ${src.gen.bpv} per value. Grey bits are already used; red bits are this output.</div>`;
+  if (!tr) { el.innerHTML = h + (src.values.length ? staleNote : pressNext(0)); return; }
+  const lastBit = tr.end - 1, blockNo = Math.floor(lastBit / 256);
+  const b = tr.blocks.find(x => Number(x.counter) === blockNo);
+  const base = blockNo * 256, shown = Math.ceil((tr.end - tr.start) * Math.min(1, t * 1.25));
+  const inp = Array.from(b.input, (x, i) => `<span style="background:${i < 8 ? "#d9e8f7" : "#dcefdc"};padding:0 2px">${x.toString(16).padStart(2, "0")}</span>`).join("");
+  h += `<div class="now">Block ${blockNo}: SHA-256( <span class="mono">${inp}</span> )</div>`;
+  const cell = 26, cv = document.createElement("canvas"), dpr = window.devicePixelRatio || 1, W = 16 * cell + 2, H = 16 * cell + 2;
+  cv.style.width = W + "px"; cv.style.height = H + "px"; cv.width = W * dpr; cv.height = H * dpr;
+  const ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.font = "13px ui-monospace, Menlo, monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  for (let i = 0; i < 256; i++) {
+    const bit = (b.output[i >> 3] >> (7 - (i & 7))) & 1, gi = base + i;
+    const x = 1 + (i % 16) * cell, y = 1 + Math.floor(i / 16) * cell;
+    const cur = gi >= tr.start && gi < tr.start + shown, used = gi < tr.start;
+    ctx.fillStyle = cur ? "#c0392b" : used ? "#e4e4e8" : "#fff"; ctx.fillRect(x, y, cell - 2, cell - 2);
+    ctx.strokeStyle = "#d9d9de"; ctx.strokeRect(x + .5, y + .5, cell - 3, cell - 3);
+    ctx.fillStyle = cur ? "#fff" : used ? "#a0a0a6" : "#1d1d1f"; ctx.fillText(bit, x + cell / 2 - 1, y + cell / 2);
+  }
+  el.innerHTML = h;
+  el.appendChild(cv);
+  const tail = document.createElement("div"); tail.className = "now";
+  tail.innerHTML = (tr.start < base ? `This value started in block ${blockNo - 1} and finishes here. ` : "") +
+    (t >= 1 ? `Output: <b class="mono">${tr.value}</b>` : "");
+  el.appendChild(tail);
+}
+
+// Mersenne Twister
+function mtColor(w) { return `hsl(${Math.floor((w >>> 0) / 4294967296 * 360)}, 62%, 62%)`; }
+function insideMT(el, g, tr, t, src) {
+  const COLS = 26, cell = 21;
+  let h = `<div class="cap">The state is 624 words of 32 bits, drawn as a 26 × 24 grid (word 0 top left, colour = the word's value).
+    Outputs read the words in order (grey = already read). When all 624 are used, the <b>twist</b> rebuilds every word:
+    word i is mixed from word i (top bit), word i+1 (low 31 bits) and word i+397. Then the word is <b>tempered</b> before it is output.</div>`;
+  const p = g.peek();
+  let words, at = -1, hl = null, msg = "";
+  if (!tr) { words = p.mt; msg = src.values.length ? "" : "Seeded state. The first Next twists the whole grid before reading word 0."; }
+  else {
+    at = tr.at;
+    if (tr.before && t < 0.8) {
+      const i = Math.min(623, Math.floor(t / 0.8 * 624));
+      words = new Uint32Array(624);
+      for (let j = 0; j < 624; j++) words[j] = j < i ? tr.after[j] : tr.before[j];
+      hl = { i, i1: (i + 1) % 624, i397: (i + 397) % 624 };
+      msg = `Twist ${tr.twists}: rebuilding word <b>${i}</b> from words <span style="color:#c0392b">${i}</span>, <span style="color:#1e5aa0">${(i + 1) % 624}</span> and <span style="color:#c86e14">${(i + 397) % 624}</span>.`;
+      at = -1;
+    } else { words = tr.mt; msg = `Reading word <b>${tr.at}</b> of 624 (twist ${tr.twists}).`; }
+  }
+  const cv = document.createElement("canvas"), dpr = window.devicePixelRatio || 1, W = COLS * cell + 2, H = 24 * cell + 2;
+  cv.style.width = W + "px"; cv.style.height = H + "px"; cv.width = W * dpr; cv.height = H * dpr;
+  const ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  for (let j = 0; j < 624; j++) {
+    const x = 1 + (j % COLS) * cell, y = 1 + Math.floor(j / COLS) * cell;
+    ctx.globalAlpha = (at >= 0 && j < at) ? 0.18 : 1;
+    ctx.fillStyle = mtColor(words[j]); ctx.fillRect(x, y, cell - 2, cell - 2);
+  }
+  ctx.globalAlpha = 1;
+  const box = (j, col, w) => { if (j < 0) return; const x = 1 + (j % COLS) * cell, y = 1 + Math.floor(j / COLS) * cell;
+    ctx.strokeStyle = col; ctx.lineWidth = w; ctx.strokeRect(x - 1, y - 1, cell, cell); };
+  if (hl) { box(hl.i397, "#c86e14", 3); box(hl.i1, "#1e5aa0", 3); box(hl.i, "#c0392b", 3.5); }
+  if (at >= 0) box(at, "#1d1d1f", 3.5);
+  el.innerHTML = h + `<div class="now">${msg || (src.values.length && !tr ? "" : "")}</div>`;
+  el.appendChild(cv);
+  if (!tr) { const d = document.createElement("div"); d.innerHTML = src.values.length ? staleNote : pressNext(0); el.appendChild(d); return; }
+  if (tr.before && t < 0.8) return;
+  const tt = tr.before ? (t - 0.8) / 0.2 : t, k = Math.min(4, Math.floor(tt * 5));
+  const names = ["word " + tr.at, "y ⊕= y >> 11", "y ⊕= (y << 7) & 9d2c5680", "y ⊕= (y << 15) & efc60000", "y ⊕= y >> 18"];
+  let tb = `<div class="cap" style="margin-top:12px">Tempering word ${tr.at} (changed bits in red):</div><table class="ops">`;
+  for (let r = 0; r <= k; r++) {
+    const b = bin32(tr.temper[r]), pb = r ? bin32(tr.temper[r - 1]) : b;
+    const bits = [...b].map((c, q) => c !== pb[q] ? `<span class="chg">${c}</span>` : c).join("");
+    tb += `<tr><td class="lbl">${names[r]}</td><td>${bits}</td><td>${r === 4 ? `→ output <b>${tr.temper[4] >>> 0}</b>` : ""}</td></tr>`;
+  }
+  const d = document.createElement("div"); d.innerHTML = tb + `</table>`; el.appendChild(d);
+}
+
+// ChaCha20
+const ROLE = i => i < 4 ? "c" : i < 12 ? "k" : i === 12 ? "t" : "n";
+function chachaGrid(words, opts = {}) {
+  let h = `<div class="igrid">`;
+  for (let i = 0; i < 16; i++) {
+    const cls = ["icell", opts.roles ? ROLE(i) : "", opts.qr && opts.qr.includes(i) ? "qr" : "",
+      opts.used !== undefined && i < opts.used ? "used" : "", opts.out === i ? "out" : ""].join(" ");
+    h += `<div class="${cls}"><span class="ix">${i}</span>${hex32(words[i])}</div>`;
+  }
+  return h + `</div>`;
+}
+function insideChaCha(el, g, tr, t, src) {
+  let h = `<div class="cap">One block is a 4 × 4 grid of 32-bit words: <span class="legend"><span style="background:#f6e7c8">constants</span><span style="background:#d9e8f7">key (the seed)</span><span style="background:#dcefdc">block counter</span><span style="background:#efdcef">nonce</span></span>
+    20 rounds of quarter rounds scramble it (each mixes the four outlined words with add, XOR and rotate), then the starting grid is added back.
+    The 16 resulting words are the next 16 outputs. <a href="chacha20.html" target="_blank">Step through single operations in the ChaCha20 block widget →</a></div>`;
+  if (!tr) { const p = g.peek(); el.innerHTML = h + `<div class="now">Block ${p.counter}, before any rounds:</div>` + chachaGrid(p.init, { roles: true }) + (src.values.length ? staleNote : pressNext(0)); return; }
+  const r = tr.rec;
+  if (tr.fresh && r.snaps && t < 0.85) {
+    const q = Math.min(79, Math.floor(t / 0.85 * 80)), rd = Math.floor(q / 4), state = q ? r.snaps[q - 1].s : r.init;
+    h += `<div class="now">Block ${r.counter}: round <b>${rd + 1}</b> of 20 (${rd % 2 ? "diagonal" : "column"} round), quarter round ${q % 4 + 1} of 4</div>`;
+    h += chachaGrid(state, { roles: q === 0, qr: r.snaps[q].cells });
+  } else if (tr.fresh && r.snaps && t < 1) {
+    h += `<div class="now">Block ${r.counter}: after 20 rounds, add the starting grid back, word by word (mod 2<sup>32</sup>).</div>` +
+      chachaGrid(r.snaps[79].s) + `<div class="cap">+ starting grid</div>` + chachaGrid(r.init, { roles: true });
+  } else {
+    h += `<div class="now">Block ${r.counter}: output word <b>${tr.idx}</b> of 16 = <b class="mono">${hex32(r.out[tr.idx])}</b> = <b>${r.out[tr.idx] >>> 0}</b></div>` +
+      chachaGrid(r.out, { used: tr.idx, out: tr.idx });
+  }
+  el.innerHTML = h;
+}
+
+function active() { return tab === "compare" ? [C1, C2] : [A]; }
+$("bNext").onclick = () => {
+  anim = null;
+  active().forEach(s => s.advance(1)); refresh();
+  if (tab === "inside") startInsideAnim();
+};
+$("bNext10").onclick = () => { anim = null; active().forEach(s => s.advance(10)); refresh(); };
+$("bAll").onclick = () => { anim = null; active().forEach(s => s.advance(N)); refresh(); };
+$("bReset").onclick = () => { anim = null; active().forEach(s => s.rebuild(0)); refresh(); };
 $("len").onchange = () => {
   const v = Math.round(Number($("len").value));
   N = Math.max(1, Math.min(200000, Number.isFinite(v) ? v : 1000)); $("len").value = N;
@@ -788,10 +1090,16 @@ $("len").onchange = () => {
   refresh();
 };
 for (const b of document.querySelectorAll("[data-view]")) b.onclick = () => { view = b.dataset.view; refresh(); };
-$("tabExplore").onclick = () => { tab = "explore"; $("tabExplore").classList.add("on"); $("tabCompare").classList.remove("on");
-  $("explore").classList.remove("hidden"); $("compare").classList.add("hidden"); refresh(); };
-$("tabCompare").onclick = () => { tab = "compare"; $("tabCompare").classList.add("on"); $("tabExplore").classList.remove("on");
-  $("compare").classList.remove("hidden"); $("explore").classList.add("hidden"); refresh(); };
+function setTab(name) {
+  tab = name; anim = null;
+  for (const [id, t] of [["tabExplore", "explore"], ["tabCompare", "compare"], ["tabInside", "inside"]]) $(id).classList.toggle("on", t === name);
+  $("explore").classList.toggle("hidden", name === "compare");
+  $("compare").classList.toggle("hidden", name !== "compare");
+  refresh();
+}
+$("tabExplore").onclick = () => setTab("explore");
+$("tabCompare").onclick = () => setTab("compare");
+$("tabInside").onclick = () => setTab("inside");
 $("aboutBtn").onclick = e => { e.stopPropagation(); $("aboutPop").classList.toggle("open"); };
 document.addEventListener("click", e => { if (!$("aboutPop").contains(e.target)) $("aboutPop").classList.remove("open"); });
 window.addEventListener("resize", refresh);
