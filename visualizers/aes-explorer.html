@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AES Explorer v1</title>
+<title>AES Explorer v2</title>
 <style>
 :root {
   --bg: #fafaf7; --panel: #ffffff; --ink: #1d1d1f; --muted: #6b6b70; --line: #d9d9de;
@@ -32,7 +32,7 @@ button:disabled { opacity: .35; cursor: default; }
 .seg button:last-child { border-radius: 0 8px 8px 0; }
 input.txt { font-family: ui-monospace, Menlo, monospace; font-size: 16px; padding: 4px 6px; border: 1px solid var(--line);
   border-radius: 6px; }
-#msg { width: 240px; } #key { width: 240px; }
+#msg { width: 215px; } #key { width: 215px; }
 .count { font-size: 13px; color: var(--muted); width: 62px; text-align: right; }
 .count.bad { color: var(--bad); font-weight: 600; }
 .spacer { flex: 1; }
@@ -51,18 +51,34 @@ main { padding: 14px 16px; max-width: 1400px; margin: 0 auto; }
 .rnd button.done { color: var(--muted); }
 #stepname { font-size: 24px; font-weight: 700; height: 34px; }
 #stepdesc { color: var(--muted); font-size: 17px; height: 26px; margin-bottom: 10px; }
-#stage { display: flex; align-items: center; justify-content: center; gap: 22px; min-height: 290px; }
+#work { display: flex; gap: 18px; align-items: flex-start; }
+#stage { flex: 1; display: flex; align-items: center; justify-content: center; gap: 14px; height: 360px; }
+#side { flex: 0 0 360px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px;
+  font-size: 16px; line-height: 1.5; height: 360px; overflow-y: auto; }
+#side h4 { margin: 0 0 6px; font-size: 17px; }
+#side .mono { font-size: 15px; }
+#side table { border-collapse: collapse; font-family: ui-monospace, Menlo, monospace; font-size: 15px; }
+#side td { padding: 1px 6px; }
+#side .hint { color: var(--muted); font-size: 14px; }
+#trailWrap { margin-top: 12px; }
+#trailWrap .cap { font-size: 14px; color: var(--muted); margin-bottom: 4px; }
+#trail { display: flex; flex-wrap: wrap; gap: 3px; }
+#trail button { font-family: ui-monospace, Menlo, monospace; font-size: 14px; padding: 2px 5px; border-radius: 6px; line-height: 1.15;
+  border: 2px solid transparent; text-align: center; }
+#trail button small { display: block; font-family: -apple-system, sans-serif; font-size: 10px; color: #555; }
+#trail button.future { opacity: .3; }
+#trail button.cur { border-color: var(--hi); }
+#trail .rsep { width: 1px; background: var(--line); margin: 0 3px; }
 .gridwrap { text-align: center; }
 .gridwrap .cap { font-size: 14px; color: var(--muted); margin-bottom: 4px; height: 18px; }
 table.grid { border-collapse: separate; border-spacing: 5px; }
-table.grid td { width: 62px; height: 56px; text-align: center; font-family: ui-monospace, Menlo, monospace; font-size: 24px;
+table.grid td { width: 54px; height: 50px; text-align: center; font-family: ui-monospace, Menlo, monospace; font-size: 22px; cursor: pointer;
   background: #fff; border: 2px solid var(--line); border-radius: 8px; position: relative; }
-table.grid.bits td { font-size: 11px; line-height: 1.1; width: 62px; }
-table.grid.after td { cursor: pointer; }
-table.grid.after td:hover { border-color: var(--hi); }
+table.grid.bits td { font-size: 11px; line-height: 1.1; width: 54px; }
+table.grid td:hover { border-color: var(--hi); }
 table.grid.keygrid td { background: var(--keybg); border-color: #efc9a5; color: var(--key); }
-table.grid td.sel { border-color: var(--hi); background: var(--hibg); }
-table.grid td.src { border-color: var(--hi); border-style: dashed; }
+table.grid td.sel { border-color: var(--hi); border-width: 4px; box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--hi); }
+table.grid td.src { border-color: var(--hi); border-style: dashed; border-width: 3px; }
 table.grid td.flash { background: var(--hibg); }
 .op { font-size: 34px; color: var(--muted); }
 .arrow { font-size: 15px; color: var(--muted); text-align: center; }
@@ -71,17 +87,12 @@ table.grid td.flash { background: var(--hibg); }
 #outrow { margin-top: 8px; font-size: 16px; }
 #outrow .mono { word-break: break-all; }
 #err { color: var(--bad); height: 24px; font-size: 16px; }
-#cellpop { position: fixed; display: none; background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
-  box-shadow: 0 8px 24px rgba(0,0,0,.15); padding: 12px 16px; font-size: 16px; line-height: 1.5; max-width: 470px; z-index: 30; }
-#cellpop .mono { font-size: 15px; }
-#cellpop table { border-collapse: collapse; font-family: ui-monospace, Menlo, monospace; font-size: 15px; }
-#cellpop td { padding: 1px 6px; }
 </style>
 </head>
 <body>
 <div id="toolbar">
   <div class="tline">
-    <span class="title">AES Explorer <span class="ver">v1</span></span>
+    <span class="title">AES Explorer <span class="ver">v2</span></span>
     <fieldset><legend>what to do</legend>
       <span class="seg" id="modeSeg"><button data-v="enc" class="on">Encrypt</button><button data-v="dec">Decrypt</button></span>
       <span class="seg" id="sizeSeg"><button data-v="128" class="on">AES-128</button><button data-v="192">AES-192</button><button data-v="256">AES-256</button></span>
@@ -109,6 +120,8 @@ table.grid td.flash { background: var(--hibg); }
         <b>Show bytes as</b>
         <label><input type="radio" name="fmt" value="hex" checked> hex (two digits per byte)</label>
         <label><input type="radio" name="fmt" value="bits"> bits (coefficients of x<sup>7</sup> … x<sup>0</sup>)</label>
+        <b>Color</b>
+        <label><input type="checkbox" id="colorOn" checked> color each byte by its value (equal bytes, equal colors)</label>
         <b>Type the message and key as</b>
         <label><input type="radio" name="inp" value="text" checked> text</label>
         <label><input type="radio" name="inp" value="hex"> hex</label>
@@ -122,7 +135,7 @@ table.grid td.flash { background: var(--hibg); }
         element of the field F<sub>2<sup>8</sup></sub> = F<sub>2</sub>[x] / (x<sup>8</sup> + x<sup>4</sup> + x<sup>3</sup> + x + 1): its bits are the coefficients.</p>
         <p>Round 0 only adds the first round key. Every later round does <b>SubBytes</b>, <b>ShiftRows</b>, <b>MixColumns</b>
         (skipped in the last round) and <b>AddRoundKey</b>. AES-128, 192 and 256 use 10, 12 and 14 rounds.</p>
-        <p><b>Click any byte on the right</b> to see how it was computed. Arrow keys ← → step too.</p>
+        <p><b>Click any byte</b> to follow it: it stays selected as you step, the panel on the right explains how it was computed, and the strip below shows its value after every step. Arrow keys ← → step too.</p>
         <p>A message longer than 16 bytes is cut into blocks, each encrypted the same way with the same key
         (ECB mode). The last block is filled out with zero bytes; decrypting drops trailing zero bytes.</p>
         <p style="margin-bottom:0">Same code as <span class="mono">cryspy/aes.py</span>; checked against the FIPS-197 test vectors.</p>
@@ -135,18 +148,21 @@ table.grid td.flash { background: var(--hibg); }
   <div id="timeline"></div>
   <div id="stepname"></div>
   <div id="stepdesc"></div>
+  <div id="work">
   <div id="stage">
     <div class="gridwrap"><div class="cap" id="capBefore">before</div><table class="grid" id="gBefore"></table></div>
     <div class="op" id="opPlus" style="display:none">⊕</div>
     <div class="gridwrap" id="keyWrap" style="display:none"><div class="cap" id="capKey">round key</div><table class="grid keygrid" id="gKey"></table></div>
     <div class="arrow"><div class="big">→</div><div id="arrowLabel"></div></div>
-    <div class="gridwrap"><div class="cap" id="capAfter">after (click a byte)</div><table class="grid after" id="gAfter"></table></div>
+    <div class="gridwrap"><div class="cap" id="capAfter">after</div><table class="grid after" id="gAfter"></table></div>
   </div>
+  <div id="side"></div>
+  </div>
+  <div id="trailWrap"><div class="cap" id="trailCap"></div><div id="trail"></div></div>
   <div id="err"></div>
   <div id="blocks"></div>
   <div id="outrow"></div>
 </main>
-<div id="cellpop"></div>
 
 <script>
 "use strict";
@@ -260,7 +276,7 @@ function polyStr(b) {
 }
 
 // ---------- state ----------
-const ui = { mode: "enc", size: 128, fmt: "hex", inp: "text", blockIdx: 0, step: 0, playing: null, sel: null };
+const ui = { mode: "enc", size: 128, fmt: "hex", inp: "text", blockIdx: 0, step: 0, playing: null, anchor: {step: 0, r: 0, c: 0} };
 const $ = id => document.getElementById(id);
 $("msg").value = "Two One Nine Two";
 $("key").value = "Thats my Kung Fu";
@@ -307,9 +323,12 @@ function rebuild(keepStep) {
 
 // ---------- drawing ----------
 function cellHTML(b) { return ui.fmt === "hex" ? hex2(b) : bits8(b).slice(0, 4) + "<br>" + bits8(b).slice(4); }
-function drawGrid(tbl, s) {
+// color by value: equal bytes get equal colors, so moved bytes are easy to spot
+const byteColor = b => `hsl(${Math.round(b * 360 / 256)}, 80%, 86%)`;
+function drawGrid(tbl, s, colored = true) {
   tbl.className = tbl.className.replace(/\s*bits/, "") + (ui.fmt === "bits" ? " bits" : "");
-  tbl.innerHTML = s ? s.map((row, r) => "<tr>" + row.map((b, c) => `<td data-r="${r}" data-c="${c}">${cellHTML(b)}</td>`).join("") + "</tr>").join("")
+  const bg = b => colored && $("colorOn").checked ? ` style="background:${byteColor(b)}"` : "";
+  tbl.innerHTML = s ? s.map((row, r) => "<tr>" + row.map((b, c) => `<td data-r="${r}" data-c="${c}"${bg(b)}>${cellHTML(b)}</td>`).join("") + "</tr>").join("")
                     : [0,1,2,3].map(() => "<tr>" + "<td></td>".repeat(4) + "</tr>").join("");
 }
 const DESC = {
@@ -322,7 +341,6 @@ const DESC = {
   AddRoundKey: "XOR every byte with the round key (addition in the field)."
 };
 function render() {
-  hideCellPop();
   const tl = $("timeline");
   ["bFirst","bPrev","bNext","bRound","bLast","bPlay"].forEach(id => $(id).disabled = !model);
   if (!model) {
@@ -330,6 +348,7 @@ function render() {
     drawGrid($("gBefore"), null); drawGrid($("gAfter"), null);
     $("keyWrap").style.display = "none"; $("opPlus").style.display = "none";
     $("blocks").innerHTML = ""; $("outrow").innerHTML = ""; $("where").textContent = ""; $("arrowLabel").textContent = "";
+    $("side").innerHTML = ""; $("trail").innerHTML = ""; $("trailCap").textContent = "";
     return;
   }
   const {steps} = model, st = steps[ui.step];
@@ -343,15 +362,16 @@ function render() {
   $("stepdesc").textContent = DESC[st.name];
   $("where").textContent = `step ${ui.step + 1} of ${steps.length}`;
   $("capBefore").textContent = ui.step === 0 ? (ui.mode === "enc" ? "plaintext block" : "ciphertext block") : "before";
-  $("capAfter").textContent = ui.step === steps.length - 1 ? (ui.mode === "enc" ? "ciphertext block (click a byte)" : "plaintext block (click a byte)") : "after (click a byte)";
+  $("capAfter").textContent = ui.step === steps.length - 1 ? (ui.mode === "enc" ? "ciphertext block" : "plaintext block") : "after";
   $("arrowLabel").textContent = st.name;
   drawGrid($("gBefore"), st.before);
   drawGrid($("gAfter"), st.after);
   const isKey = !!st.key;
   $("keyWrap").style.display = isKey ? "" : "none";
   $("opPlus").style.display = isKey ? "" : "none";
-  if (isKey) { drawGrid($("gKey"), st.key); $("capKey").textContent = `round key ${st.round}`; }
+  if (isKey) { drawGrid($("gKey"), st.key, false); $("capKey").textContent = `round key ${st.round}`; }
   animate(st);
+  drawSelection();
   // blocks and output
   const nb = model.blocks.length;
   $("blocks").innerHTML = nb > 1 ? `<span style="color:var(--muted)">${nb} blocks of 16 bytes; showing</span>` +
@@ -392,16 +412,36 @@ function animate(st) {
   }
 }
 
-// ---------- click a byte: how was it computed? ----------
-function hideCellPop() { $("cellpop").style.display = "none"; document.querySelectorAll("td.sel,td.src").forEach(t => t.classList.remove("sel", "src")); }
-function showCellPop(td, ev) {
-  hideCellPop();
-  const st = model.steps[ui.step], r = +td.dataset.r, c = +td.dataset.c, v = st.after[r][c];
-  td.classList.add("sel");
+// ---------- the selected byte: it stays selected and follows its byte through the steps ----------
+// ui.anchor = {step, r, c}: the byte sits at (r, c) of the "after" grid of that step.
+function moveFwd(st, p) {  // position in st.after of the byte at p in st.before
+  if (st.name === "ShiftRows") return {r: p.r, c: (p.c - p.r + 4) % 4};
+  if (st.name === "InvShiftRows") return {r: p.r, c: (p.c + p.r) % 4};
+  return p;
+}
+function moveBack(st, p) {  // position in st.before of the byte at p in st.after
+  if (st.name === "ShiftRows") return {r: p.r, c: (p.c + p.r) % 4};
+  if (st.name === "InvShiftRows") return {r: p.r, c: (p.c - p.r + 4) % 4};
+  return p;
+}
+function selPath() {  // position after every step
+  const steps = model.steps, a = ui.anchor, pos = [];
+  const k = Math.min(a.step, steps.length - 1);
+  pos[k] = {r: a.r, c: a.c};
+  for (let i = k + 1; i < steps.length; i++) pos[i] = moveFwd(steps[i], pos[i - 1]);
+  for (let i = k; i > 0; i--) pos[i - 1] = moveBack(steps[i], pos[i]);
+  return pos;
+}
+function selectAt(step, r, c) { ui.anchor = {step, r, c}; drawSelection(); }
+const H = b => `<span class="mono">${hex2(b)}</span>`;
+const abbr = {SubBytes: "Sub", InvSubBytes: "Sub⁻¹", ShiftRows: "Shift", InvShiftRows: "Shift⁻¹", MixColumns: "Mix", InvMixColumns: "Mix⁻¹", AddRoundKey: "+Key"};
+function drawSelection() {
+  document.querySelectorAll("td.sel,td.src").forEach(t => t.classList.remove("sel", "src"));
+  const steps = model.steps, st = steps[ui.step], path = selPath(), {r, c} = path[ui.step], v = st.after[r][c];
+  $("gAfter").querySelectorAll("td")[4 * r + c].classList.add("sel");
   const before = $("gBefore").querySelectorAll("td"), keyc = $("gKey").querySelectorAll("td");
   const mark = (rr, cc, list = before) => list[rr * 4 + cc].classList.add("src");
-  const H = b => `<span class="mono">${hex2(b)}</span>`;
-  let html = `<b>${st.name}</b>, row ${r}, column ${c}<br>`;
+  let html = `<h4>Selected byte: row ${r}, column ${c}</h4><div style="margin-bottom:6px"><b>${st.name}</b></div>`;
   if (st.name === "SubBytes") {
     const b = st.before[r][c], inv = ginv(b); mark(r, c);
     html += `S(${H(b)}) = ${H(v)}<br>` +
@@ -413,24 +453,33 @@ function showCellPop(td, ev) {
     const b = st.before[r][c]; mark(r, c);
     html += `S⁻¹(${H(b)}) = ${H(v)}, because S(${H(v)}) = ${H(b)}.`;
   } else if (st.name === "ShiftRows" || st.name === "InvShiftRows") {
-    const from = st.name === "ShiftRows" ? (c + r) % 4 : (c - r + 4) % 4; mark(r, from);
-    html += r ? `Row ${r} slides ${st.name === "ShiftRows" ? "left" : "right"} ${r} place${r > 1 ? "s" : ""}: this byte was in column ${from}.`
-              : `Row 0 does not move.`;
+    const from = moveBack(st, {r, c}).c; mark(r, from);
+    html += r ? `Row ${r} slides ${st.name === "ShiftRows" ? "left" : "right"} ${r} place${r > 1 ? "s" : ""}: this byte (${H(v)}) was in column ${from}. Its value does not change.`
+              : `Row 0 does not move. The byte stays ${H(v)}.`;
   } else if (st.name === "MixColumns" || st.name === "InvMixColumns") {
     const M = st.name === "MixColumns" ? MIX : INV_MIX;
     for (let k = 0; k < 4; k++) mark(k, c);
     html += `row ${r} of the matrix times column ${c}, in the field:<table>` +
       [0,1,2,3].map(k => `<tr><td>${k ? "⊕" : ""}</td><td>${M[r][k]}</td><td>·</td><td>${hex2(st.before[k][c])}</td><td>=</td><td>${hex2(gmul(M[r][k], st.before[k][c]))}</td></tr>`).join("") +
       `<tr><td></td><td colspan="4" style="text-align:right">total</td><td><b>${hex2(v)}</b></td></tr></table>` +
-      `<span style="color:var(--muted)">Multiplying by 2 is multiplying by x; 3 = x + 1.</span>`;
+      `<span style="color:var(--muted)">All four bytes of column ${c} go into this one. Multiplying by 2 is multiplying by x; 3 = x + 1.</span>`;
   } else if (st.name === "AddRoundKey") {
     const b = st.before[r][c], k = st.key[r][c]; mark(r, c); mark(r, c, keyc);
-    html += `<table><tr><td></td><td>${H(b)}</td><td>${bits8(b)}</td></tr><tr><td>⊕</td><td>${H(k)}</td><td>${bits8(k)}</td></tr>` +
+    html += `<table><tr><td></td><td>${H(b)}</td><td>${bits8(b)}</td></tr><tr><td>⊕</td><td>${H(k)}</td><td>${bits8(k)}</td><td style="color:var(--key)">key</td></tr>` +
       `<tr><td>=</td><td><b>${H(v)}</b></td><td>${bits8(v)}</td></tr></table>`;
   }
-  const p = $("cellpop"); p.innerHTML = html; p.style.display = "block";
-  const x = Math.min(ev.clientX + 12, window.innerWidth - p.offsetWidth - 10), y = Math.min(ev.clientY + 12, window.innerHeight - p.offsetHeight - 10);
-  p.style.left = x + "px"; p.style.top = y + "px";
+  html += `<p class="hint" style="margin-bottom:0">Click any byte to follow a different one. It stays selected as you step.</p>`;
+  $("side").innerHTML = html;
+  // trail: the selected byte's value after every step
+  const p0 = moveBack(steps[0], path[0]), start = steps[0].before[p0.r][p0.c];
+  const chip = (i, label, b, title) => `<button data-i="${i}" title="${title}" class="${i === ui.step ? "cur" : i > ui.step ? "future" : ""}" style="background:${$("colorOn").checked ? byteColor(b) : "#fff"}">${hex2(b)}<small>${label}</small></button>`;
+  let t = chip(-1, "in", start, "the byte in the input block");
+  steps.forEach((s2, i) => {
+    if (i && s2.round !== steps[i - 1].round) t += `<span class="rsep"></span>`;
+    t += chip(i, abbr[s2.name], s2.after[path[i].r][path[i].c], `round ${s2.round} ${s2.name}`);
+  });
+  $("trail").innerHTML = t;
+  $("trailCap").textContent = `The selected byte after every step (round by round). Click a value to jump there.`;
 }
 
 // ---------- controls ----------
@@ -456,13 +505,18 @@ document.addEventListener("keydown", e => {
   if (e.target.tagName === "INPUT") return;
   if (e.key === "ArrowRight") { stopPlay(); go(ui.step + 1); }
   if (e.key === "ArrowLeft") { stopPlay(); go(ui.step - 1); }
-  if (e.key === "Escape") hideCellPop();
 });
 $("timeline").onclick = e => { const b = e.target.closest("button"); if (b) { stopPlay(); go(+b.dataset.i); } };
 $("blocks").onclick = e => { const b = e.target.closest("button"); if (b) { ui.blockIdx = +b.dataset.b; rebuild(true); } };
-$("gAfter").onclick = e => { const td = e.target.closest("td"); if (td && model) { e.stopPropagation(); showCellPop(td, e); } };
+$("gAfter").onclick = e => { const td = e.target.closest("td"); if (td && td.dataset.r && model) selectAt(ui.step, +td.dataset.r, +td.dataset.c); };
+$("gKey").onclick = e => { const td = e.target.closest("td"); if (td && td.dataset.r && model) selectAt(ui.step, +td.dataset.r, +td.dataset.c); };
+$("gBefore").onclick = e => {
+  const td = e.target.closest("td"); if (!td || !td.dataset.r || !model) return;
+  const p = moveFwd(model.steps[ui.step], {r: +td.dataset.r, c: +td.dataset.c}); selectAt(ui.step, p.r, p.c);
+};
+$("trail").onclick = e => { const b = e.target.closest("button"); if (b) { stopPlay(); go(Math.max(0, +b.dataset.i)); } };
+$("colorOn").onchange = () => { lastAnimStep = ui.step; render(); };
 document.addEventListener("click", e => {
-  if (!e.target.closest("#cellpop") && !e.target.closest("#gAfter")) hideCellPop();
   document.querySelectorAll(".pop").forEach(p => { if (!p.contains(e.target)) p.classList.remove("open"); });
 });
 document.querySelectorAll(".pop > button").forEach(b => b.onclick = () => b.parentElement.classList.toggle("open"));
@@ -520,7 +574,7 @@ setMode("enc");
 rebuild(false);
 if (location.search.includes("selftest")) selfTest();
 { const m = location.search.match(/step=(\d+)/); if (m) go(+m[1]); }
-{ const m = location.search.match(/cell=(\d),(\d)/); if (m) { const td = $("gAfter").querySelectorAll("td")[4 * m[1] + +m[2]], b = td.getBoundingClientRect(); showCellPop(td, {clientX: b.right, clientY: b.top}); } }
+{ const m = location.search.match(/cell=(\d),(\d)/); if (m) selectAt(ui.step, +m[1], +m[2]); }
 </script>
 </body>
 </html>
