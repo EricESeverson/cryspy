@@ -1,11 +1,10 @@
 from abc import ABC, abstractmethod
 import secrets
 
+from .groups import EllipticCurve, Group, ZpStar
 from .hashes import sha256
 from .number_theory import gcd, is_prime_miller_rabin, mult_inverse
 from .stack import from_text, to_text
-
-# TODO: Add RSA, ElGamal, DSA, ECDSA signatures
 
 
 def sign_RSA(message, secret_key: int, mod: int) -> int:
@@ -89,13 +88,79 @@ def verify_ElGamal(message, signature: tuple[int, int], public_key: int,
     return pow(public_key, r, p) * pow(r, s, p) % p == pow(g, h, p)
 
 
-def sign_DSA(message, secret_key: int, p: int, q: int, g: int) -> tuple[int, int]:
-    """Signs a message with DSA.
+# DSA and ECDSA are the same algorithm in two different groups. Each signs
+# with a point g of prime order n: r comes from g^k turned into a number,
+# and s = k^-1 * (H + x*r) mod n. Only the group, and the way an element
+# becomes a number, change: mod p, g^k is already a number; on a curve,
+# kG is a point, and its x-coordinate is used.
 
-    Picks a random k in [1, q-1], then
-        r = (g^k mod p) mod q
-        s = k^-1 * (H + x*r) mod q
-    where H = sha256(message) mod q and x is the secret key.
+def sign_DSA_group(message, secret_key: int, G: Group, g, n: int,
+                   to_int=int) -> tuple[int, int]:
+    """Signs a message with DSA in any group.
+
+    Picks a random k in [1, n-1], then
+        r = to_int(g^k) mod n
+        s = k^-1 * (H + x*r) mod n
+    where H = sha256(message) mod n and x is the secret key.
+
+    Args:
+        message: the message to sign (int, bytes, or str).
+        secret_key: the secret exponent x, in [1, n-1].
+        G: the group, e.g. ZpStar(p) or an EllipticCurve.
+        g: an element of G of prime order n.
+        n: the order of g.
+        to_int: turns an element of G into a number.
+
+    Returns:
+        The signature (r, s).
+    """
+    h = sha256(message) % n
+    while True:
+        k = secrets.randbelow(n - 1) + 1   # k in [1, n-1]
+        r = to_int(G.power(g, k)) % n
+        if r == 0:
+            continue
+        s = mult_inverse(k, n) * (h + secret_key * r) % n
+        if s != 0:
+            return r, s
+
+
+def verify_DSA_group(message, signature: tuple[int, int], public_key,
+                     G: Group, g, n: int, to_int=int) -> bool:
+    """Verifies a DSA signature in any group.
+
+    With w = s^-1 mod n, u1 = H*w mod n, u2 = r*w mod n, checks
+        to_int(g^u1 * y^u2) mod n == r.
+    A public key that is not in G is rejected: on a curve, a point off
+    the curve could fake signatures (the invalid curve attack).
+
+    Args:
+        message: the signed message (int, bytes, or str).
+        signature: the pair (r, s) from sign_DSA_group.
+        public_key: y = g^x.
+        G, g, n, to_int: as in sign_DSA_group.
+
+    Returns:
+        True if the signature is valid, False otherwise.
+    """
+    r, s = signature
+    if not (0 < r < n and 0 < s < n) or public_key not in G:
+        return False
+    h = sha256(message) % n
+    w = mult_inverse(s, n)
+    X = G(g) ** (h * w % n) * G(public_key) ** (r * w % n)
+    if not X:   # the identity: only happens for a forged signature
+        return False
+    return to_int(X.value) % n == r
+
+
+def x_coordinate(P) -> int:
+    """The x-coordinate of a curve point: how ECDSA turns kG into r."""
+    return P[0]
+
+
+def sign_DSA(message, secret_key: int, p: int, q: int, g: int) -> tuple[int, int]:
+    """Signs a message with DSA mod p: r = (g^k mod p) mod q.
 
     Args:
         message: the message to sign (int, bytes, or str).
@@ -107,23 +172,12 @@ def sign_DSA(message, secret_key: int, p: int, q: int, g: int) -> tuple[int, int
     Returns:
         The signature (r, s).
     """
-    h = sha256(message) % q
-    while True:
-        k = secrets.randbelow(q - 1) + 1   # k in [1, q-1]
-        r = pow(g, k, p) % q
-        if r == 0:
-            continue
-        s = mult_inverse(k, q) * (h + secret_key * r) % q
-        if s != 0:
-            return r, s
+    return sign_DSA_group(message, secret_key, ZpStar(p), g, q)
 
 
 def verify_DSA(message, signature: tuple[int, int], public_key: int,
                p: int, q: int, g: int) -> bool:
-    """Verifies a DSA signature.
-
-    With w = s^-1 mod q, u1 = H*w mod q, u2 = r*w mod q, checks
-        (g^u1 * y^u2 mod p) mod q == r.
+    """Verifies a DSA signature mod p: (g^u1 * y^u2 mod p) mod q == r.
 
     Args:
         message: the signed message (int, bytes, or str).
@@ -136,15 +190,42 @@ def verify_DSA(message, signature: tuple[int, int], public_key: int,
     Returns:
         True if the signature is valid, False otherwise.
     """
-    r, s = signature
-    if not (0 < r < q and 0 < s < q):
-        return False
-    h = sha256(message) % q
-    w = mult_inverse(s, q)
-    u1 = h * w % q
-    u2 = r * w % q
-    return pow(g, u1, p) * pow(public_key, u2, p) % p % q == r
+    return verify_DSA_group(message, signature, public_key, ZpStar(p), g, q)
 
+
+def sign_ECDSA(message, secret_key: int, E: EllipticCurve,
+               G: tuple[int, int], n: int) -> tuple[int, int]:
+    """Signs a message with ECDSA: r = x-coordinate of kG, mod n.
+
+    Args:
+        message: the message to sign (int, bytes, or str).
+        secret_key: the secret scalar d, in [1, n-1].
+        E: the curve.
+        G: the base point.
+        n: the (prime) order of G.
+
+    Returns:
+        The signature (r, s).
+    """
+    return sign_DSA_group(message, secret_key, E, G, n, x_coordinate)
+
+
+def verify_ECDSA(message, signature: tuple[int, int], public_key,
+                 E: EllipticCurve, G: tuple[int, int], n: int) -> bool:
+    """Verifies an ECDSA signature: x-coordinate of (u1 G + u2 Q), mod n, == r.
+
+    Args:
+        message: the signed message (int, bytes, or str).
+        signature: the pair (r, s) from sign_ECDSA.
+        public_key: the point Q = dG.
+        E: the curve.
+        G: the base point.
+        n: the (prime) order of G.
+
+    Returns:
+        True if the signature is valid, False otherwise.
+    """
+    return verify_DSA_group(message, signature, public_key, E, G, n, x_coordinate)
 
 
 def random_prime(bits: int) -> int:
@@ -156,111 +237,6 @@ def random_prime(bits: int) -> int:
             return n
 
 
-# Elliptic curve y^2 = x^3 + a*x + b mod p. Points are (x, y) tuples;
-# None is the point at infinity (the identity).
-
-def ec_add(P, Q, a: int, p: int):
-    """Adds two points on the curve y^2 = x^3 + a*x + b mod p."""
-    if P is None:
-        return Q
-    if Q is None:
-        return P
-    x1, y1 = P
-    x2, y2 = Q
-    if x1 == x2 and (y1 + y2) % p == 0:
-        return None   # P + (-P) = infinity
-    if P == Q:
-        slope = (3 * x1 * x1 + a) * mult_inverse(2 * y1 % p, p) % p
-    else:
-        slope = (y2 - y1) * mult_inverse((x2 - x1) % p, p) % p
-    x3 = (slope * slope - x1 - x2) % p
-    y3 = (slope * (x1 - x3) - y1) % p
-    return x3, y3
-
-
-def ec_mul(k: int, P, a: int, p: int):
-    """Computes k*P by double-and-add."""
-    result = None
-    addend = P
-    while k > 0:
-        if k & 1:
-            result = ec_add(result, addend, a, p)
-        addend = ec_add(addend, addend, a, p)
-        k >>= 1
-    return result
-
-
-def on_curve(P, a: int, b: int, p: int) -> bool:
-    """True iff P is on y^2 = x^3 + a*x + b mod p (infinity counts)."""
-    if P is None:
-        return True
-    x, y = P
-    return (y * y - (x * x * x + a * x + b)) % p == 0
-
-
-def sign_ECDSA(message, secret_key: int, a: int, p: int,
-               G: tuple[int, int], n: int) -> tuple[int, int]:
-    """Signs a message with ECDSA.
-
-    Picks a random k in [1, n-1], then
-        r = x-coordinate of k*G, mod n
-        s = k^-1 * (H + d*r) mod n
-    where H = sha256(message) mod n and d is the secret key.
-
-    Args:
-        message: the message to sign (int, bytes, or str).
-        secret_key: the secret scalar d, in [1, n-1].
-        a: the curve coefficient a in y^2 = x^3 + a*x + b.
-        p: the prime field modulus.
-        G: the base point.
-        n: the (prime) order of G.
-
-    Returns:
-        The signature (r, s).
-    """
-    h = sha256(message) % n
-    while True:
-        k = secrets.randbelow(n - 1) + 1   # k in [1, n-1]
-        r = ec_mul(k, G, a, p)[0] % n
-        if r == 0:
-            continue
-        s = mult_inverse(k, n) * (h + secret_key * r) % n
-        if s != 0:
-            return r, s
-
-
-def verify_ECDSA(message, signature: tuple[int, int], public_key,
-                 a: int, p: int, G: tuple[int, int], n: int) -> bool:
-    """Verifies an ECDSA signature.
-
-    With w = s^-1 mod n, u1 = H*w mod n, u2 = r*w mod n, checks
-        x-coordinate of (u1*G + u2*Q), mod n, == r.
-
-    Args:
-        message: the signed message (int, bytes, or str).
-        signature: the pair (r, s) from sign_ECDSA.
-        public_key: the point Q = d*G.
-        a: the curve coefficient a in y^2 = x^3 + a*x + b.
-        p: the prime field modulus.
-        G: the base point.
-        n: the (prime) order of G.
-
-    Returns:
-        True if the signature is valid, False otherwise.
-    """
-    r, s = signature
-    if not (0 < r < n and 0 < s < n):
-        return False
-    h = sha256(message) % n
-    w = mult_inverse(s, n)
-    u1 = h * w % n
-    u2 = r * w % n
-    X = ec_add(ec_mul(u1, G, a, p), ec_mul(u2, public_key, a, p), a, p)
-    if X is None:
-        return False
-    return X[0] % n == r
-
-
 # secp256k1, the curve Bitcoin uses: y^2 = x^3 + 7 over F_p.
 SECP256K1_P = 2**256 - 2**32 - 977
 SECP256K1_A = 0
@@ -268,7 +244,8 @@ SECP256K1_B = 7
 SECP256K1_G = (0x79BE667EF9DCBBAC55A06295CE870B07029BFCDB2DCE28D959F2815B16F81798,
                0x483ADA7726A3C4655DA4FBFC0E1108A8FD17B448A68554199C47D08FFB10D4B8)
 SECP256K1_N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141
-
+# The order is given so the curve never tries to count its 2^256 points.
+SECP256K1 = EllipticCurve(SECP256K1_A, SECP256K1_B, SECP256K1_P, order=SECP256K1_N)
 
 
 class SignatureStack(ABC):
@@ -445,11 +422,9 @@ class ECDSASignatureStack(SignatureStack):
     def __init__(self, a: int = SECP256K1_A, b: int = SECP256K1_B,
                  p: int = SECP256K1_P, G: tuple[int, int] = SECP256K1_G,
                  n: int = SECP256K1_N, text_format: str = "hex") -> None:
-        if not on_curve(G, a, b, p):
+        self.E = EllipticCurve(a, b, p)
+        if G is None or G not in self.E:
             raise ValueError("G is not on the curve")
-        self.a = a
-        self.b = b
-        self.p = p
         self.G = G
         self.n = n
         self.mod = n   # r, s < n
@@ -457,15 +432,12 @@ class ECDSASignatureStack(SignatureStack):
         self.num_ints = 2
 
     def generate_keys(self) -> tuple[int, tuple[int, int]]:
-        """Makes a new key pair (d, Q = d*G): (secret, public)."""
+        """Makes a new key pair (d, Q = dG): (secret, public)."""
         d = secrets.randbelow(self.n - 1) + 1   # d in [1, n-1]
-        return d, ec_mul(d, self.G, self.a, self.p)
+        return d, self.E.power(self.G, d)
 
     def sign_ints(self, message, key: int) -> tuple[int, int]:
-        return sign_ECDSA(message, key, self.a, self.p, self.G, self.n)
+        return sign_ECDSA(message, key, self.E, self.G, self.n)
 
     def verify_ints(self, message, ints, key) -> bool:
-        # a public key off the curve could fake signatures (invalid curve attack)
-        if key is None or not on_curve(key, self.a, self.b, self.p):
-            return False
-        return verify_ECDSA(message, ints, key, self.a, self.p, self.G, self.n)
+        return verify_ECDSA(message, ints, key, self.E, self.G, self.n)
