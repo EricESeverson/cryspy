@@ -85,6 +85,19 @@ def test_trace_steps():
     assert len(steps) == 2 + 9 * 4 + 3
 
 
+
+def test_simplified_aes():
+    """Published example: plaintext 0110 1111 0110 1011, key 1010 0111 0011 1011."""
+    from cryspy.aes import SAES_SBOX, SimplifiedAESCipher
+    assert SAES_SBOX == [9, 4, 10, 11, 13, 1, 8, 5, 6, 2, 0, 3, 12, 14, 15, 7]
+    saes = SimplifiedAESCipher()
+    assert saes.round_keys(0xA73B) == [0xA73B, 0x1C27, 0x7651]
+    assert saes.encrypt(0x6F6B, 0xA73B) == 0x0738
+    assert all(saes.decrypt(saes.encrypt(m, 0x1234), 0x1234) == m for m in range(0, 2 ** 16, 97))
+    stack = CryptoStack(TextEncoder(), saes.block_size, saes)
+    assert stack.receive(stack.send("Hi there", "ok"), "ok") == "Hi there"
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

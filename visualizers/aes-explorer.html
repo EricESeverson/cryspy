@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AES Explorer v2</title>
+<title>AES Explorer v3</title>
 <style>
 :root {
   --bg: #fafaf7; --panel: #ffffff; --ink: #1d1d1f; --muted: #6b6b70; --line: #d9d9de;
@@ -32,7 +32,7 @@ button:disabled { opacity: .35; cursor: default; }
 .seg button:last-child { border-radius: 0 8px 8px 0; }
 input.txt { font-family: ui-monospace, Menlo, monospace; font-size: 16px; padding: 4px 6px; border: 1px solid var(--line);
   border-radius: 6px; }
-#msg { width: 215px; } #key { width: 215px; }
+#msg { width: 175px; } #key { width: 175px; }
 .count { font-size: 13px; color: var(--muted); width: 62px; text-align: right; }
 .count.bad { color: var(--bad); font-weight: 600; }
 .spacer { flex: 1; }
@@ -52,9 +52,9 @@ main { padding: 14px 16px; max-width: 1400px; margin: 0 auto; }
 #stepname { font-size: 24px; font-weight: 700; height: 34px; }
 #stepdesc { color: var(--muted); font-size: 17px; height: 26px; margin-bottom: 10px; }
 #work { display: flex; gap: 18px; align-items: flex-start; }
-#stage { flex: 1; display: flex; align-items: center; justify-content: center; gap: 14px; height: 360px; }
+#stage { flex: 1; display: flex; align-items: center; justify-content: center; gap: 14px; height: 380px; }
 #side { flex: 0 0 360px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px;
-  font-size: 16px; line-height: 1.5; height: 360px; overflow-y: auto; }
+  font-size: 16px; line-height: 1.5; height: 380px; overflow-y: auto; }
 #side h4 { margin: 0 0 6px; font-size: 17px; }
 #side .mono { font-size: 15px; }
 #side table { border-collapse: collapse; font-family: ui-monospace, Menlo, monospace; font-size: 15px; }
@@ -87,15 +87,35 @@ table.grid td.flash { background: var(--hibg); }
 #outrow { margin-top: 8px; font-size: 16px; }
 #outrow .mono { word-break: break-all; }
 #err { color: var(--bad); height: 24px; font-size: 16px; }
+#inputView { display: none; flex-direction: column; gap: 6px; align-items: center; width: 100%; }
+.inrow { display: flex; align-items: center; gap: 14px; }
+.incol { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.incol .cap { font-size: 14px; color: var(--muted); height: 18px; white-space: nowrap; }
+.right { font-size: 30px; color: var(--muted); }
+table.grid.small td { width: 40px; height: 31px; font-size: 17px; }
+table.grid.small.bits td { font-size: 9px; }
+.strip { display: grid; gap: 4px; }
+.sbyte { border: 1px solid var(--line); border-radius: 7px; background: #fff; padding: 2px 3px; text-align: center; min-width: 38px; }
+.sbyte .ch { font-family: ui-monospace, Menlo, monospace; font-size: 14px; height: 17px; white-space: pre; }
+.sbyte .ix { font-size: 10px; color: var(--muted); }
+.sbyte .nibs { display: flex; gap: 2px; justify-content: center; }
+.sb { font-family: ui-monospace, Menlo, monospace; font-size: 14px; border: 2px solid transparent; border-radius: 5px; padding: 0 3px; cursor: pointer; display: inline-block; min-width: 18px; }
+.sb.sel { border-color: var(--hi); }
+.sb.src { border-color: var(--hi); border-style: dashed; }
+.sbyte.extra { opacity: .45; }
+.down { font-size: 26px; color: var(--muted); line-height: 1; }
+table.grid td .k { position: absolute; top: 1px; left: 4px; font-size: 10px; color: #777; font-family: -apple-system, sans-serif; }
+#blocks .msgbytes { font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
+#blocks .msgbytes span.cur { background: var(--hibg); outline: 1px solid var(--hi); }
 </style>
 </head>
 <body>
 <div id="toolbar">
   <div class="tline">
-    <span class="title">AES Explorer <span class="ver">v2</span></span>
+    <span class="title">AES Explorer <span class="ver">v3</span></span>
     <fieldset><legend>what to do</legend>
       <span class="seg" id="modeSeg"><button data-v="enc" class="on">Encrypt</button><button data-v="dec">Decrypt</button></span>
-      <span class="seg" id="sizeSeg"><button data-v="128" class="on">AES-128</button><button data-v="192">AES-192</button><button data-v="256">AES-256</button></span>
+      <span class="seg" id="sizeSeg"><button data-v="saes" class="on" title="Simplified AES: 16-bit block, 2 x 2 grid of 4-bit nibbles, 2 rounds">toy (16-bit)</button><button data-v="128">AES-128</button><button data-v="192">AES-192</button><button data-v="256">AES-256</button></span>
     </fieldset>
     <fieldset><legend id="msgLegend">message (text)</legend>
       <input id="msg" class="txt" spellcheck="false"><span id="msgCount" class="count"></span>
@@ -117,28 +137,30 @@ table.grid td.flash { background: var(--hibg); }
     <span class="spacer"></span>
     <div class="pop" id="viewPop"><button>View ▾</button>
       <div class="panel">
-        <b>Show bytes as</b>
-        <label><input type="radio" name="fmt" value="hex" checked> hex (two digits per byte)</label>
-        <label><input type="radio" name="fmt" value="bits"> bits (coefficients of x<sup>7</sup> … x<sup>0</sup>)</label>
+        <b>Show cells as</b>
+        <label><input type="radio" name="fmt" value="hex" checked> hex</label>
+        <label><input type="radio" name="fmt" value="bits"> bits (coefficients of the polynomial, highest power first)</label>
         <b>Color</b>
-        <label><input type="checkbox" id="colorOn" checked> color each byte by its value (equal bytes, equal colors)</label>
+        <label><input type="checkbox" id="colorOn" checked> color each cell by its value (equal values, equal colors)</label>
         <b>Type the message and key as</b>
         <label><input type="radio" name="inp" value="text" checked> text</label>
         <label><input type="radio" name="inp" value="hex"> hex</label>
         <b>Animation</b>
-        <label><input type="checkbox" id="animOn" checked> slide rows in ShiftRows, sweep columns in MixColumns</label>
+        <label><input type="checkbox" id="animOn" checked> fill the grid in order, slide rows in ShiftRows, sweep columns in MixColumns</label>
       </div>
     </div>
     <div class="pop" id="helpPop"><button>?</button>
       <div class="panel">
-        <p style="margin-top:0">AES encrypts a 16-byte block. The block is a 4 × 4 grid, filled column by column. Each byte is an
-        element of the field F<sub>2<sup>8</sup></sub> = F<sub>2</sub>[x] / (x<sup>8</sup> + x<sup>4</sup> + x<sup>3</sup> + x + 1): its bits are the coefficients.</p>
-        <p>Round 0 only adds the first round key. Every later round does <b>SubBytes</b>, <b>ShiftRows</b>, <b>MixColumns</b>
+        <p style="margin-top:0"><b>AES</b> encrypts a 16-byte block. The block is a 4 × 4 grid, filled column by column. Each byte is an
+        element of the field F<sub>2<sup>8</sup></sub> = F<sub>2</sub>[x] / (x<sup>8</sup> + x<sup>4</sup> + x<sup>3</sup> + x + 1): its bits are the coefficients.
+        Round 0 only adds the first round key. Every later round does <b>SubBytes</b>, <b>ShiftRows</b>, <b>MixColumns</b>
         (skipped in the last round) and <b>AddRoundKey</b>. AES-128, 192 and 256 use 10, 12 and 14 rounds.</p>
-        <p><b>Click any byte</b> to follow it: it stays selected as you step, the panel on the right explains how it was computed, and the strip below shows its value after every step. Arrow keys ← → step too.</p>
-        <p>A message longer than 16 bytes is cut into blocks, each encrypted the same way with the same key
+        <p><b>toy (16-bit)</b> is Simplified AES (Musa, Schaefer and Wedig, 2003): a 2-byte block as a 2 × 2 grid of 4-bit nibbles,
+        each an element of F<sub>16</sub> = F<sub>2</sub>[x] / (x<sup>4</sup> + x + 1), the same four steps, and 2 rounds.</p>
+        <p><b>Click any cell</b> to follow it: it stays selected as you step, the panel on the right explains how it was computed, and the strip below shows its value after every step. Arrow keys ← → step too.</p>
+        <p>A message longer than one block is cut into blocks, each encrypted the same way with the same key
         (ECB mode). The last block is filled out with zero bytes; decrypting drops trailing zero bytes.</p>
-        <p style="margin-bottom:0">Same code as <span class="mono">cryspy/aes.py</span>; checked against the FIPS-197 test vectors.</p>
+        <p style="margin-bottom:0">Same code as <span class="mono">cryspy/aes.py</span>; checked against the FIPS-197 test vectors and the published Simplified AES example.</p>
       </div>
     </div>
   </div>
@@ -150,11 +172,19 @@ table.grid td.flash { background: var(--hibg); }
   <div id="stepdesc"></div>
   <div id="work">
   <div id="stage">
-    <div class="gridwrap"><div class="cap" id="capBefore">before</div><table class="grid" id="gBefore"></table></div>
+    <div id="inputView">
+      <div class="inrow"><div class="incol"><div class="cap" id="capMsgStrip">message bytes</div><div class="strip" id="msgStrip"></div></div>
+        <div class="right">→</div>
+        <div class="incol"><div class="cap" id="capInGrid">the block as a grid</div><table class="grid after small" id="gIn"></table></div></div>
+      <div class="inrow"><div class="incol"><div class="cap" id="capKeyStrip">key bytes</div><div class="strip" id="keyStrip"></div><div id="keyRest" style="font-size:13px;color:var(--muted);max-width:350px;text-align:center;word-break:break-all"></div></div>
+        <div class="right">→</div>
+        <div class="incol"><div class="cap" id="capInKey">round key 0</div><table class="grid keygrid small" id="gInKey"></table></div></div>
+    </div>
+    <div class="gridwrap" id="beforeWrap"><div class="cap" id="capBefore">before</div><table class="grid" id="gBefore"></table></div>
     <div class="op" id="opPlus" style="display:none">⊕</div>
     <div class="gridwrap" id="keyWrap" style="display:none"><div class="cap" id="capKey">round key</div><table class="grid keygrid" id="gKey"></table></div>
-    <div class="arrow"><div class="big">→</div><div id="arrowLabel"></div></div>
-    <div class="gridwrap"><div class="cap" id="capAfter">after</div><table class="grid after" id="gAfter"></table></div>
+    <div class="arrow" id="arrowWrap"><div class="big">→</div><div id="arrowLabel"></div></div>
+    <div class="gridwrap" id="afterWrap"><div class="cap" id="capAfter">after</div><table class="grid after" id="gAfter"></table></div>
   </div>
   <div id="side"></div>
   </div>
@@ -163,19 +193,24 @@ table.grid td.flash { background: var(--hibg); }
   <div id="blocks"></div>
   <div id="outrow"></div>
 </main>
-
 <script>
 "use strict";
-// ---------- AES, a line-for-line port of cryspy/aes.py ----------
-function xtime(b) { b <<= 1; if (b & 0x100) b ^= 0x11b; return b; }
-function gmul(a, b) { let r = 0; while (b) { if (b & 1) r ^= a; a = xtime(a); b >>= 1; } return r; }
-function ginv(a) {  // a^254 = a^(-1) in F_256 (0 goes to 0)
-  if (a === 0) return 0;
-  let r = 1, base = a, e = 254;
-  while (e) { if (e & 1) r = gmul(r, base); base = gmul(base, base); e >>= 1; }
+// ---------- field arithmetic: F_256 (AES) and F_16 (toy) ----------
+// mulIn(a, b, bits, red): shift-and-add multiplication; red is the
+// polynomial as bits (0x11b = x^8 + x^4 + x^3 + x + 1, 0x13 = x^4 + x + 1)
+function mulIn(a, b, bits, red) {
+  let r = 0;
+  while (b) { if (b & 1) r ^= a; a <<= 1; if (a & (1 << bits)) a ^= red; b >>= 1; }
   return r;
 }
-function affine(v) {
+function invIn(a, bits, red) {  // a^(2^bits - 2) = a^(-1); 0 goes to 0
+  if (a === 0) return 0;
+  let r = 1, base = a, e = (1 << bits) - 2;
+  while (e) { if (e & 1) r = mulIn(r, base, bits, red); base = mulIn(base, base, bits, red); e >>= 1; }
+  return r;
+}
+// AES S-box: inverse in F_256, then the affine map (a line-for-line port of cryspy/aes.py)
+function affine8(v) {
   let out = 0;
   for (let i = 0; i < 8; i++) {
     let bit = 0;
@@ -185,87 +220,118 @@ function affine(v) {
   }
   return out;
 }
-const SBOX = [], INV_SBOX = [];
-for (let b = 0; b < 256; b++) SBOX.push(affine(ginv(b)));
-for (let b = 0; b < 256; b++) INV_SBOX[SBOX[b]] = b;
-const MIX = [[2,3,1,1],[1,2,3,1],[1,1,2,3],[3,1,1,2]];
-const INV_MIX = [[14,11,13,9],[9,14,11,13],[13,9,14,11],[11,13,9,14]];
-const ROUNDS = {128: 10, 192: 12, 256: 14};
+// toy S-box: inverse in F_16, then the 4-bit affine map of Simplified AES
+function affine4(v) {
+  const M = [[1,0,1,1],[1,1,0,1],[1,1,1,0],[0,1,1,1]], C = [1,0,0,1];
+  const b = [0,1,2,3].map(i => (v >> (3 - i)) & 1);
+  const o = M.map((row, i) => (row.reduce((t, m, j) => t + m * b[j], 0) + C[i]) % 2);
+  return o.reduce((t, x, i) => t | (x << (3 - i)), 0);
+}
+function makeCipher(kind) {
+  const toy = kind === "saes";
+  const bits = toy ? 4 : 8, red = toy ? 0x13 : 0x11b;
+  const C = {
+    kind, toy, bits, red, n: toy ? 2 : 4,
+    blockBytes: toy ? 2 : 16, keyBytes: toy ? 2 : kind / 8,
+    rounds: toy ? 2 : {128: 10, 192: 12, 256: 14}[kind],
+    MIX: toy ? [[1,4],[4,1]] : [[2,3,1,1],[1,2,3,1],[1,1,2,3],[3,1,1,2]],
+    INV_MIX: toy ? [[9,2],[2,9]] : [[14,11,13,9],[9,14,11,13],[13,9,14,11],[11,13,9,14]],
+    name: toy ? "toy AES (16-bit)" : `AES-${kind}`,
+    cell: toy ? "nibble" : "byte",
+    field: toy ? "F₁₆" : "F₂₅₆",
+  };
+  C.mul = (a, b) => mulIn(a, b, bits, red);
+  C.inv = a => invIn(a, bits, red);
+  C.affine = toy ? affine4 : affine8;
+  C.sbox = []; C.invSbox = [];
+  for (let v = 0; v < (1 << bits); v++) C.sbox.push(C.affine(C.inv(v)));
+  C.sbox.forEach((s, v) => C.invSbox[s] = v);
+  return C;
+}
+const CIPHERS = {saes: makeCipher("saes"), 128: makeCipher(128), 192: makeCipher(192), 256: makeCipher(256)};
 
-const toState = bytes => [0,1,2,3].map(r => [0,1,2,3].map(c => bytes[r + 4 * c]));
-const fromState = s => { const o = []; for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o.push(s[r][c]); return o; };
-const subBytes = s => s.map(row => row.map(b => SBOX[b]));
-const invSubBytes = s => s.map(row => row.map(b => INV_SBOX[b]));
+// bytes <-> cells: AES cells are bytes; toy cells are nibbles, high half first
+const bytesToCells = (C, bytes) => C.toy ? bytes.flatMap(b => [b >> 4, b & 15]) : bytes.slice();
+const cellsToBytes = (C, cells) => { if (!C.toy) return cells.slice(); const o = []; for (let i = 0; i < cells.length; i += 2) o.push((cells[i] << 4) | cells[i + 1]); return o; };
+// the grid is filled column by column: cell k goes to row k % n, column floor(k / n)
+const range = n => [...Array(n).keys()];
+const toState = (C, cells) => range(C.n).map(r => range(C.n).map(c => cells[r + C.n * c]));
+const fromState = (C, s) => { const o = []; for (let c = 0; c < C.n; c++) for (let r = 0; r < C.n; r++) o.push(s[r][c]); return o; };
+const subBytes = (C, s) => s.map(row => row.map(b => C.sbox[b]));
+const invSubBytes = (C, s) => s.map(row => row.map(b => C.invSbox[b]));
 const shiftRows = s => s.map((row, r) => row.slice(r).concat(row.slice(0, r)));
-const invShiftRows = s => s.map((row, r) => r ? row.slice(4 - r).concat(row.slice(0, 4 - r)) : row.slice());
-function mix(s, M) {
-  const n = [[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]];
-  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) {
-    let t = 0; for (let k = 0; k < 4; k++) t ^= gmul(M[r][k], s[k][c]); n[r][c] = t;
-  }
-  return n;
+const invShiftRows = s => s.map((row, r) => { const n = row.length; return r ? row.slice(n - r).concat(row.slice(0, n - r)) : row.slice(); });
+function mix(C, s, M) {
+  return range(C.n).map(r => range(C.n).map(c => { let t = 0; for (let k = 0; k < C.n; k++) t ^= C.mul(M[r][k], s[k][c]); return t; }));
 }
 const addRoundKey = (s, k) => s.map((row, r) => row.map((b, c) => b ^ k[r][c]));
 
-function expandKey(key) {  // key: array of 16, 24 or 32 bytes
-  const nk = key.length / 4, rounds = ROUNDS[8 * key.length];
-  const w = [];
+// round keys, one grid per round plus one at the start
+function expandKey(C, key) {
+  if (C.toy) {  // Simplified AES: w0 w1 are the key bytes
+    const sub = w => (C.sbox[w >> 4] << 4) | C.sbox[w & 15], rot = w => ((w & 15) << 4) | (w >> 4);
+    const w = [key[0], key[1]];
+    w[2] = w[0] ^ 0x80 ^ sub(rot(w[1])); w[3] = w[2] ^ w[1];
+    w[4] = w[2] ^ 0x30 ^ sub(rot(w[3])); w[5] = w[4] ^ w[3];
+    return [0, 1, 2].map(j => toState(C, bytesToCells(C, [w[2 * j], w[2 * j + 1]])));
+  }
+  const nk = key.length / 4, rounds = C.rounds, w = [];
   for (let i = 0; i < nk; i++) w.push(key.slice(4 * i, 4 * i + 4));
   let rcon = 1;
   for (let i = nk; i < 4 * (rounds + 1); i++) {
     let t = w[i - 1].slice();
     if (i % nk === 0) {
-      t = t.slice(1).concat(t.slice(0, 1)).map(b => SBOX[b]);
-      t[0] ^= rcon; rcon = xtime(rcon);
+      t = t.slice(1).concat(t.slice(0, 1)).map(b => C.sbox[b]);
+      t[0] ^= rcon; rcon = C.mul(rcon, 2);
     } else if (nk === 8 && i % nk === 4) {
-      t = t.map(b => SBOX[b]);
+      t = t.map(b => C.sbox[b]);
     }
     w.push(w[i - nk].map((b, j) => b ^ t[j]));
   }
-  const keys = [];
-  for (let j = 0; j <= rounds; j++) keys.push([0,1,2,3].map(r => [0,1,2,3].map(c => w[4 * j + c][r])));
-  return keys;
+  return range(rounds + 1).map(j => range(4).map(r => range(4).map(c => w[4 * j + c][r])));
 }
 
-// Every step, as {round, name, before, after, key?}
-function traceEncrypt(block, keys) {
-  const R = keys.length - 1, steps = [];
-  let s = toState(block);
+// every step, as {round, name, before, after, key?}; step 0 is the input
+function traceEncrypt(C, block, keys) {
+  const R = C.rounds, steps = [];
+  let s = toState(C, bytesToCells(C, block));
+  steps.push({round: "input", name: "Input", before: null, after: s, key: keys[0]});
   const push = (round, name, f, key) => { const a = f(s); steps.push({round, name, before: s, after: a, key}); s = a; };
   push(0, "AddRoundKey", x => addRoundKey(x, keys[0]), keys[0]);
   for (let r = 1; r <= R; r++) {
-    push(r, "SubBytes", subBytes);
+    push(r, "SubBytes", x => subBytes(C, x));
     push(r, "ShiftRows", shiftRows);
-    if (r < R) push(r, "MixColumns", x => mix(x, MIX));
+    if (r < R) push(r, "MixColumns", x => mix(C, x, C.MIX));
     push(r, "AddRoundKey", x => addRoundKey(x, keys[r]), keys[r]);
   }
   return steps;
 }
-function traceDecrypt(block, keys) {
-  const R = keys.length - 1, steps = [];
-  let s = toState(block);
+function traceDecrypt(C, block, keys) {
+  const R = C.rounds, steps = [];
+  let s = toState(C, bytesToCells(C, block));
+  steps.push({round: "input", name: "Input", before: null, after: s, key: keys[R]});
   const push = (round, name, f, key) => { const a = f(s); steps.push({round, name, before: s, after: a, key}); s = a; };
   push(R, "AddRoundKey", x => addRoundKey(x, keys[R]), keys[R]);
   for (let r = R - 1; r >= 0; r--) {
     push(r, "InvShiftRows", invShiftRows);
-    push(r, "InvSubBytes", invSubBytes);
+    push(r, "InvSubBytes", x => invSubBytes(C, x));
     push(r, "AddRoundKey", x => addRoundKey(x, keys[r]), keys[r]);
-    if (r > 0) push(r, "InvMixColumns", x => mix(x, INV_MIX));
+    if (r > 0) push(r, "InvMixColumns", x => mix(C, x, C.INV_MIX));
   }
   return steps;
 }
-const encryptBlock = (b, k) => fromState(traceEncrypt(b, expandKey(k)).at(-1).after);
-const decryptBlock = (b, k) => fromState(traceDecrypt(b, expandKey(k)).at(-1).after);
+const encryptBlock = (C, b, k) => cellsToBytes(C, fromState(C, traceEncrypt(C, b, expandKey(C, k)).at(-1).after));
+const decryptBlock = (C, b, k) => cellsToBytes(C, fromState(C, traceDecrypt(C, b, expandKey(C, k)).at(-1).after));
 
 // ---------- helpers ----------
 const hex2 = b => b.toString(16).padStart(2, "0");
-const bits8 = b => b.toString(2).padStart(8, "0");
+const hexC = (C, v) => C.toy ? v.toString(16) : hex2(v);
+const bitsC = (C, v) => v.toString(2).padStart(C.bits, "0");
 const toHex = arr => arr.map(hex2).join("");
 const enc = new TextEncoder(), dec = new TextDecoder("utf-8", {fatal: false});
 function parseHex(s) {
   s = s.replace(/\s+/g, "");
-  if (!/^[0-9a-fA-F]*$/.test(s)) return null;
-  if (s.length % 2) return null;
+  if (!/^[0-9a-fA-F]*$/.test(s) || s.length % 2) return null;
   const o = []; for (let i = 0; i < s.length; i += 2) o.push(parseInt(s.slice(i, i + 2), 16)); return o;
 }
 function polyStr(b) {
@@ -274,21 +340,32 @@ function polyStr(b) {
   for (let i = 7; i >= 0; i--) if ((b >> i) & 1) t.push(i === 0 ? "1" : i === 1 ? "x" : `x<sup>${i}</sup>`);
   return t.join(" + ");
 }
+const showChar = b => b >= 32 && b < 127 ? String.fromCharCode(b) : "·";
+function escapeHTML(s) { return s.replace(/[&<>"]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch])); }
 
 // ---------- state ----------
-const ui = { mode: "enc", size: 128, fmt: "hex", inp: "text", blockIdx: 0, step: 0, playing: null, anchor: {step: 0, r: 0, c: 0} };
+const ui = { mode: "enc", size: "saes", fmt: "hex", inp: "text", blockIdx: 0, step: 0, playing: null, anchor: {step: 0, r: 0, c: 0} };
 const $ = id => document.getElementById(id);
-$("msg").value = "Two One Nine Two";
-$("key").value = "Thats my Kung Fu";
-let model = null;  // {steps, blocks, outputs, error}
+// each family remembers its own example: the toy starts on a 2-letter message
+const saved = { toy: {msg: "Hi", key: "ok"}, aes: {msg: "Two One Nine Two", key: "Thats my Kung Fu"} };
+const family = size => size === "saes" ? "toy" : "aes";
+// default AES keys of each length; swapped in only while the key is still a default
+const DEFAULT_KEYS = {128: "Thats my Kung Fu", 192: "Thats my Kung Fu12345678", 256: "Thats my Kung Fu1234567890abcdef"};
+function defaultKeyFor(size) {
+  if (family(size) !== "aes") return;
+  const k = readBytes("key"), txt = k ? dec.decode(new Uint8Array(k)) : null;
+  if (Object.values(DEFAULT_KEYS).includes(txt) && txt !== DEFAULT_KEYS[size]) $("key").value = fmtBytes(Array.from(enc.encode(DEFAULT_KEYS[size])));
+}
+$("msg").value = saved.toy.msg; $("key").value = saved.toy.key;
+let model = null;
+const cipher = () => CIPHERS[ui.size];
 
-function readBytes(id, asHexAlways) {
+function readBytes(id) {
   const v = $(id).value;
-  if (asHexAlways || ui.inp === "hex") return parseHex(v);
-  return Array.from(enc.encode(v));
+  return ui.inp === "hex" ? parseHex(v) : Array.from(enc.encode(v));
 }
 function rebuild(keepStep) {
-  const need = ui.size / 8;
+  const C = cipher(), need = C.keyBytes, B = C.blockBytes;
   const keyBytes = readBytes("key");
   const kc = $("keyCount");
   let error = "";
@@ -296,135 +373,194 @@ function rebuild(keepStep) {
   else {
     kc.textContent = `${keyBytes.length}/${need} B`;
     kc.className = "count" + (keyBytes.length === need ? "" : " bad");
-    if (keyBytes.length !== need) error = `AES-${ui.size} needs a ${need}-byte key; this one is ${keyBytes.length} bytes.`;
+    if (keyBytes.length !== need) error = `${C.name} needs a ${need}-byte key; this one is ${keyBytes.length} byte${keyBytes.length === 1 ? "" : "s"}.`;
   }
-  // message: encrypt reads text or hex; decrypt always reads hex ciphertext
   const msgBytes = ui.mode === "dec" ? parseHex($("msg").value) : readBytes("msg");
   const mc = $("msgCount");
   if (!msgBytes) { mc.textContent = "bad hex"; mc.className = "count bad"; error = error || "The ciphertext is not valid hex."; }
   else { mc.textContent = `${msgBytes.length} B`; mc.className = "count"; }
-  if (!error && ui.mode === "dec" && msgBytes.length % 16) error = "Ciphertext must be a whole number of 16-byte blocks.";
+  if (!error && ui.mode === "dec" && msgBytes.length % B) error = `Ciphertext must be a whole number of ${B}-byte blocks.`;
   if (!error && msgBytes.length === 0) error = ui.mode === "enc" ? "Type a message." : "Paste a ciphertext (hex).";
   $("err").textContent = error;
   if (error) { model = null; render(); return; }
   const padded = msgBytes.slice();
-  while (padded.length % 16) padded.push(0);
-  const keys = expandKey(keyBytes);
+  while (padded.length % B) padded.push(0);
+  const keys = expandKey(C, keyBytes);
   const blocks = [];
-  for (let i = 0; i < padded.length; i += 16) blocks.push(padded.slice(i, i + 16));
-  const traces = blocks.map(b => ui.mode === "enc" ? traceEncrypt(b, keys) : traceDecrypt(b, keys));
-  const outputs = traces.map(t => fromState(t.at(-1).after));
+  for (let i = 0; i < padded.length; i += B) blocks.push(padded.slice(i, i + B));
   if (ui.blockIdx >= blocks.length) ui.blockIdx = 0;
+  const traces = blocks.map(b => ui.mode === "enc" ? traceEncrypt(C, b, keys) : traceDecrypt(C, b, keys));
+  const outputs = traces.map(t => cellsToBytes(C, fromState(C, t.at(-1).after)));
   const steps = traces[ui.blockIdx];
   if (!keepStep || ui.step >= steps.length) ui.step = 0;
-  model = { steps, blocks, outputs, traces, padCount: padded.length - msgBytes.length };
+  if (ui.anchor.r >= C.n || ui.anchor.c >= C.n) ui.anchor = {step: 0, r: 0, c: 0};
+  model = { C, steps, blocks, outputs, keyBytes, msgLen: msgBytes.length, padCount: padded.length - msgBytes.length };
   render();
 }
 
 // ---------- drawing ----------
-function cellHTML(b) { return ui.fmt === "hex" ? hex2(b) : bits8(b).slice(0, 4) + "<br>" + bits8(b).slice(4); }
-// color by value: equal bytes get equal colors, so moved bytes are easy to spot
-const byteColor = b => `hsl(${Math.round(b * 360 / 256)}, 80%, 86%)`;
-function drawGrid(tbl, s, colored = true) {
-  tbl.className = tbl.className.replace(/\s*bits/, "") + (ui.fmt === "bits" ? " bits" : "");
-  const bg = b => colored && $("colorOn").checked ? ` style="background:${byteColor(b)}"` : "";
-  tbl.innerHTML = s ? s.map((row, r) => "<tr>" + row.map((b, c) => `<td data-r="${r}" data-c="${c}"${bg(b)}>${cellHTML(b)}</td>`).join("") + "</tr>").join("")
-                    : [0,1,2,3].map(() => "<tr>" + "<td></td>".repeat(4) + "</tr>").join("");
+const cellColor = (C, v) => `hsl(${Math.round(v * 360 / (1 << C.bits))}, 80%, 86%)`;
+function cellHTML(C, b) {
+  if (ui.fmt === "hex") return hexC(C, b);
+  const s = bitsC(C, b); return C.toy ? s : s.slice(0, 4) + "<br>" + s.slice(4);
 }
-const DESC = {
-  SubBytes: "Replace every byte b by S(b): invert b in the field, then a fixed affine map on its bits.",
-  InvSubBytes: "Replace every byte b by S⁻¹(b), undoing SubBytes.",
-  ShiftRows: "Slide row r left by r places (row 0 stays, row 3 moves 3).",
-  InvShiftRows: "Slide row r right by r places, undoing ShiftRows.",
-  MixColumns: "Multiply each column by the matrix [2 3 1 1 / 1 2 3 1 / 1 1 2 3 / 3 1 1 2] over the field.",
-  InvMixColumns: "Multiply each column by the inverse matrix [14 11 13 9 / 9 14 11 13 / 13 9 14 11 / 11 13 9 14].",
-  AddRoundKey: "XOR every byte with the round key (addition in the field)."
-};
+function drawGrid(tbl, s, colored = true, showIndex = false) {
+  const C = model ? model.C : cipher();
+  tbl.className = tbl.className.replace(/\s*bits/, "") + (ui.fmt === "bits" ? " bits" : "");
+  const bg = b => colored && $("colorOn").checked ? ` style="background:${cellColor(C, b)}"` : "";
+  if (!s) { tbl.innerHTML = range(C.n).map(() => "<tr>" + "<td></td>".repeat(C.n) + "</tr>").join(""); return; }
+  tbl.innerHTML = s.map((row, r) => "<tr>" + row.map((b, c) =>
+    `<td data-r="${r}" data-c="${c}"${bg(b)}>${showIndex ? `<span class="k">${r + C.n * c}</span>` : ""}${cellHTML(C, b)}</td>`).join("") + "</tr>").join("");
+}
+function desc(C, name) {
+  const mat = M => "[" + M.map(r => r.join(" ")).join(" / ") + "]";
+  const D = {
+    Input: ui.mode === "enc"
+      ? `The message becomes bytes, and one block of ${C.blockBytes} bytes fills the grid column by column${C.toy ? " (each byte is two nibbles)" : ""}.`
+      : `The ciphertext bytes fill the grid column by column${C.toy ? " (each byte is two nibbles)" : ""}.`,
+    SubBytes: `Replace every ${C.cell} b by S(b): invert b in ${C.field}, then a fixed affine map on its bits.`,
+    InvSubBytes: `Replace every ${C.cell} b by S⁻¹(b), undoing SubBytes.`,
+    ShiftRows: C.toy ? "Slide row r left by r places: row 0 stays, the two nibbles of row 1 swap." : "Slide row r left by r places (row 0 stays, row 3 moves 3).",
+    InvShiftRows: C.toy ? "Swap the two nibbles of row 1 back." : "Slide row r right by r places, undoing ShiftRows.",
+    MixColumns: `Multiply each column by the matrix ${mat(C.MIX)} over ${C.field}.`,
+    InvMixColumns: `Multiply each column by the inverse matrix ${mat(C.INV_MIX)}.`,
+    AddRoundKey: `XOR every ${C.cell} with the round key (addition in ${C.field}).`,
+  };
+  return D[name];
+}
+const abbr = {Input: "In", SubBytes: "Sub", InvSubBytes: "Sub⁻¹", ShiftRows: "Shift", InvShiftRows: "Shift⁻¹", MixColumns: "Mix", InvMixColumns: "Mix⁻¹", AddRoundKey: "+Key"};
+
+// the byte strip for the input step: one box per byte; toy bytes show their two nibbles
+function stripHTML(C, bytes, cellOffset, extraFrom, kind) {
+  const perRow = C.toy ? bytes.length : 8;
+  return { cols: Math.min(perRow, bytes.length), html: bytes.map((b, i) => {
+    const extra = i >= extraFrom ? " extra" : "";
+    const color = v => $("colorOn").checked ? ` style="background:${cellColor(C, v)}"` : "";
+    const cellsHTML = C.toy
+      ? `<div class="nibs"><span class="sb" data-${kind}="${2 * i}"${color(b >> 4)}>${(b >> 4).toString(16)}</span><span class="sb" data-${kind}="${2 * i + 1}"${color(b & 15)}>${(b & 15).toString(16)}</span></div>`
+      : `<div><span class="sb" data-${kind}="${i}"${i < extraFrom ? color(b) : ""}>${hex2(b)}</span></div>`;
+    return `<div class="sbyte${extra}"><div class="ch">${escapeHTML(showChar(b))}</div>${cellsHTML}<div class="ix">byte ${cellOffset + i}</div></div>`;
+  }).join("") };
+}
+
 function render() {
   const tl = $("timeline");
   ["bFirst","bPrev","bNext","bRound","bLast","bPlay"].forEach(id => $(id).disabled = !model);
   if (!model) {
     tl.innerHTML = ""; $("stepname").textContent = ""; $("stepdesc").textContent = "";
-    drawGrid($("gBefore"), null); drawGrid($("gAfter"), null);
+    showInputView(false); drawGrid($("gBefore"), null); drawGrid($("gAfter"), null);
     $("keyWrap").style.display = "none"; $("opPlus").style.display = "none";
     $("blocks").innerHTML = ""; $("outrow").innerHTML = ""; $("where").textContent = ""; $("arrowLabel").textContent = "";
     $("side").innerHTML = ""; $("trail").innerHTML = ""; $("trailCap").textContent = "";
     return;
   }
-  const {steps} = model, st = steps[ui.step];
-  // timeline: one box per round, one button per step
+  const {C, steps} = model, st = steps[ui.step];
   const groups = [];
   steps.forEach((s, i) => { if (!groups.length || groups.at(-1).round !== s.round) groups.push({round: s.round, items: []}); groups.at(-1).items.push(i); });
-  const abbr = {SubBytes: "Sub", InvSubBytes: "Sub⁻¹", ShiftRows: "Shift", InvShiftRows: "Shift⁻¹", MixColumns: "Mix", InvMixColumns: "Mix⁻¹", AddRoundKey: "+Key"};
-  tl.innerHTML = groups.map(g => `<div class="rnd"><span class="rl">round ${g.round}</span>` +
+  tl.innerHTML = groups.map(g => `<div class="rnd"><span class="rl">${g.round === "input" ? "step 1" : "round " + g.round}</span>` +
     g.items.map(i => `<button data-i="${i}" title="${steps[i].name}" class="${i === ui.step ? "cur" : i < ui.step ? "done" : ""}">${abbr[steps[i].name]}</button>`).join("") + "</div>").join("");
-  $("stepname").textContent = `Round ${st.round}: ${st.name}`;
-  $("stepdesc").textContent = DESC[st.name];
+  $("stepname").textContent = st.name === "Input" ? `Step 1: the ${ui.mode === "enc" ? "message" : "ciphertext"} and key become grids` : `Round ${st.round}: ${st.name}`;
+  $("stepdesc").textContent = desc(C, st.name);
   $("where").textContent = `step ${ui.step + 1} of ${steps.length}`;
-  $("capBefore").textContent = ui.step === 0 ? (ui.mode === "enc" ? "plaintext block" : "ciphertext block") : "before";
-  $("capAfter").textContent = ui.step === steps.length - 1 ? (ui.mode === "enc" ? "ciphertext block" : "plaintext block") : "after";
-  $("arrowLabel").textContent = st.name;
-  drawGrid($("gBefore"), st.before);
-  drawGrid($("gAfter"), st.after);
-  const isKey = !!st.key;
-  $("keyWrap").style.display = isKey ? "" : "none";
-  $("opPlus").style.display = isKey ? "" : "none";
-  if (isKey) { drawGrid($("gKey"), st.key, false); $("capKey").textContent = `round key ${st.round}`; }
+  if (st.name === "Input") {
+    showInputView(true);
+    const B = C.blockBytes, blk = model.blocks[ui.blockIdx];
+    const ms = stripHTML(C, blk, B * ui.blockIdx, B, "k");
+    $("msgStrip").style.gridTemplateColumns = `repeat(${ms.cols}, auto)`; $("msgStrip").innerHTML = ms.html;
+    $("capMsgStrip").textContent = model.blocks.length > 1
+      ? `block ${ui.blockIdx + 1}: bytes ${B * ui.blockIdx} to ${B * ui.blockIdx + B - 1} of the ${ui.mode === "enc" ? "message" : "ciphertext"}`
+      : `the ${ui.mode === "enc" ? "message" : "ciphertext"} as ${B} bytes`;
+    $("capInGrid").textContent = `the block as a ${C.n} × ${C.n} grid of ${C.cell}s`;
+    drawGrid($("gIn"), st.after, true, true);
+    const first = model.keyBytes.slice(0, C.toy ? 2 : 16), rest = model.keyBytes.slice(first.length);
+    const ks = stripHTML(C, first, 0, first.length, "kk");
+    $("keyStrip").style.gridTemplateColumns = `repeat(${ks.cols}, auto)`;
+    $("keyStrip").innerHTML = ks.html;
+    $("keyRest").innerHTML = rest.length ? `bytes 16 to ${C.keyBytes - 1} (<span class="mono">${rest.map(hex2).join("")}</span>) go only into the key schedule` : "";
+    $("capKeyStrip").textContent = `the key as ${C.keyBytes} bytes`;
+    $("capInKey").textContent = ui.mode === "enc" ? "round key 0, used first" : `round key ${C.rounds}, used first when decrypting`;
+    drawGrid($("gInKey"), st.key, false, true);
+  } else {
+    showInputView(false);
+    $("capBefore").textContent = "before";
+    $("capAfter").textContent = ui.step === steps.length - 1 ? (ui.mode === "enc" ? "ciphertext block" : "plaintext block") : "after";
+    $("arrowLabel").textContent = st.name;
+    drawGrid($("gBefore"), st.before);
+    drawGrid($("gAfter"), st.after);
+    const isKey = !!st.key;
+    $("keyWrap").style.display = isKey ? "" : "none";
+    $("opPlus").style.display = isKey ? "" : "none";
+    if (isKey) { drawGrid($("gKey"), st.key, false); $("capKey").textContent = `round key ${st.round}`; }
+  }
   animate(st);
   drawSelection();
-  // blocks and output
-  const nb = model.blocks.length;
-  $("blocks").innerHTML = nb > 1 ? `<span style="color:var(--muted)">${nb} blocks of 16 bytes; showing</span>` +
-    model.blocks.map((_, i) => `<button data-b="${i}" class="${i === ui.blockIdx ? "on" : ""}">block ${i + 1}</button>`).join("") : "";
+  // the whole message, so "how much fits in one block" is visible
+  const nb = model.blocks.length, B = C.blockBytes;
+  const all = model.blocks.flat();
+  const bytesLine = `<span class="msgbytes">${model.blocks.map((b, i) => `<span class="${i === ui.blockIdx ? "cur" : ""}">${toHex(b)}</span>`).join(" ")}</span>`;
+  $("blocks").innerHTML = `<span style="color:var(--muted)">${model.msgLen} byte${model.msgLen === 1 ? "" : "s"} = ${nb} block${nb > 1 ? "s" : ""} of ${B}` +
+    (model.padCount ? ` (last one filled with ${model.padCount} zero byte${model.padCount > 1 ? "s" : ""})` : "") + `:</span> ` + bytesLine +
+    (nb > 1 ? " " + model.blocks.map((_, i) => `<button data-b="${i}" class="${i === ui.blockIdx ? "on" : ""}">block ${i + 1}</button>`).join("") : "");
   const out = model.outputs.flat();
   if (ui.mode === "enc") {
-    $("outrow").innerHTML = `<b>Ciphertext (hex):</b> <span class="mono">${toHex(out)}</span> <button id="bCopyDec" style="font-size:14px">decrypt this ▸</button>` +
-      (model.padCount ? `<div style="color:var(--muted);font-size:14px">${model.padCount} zero byte${model.padCount > 1 ? "s" : ""} added to fill the last block.</div>` : "");
+    $("outrow").innerHTML = `<b>Ciphertext (hex):</b> <span class="mono">${toHex(out)}</span> <button id="bCopyDec" style="font-size:14px">decrypt this ▸</button>`;
   } else {
     let end = out.length; while (end > 0 && out[end - 1] === 0) end--;
     $("outrow").innerHTML = `<b>Plaintext:</b> <span class="mono">${escapeHTML(dec.decode(new Uint8Array(out.slice(0, end))))}</span>` +
       `<div style="color:var(--muted);font-size:14px">as hex: <span class="mono">${toHex(out)}</span></div>`;
   }
 }
-function escapeHTML(s) { return s.replace(/[&<>"]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch])); }
+function showInputView(on) {
+  $("inputView").style.display = on ? "flex" : "none";
+  ["beforeWrap", "arrowWrap", "afterWrap"].forEach(id => $(id).style.display = on ? "none" : "");
+  if (on) { $("keyWrap").style.display = "none"; $("opPlus").style.display = "none"; }
+}
 
-// animation: only ShiftRows (rows slide) and MixColumns (columns, one at a time)
+// animation: the grid filling in order (input), rows sliding (ShiftRows), columns one at a time (MixColumns)
 let lastAnimStep = -1;
 function animate(st) {
   const fresh = lastAnimStep !== ui.step; lastAnimStep = ui.step;
   if (!$("animOn").checked || !fresh) return;
+  const C = model.C;
+  if (st.name === "Input") {
+    const cells = $("gIn").querySelectorAll("td"), N = C.n * C.n, per = Math.min(110, 900 / N);
+    cells.forEach(td => {
+      const k = +td.dataset.r + C.n * +td.dataset.c;
+      td.animate([{opacity: 0, transform: "scale(.6)"}, {opacity: 1, transform: "none"}], {duration: 260, delay: k * per, fill: "backwards"});
+    });
+    return;
+  }
   const cells = $("gAfter").querySelectorAll("td");
   if (st.name === "ShiftRows" || st.name === "InvShiftRows") {
     const w = cells[1].getBoundingClientRect().left - cells[0].getBoundingClientRect().left;
     cells.forEach(td => {
       const r = +td.dataset.r, c = +td.dataset.c;
       if (!r) return;
-      const from = st.name === "ShiftRows" ? (c + r) % 4 : (c - r + 4) % 4;
-      td.animate([{transform: `translateX(${(from - c) * w}px)`, opacity: .4}, {transform: "none", opacity: 1}],
-                 {duration: 650, easing: "ease-out"});
+      const from = moveBack(st, {r, c}).c;
+      td.animate([{transform: `translateX(${(from - c) * w}px)`, opacity: .4}, {transform: "none", opacity: 1}], {duration: 650, easing: "ease-out"});
     });
   } else if (st.name === "MixColumns" || st.name === "InvMixColumns") {
     cells.forEach(td => {
-      const c = +td.dataset.c;
-      td.animate([{opacity: 0, offset: 0}, {opacity: 0, offset: c / 4}, {opacity: 1, offset: Math.min(1, c / 4 + .15)}, {opacity: 1}],
-                 {duration: 1100});
+      const c = +td.dataset.c, f = c / C.n;
+      td.animate([{opacity: 0, offset: 0}, {opacity: 0, offset: f}, {opacity: 1, offset: Math.min(1, f + .15)}, {opacity: 1}], {duration: 1100});
     });
   }
 }
 
-// ---------- the selected byte: it stays selected and follows its byte through the steps ----------
-// ui.anchor = {step, r, c}: the byte sits at (r, c) of the "after" grid of that step.
-function moveFwd(st, p) {  // position in st.after of the byte at p in st.before
-  if (st.name === "ShiftRows") return {r: p.r, c: (p.c - p.r + 4) % 4};
-  if (st.name === "InvShiftRows") return {r: p.r, c: (p.c + p.r) % 4};
+// ---------- the selected cell: it stays selected and follows its value through the steps ----------
+function moveFwd(st, p) {  // position in st.after of the cell at p in st.before
+  const n = model.C.n;
+  if (st.name === "ShiftRows") return {r: p.r, c: (p.c - p.r + n) % n};
+  if (st.name === "InvShiftRows") return {r: p.r, c: (p.c + p.r) % n};
   return p;
 }
-function moveBack(st, p) {  // position in st.before of the byte at p in st.after
-  if (st.name === "ShiftRows") return {r: p.r, c: (p.c + p.r) % 4};
-  if (st.name === "InvShiftRows") return {r: p.r, c: (p.c - p.r + 4) % 4};
+function moveBack(st, p) {  // position in st.before of the cell at p in st.after
+  const n = model.C.n;
+  if (st.name === "ShiftRows") return {r: p.r, c: (p.c + p.r) % n};
+  if (st.name === "InvShiftRows") return {r: p.r, c: (p.c - p.r + n) % n};
   return p;
 }
-function selPath() {  // position after every step
+function selPath() {
   const steps = model.steps, a = ui.anchor, pos = [];
   const k = Math.min(a.step, steps.length - 1);
   pos[k] = {r: a.r, c: a.c};
@@ -433,53 +569,64 @@ function selPath() {  // position after every step
   return pos;
 }
 function selectAt(step, r, c) { ui.anchor = {step, r, c}; drawSelection(); }
-const H = b => `<span class="mono">${hex2(b)}</span>`;
-const abbr = {SubBytes: "Sub", InvSubBytes: "Sub⁻¹", ShiftRows: "Shift", InvShiftRows: "Shift⁻¹", MixColumns: "Mix", InvMixColumns: "Mix⁻¹", AddRoundKey: "+Key"};
 function drawSelection() {
-  document.querySelectorAll("td.sel,td.src").forEach(t => t.classList.remove("sel", "src"));
-  const steps = model.steps, st = steps[ui.step], path = selPath(), {r, c} = path[ui.step], v = st.after[r][c];
-  $("gAfter").querySelectorAll("td")[4 * r + c].classList.add("sel");
-  const before = $("gBefore").querySelectorAll("td"), keyc = $("gKey").querySelectorAll("td");
-  const mark = (rr, cc, list = before) => list[rr * 4 + cc].classList.add("src");
-  let html = `<h4>Selected byte: row ${r}, column ${c}</h4><div style="margin-bottom:6px"><b>${st.name}</b></div>`;
-  if (st.name === "SubBytes") {
-    const b = st.before[r][c], inv = ginv(b); mark(r, c);
-    html += `S(${H(b)}) = ${H(v)}<br>` +
-      `${H(b)} = ${bits8(b)} = ${polyStr(b)}<br>` +
-      (b ? `its inverse in the field is ${H(inv)} = ${polyStr(inv)}<br><span style="color:var(--muted)">(check: ${H(b)} · ${H(inv)} = ${H(gmul(b, inv))})</span><br>`
-         : `0 has no inverse; AES sends it to 0<br>`) +
-      `affine map on the bits of ${H(inv)} (${bits8(inv)}) gives ${bits8(v)} = ${H(v)}`;
-  } else if (st.name === "InvSubBytes") {
-    const b = st.before[r][c]; mark(r, c);
-    html += `S⁻¹(${H(b)}) = ${H(v)}, because S(${H(v)}) = ${H(b)}.`;
-  } else if (st.name === "ShiftRows" || st.name === "InvShiftRows") {
-    const from = moveBack(st, {r, c}).c; mark(r, from);
-    html += r ? `Row ${r} slides ${st.name === "ShiftRows" ? "left" : "right"} ${r} place${r > 1 ? "s" : ""}: this byte (${H(v)}) was in column ${from}. Its value does not change.`
-              : `Row 0 does not move. The byte stays ${H(v)}.`;
-  } else if (st.name === "MixColumns" || st.name === "InvMixColumns") {
-    const M = st.name === "MixColumns" ? MIX : INV_MIX;
-    for (let k = 0; k < 4; k++) mark(k, c);
-    html += `row ${r} of the matrix times column ${c}, in the field:<table>` +
-      [0,1,2,3].map(k => `<tr><td>${k ? "⊕" : ""}</td><td>${M[r][k]}</td><td>·</td><td>${hex2(st.before[k][c])}</td><td>=</td><td>${hex2(gmul(M[r][k], st.before[k][c]))}</td></tr>`).join("") +
-      `<tr><td></td><td colspan="4" style="text-align:right">total</td><td><b>${hex2(v)}</b></td></tr></table>` +
-      `<span style="color:var(--muted)">All four bytes of column ${c} go into this one. Multiplying by 2 is multiplying by x; 3 = x + 1.</span>`;
-  } else if (st.name === "AddRoundKey") {
-    const b = st.before[r][c], k = st.key[r][c]; mark(r, c); mark(r, c, keyc);
-    html += `<table><tr><td></td><td>${H(b)}</td><td>${bits8(b)}</td></tr><tr><td>⊕</td><td>${H(k)}</td><td>${bits8(k)}</td><td style="color:var(--key)">key</td></tr>` +
-      `<tr><td>=</td><td><b>${H(v)}</b></td><td>${bits8(v)}</td></tr></table>`;
+  document.querySelectorAll("td.sel,td.src,.sb.sel,.sb.src").forEach(t => t.classList.remove("sel", "src"));
+  const {C, steps} = model, st = steps[ui.step], path = selPath(), {r, c} = path[ui.step], v = st.after[r][c];
+  const H = x => `<span class="mono">${hexC(C, x)}</span>`, Bt = x => bitsC(C, x);
+  const k = r + C.n * c;
+  let html = `<h4>Selected ${C.cell}: row ${r}, column ${c}</h4><div style="margin-bottom:6px"><b>${st.name === "Input" ? "Step 1: into the grid" : st.name}</b></div>`;
+  if (st.name === "Input") {
+    $("gIn").querySelectorAll("td")[C.n * r + c].classList.add("sel");
+    document.querySelectorAll(`#msgStrip .sb[data-k="${k}"]`).forEach(e => e.classList.add("sel"));
+    document.querySelectorAll(`#keyStrip .sb[data-kk="${k}"]`).forEach(e => e.classList.add("src"));
+    $("gInKey").querySelectorAll("td")[C.n * r + c].classList.add("src");
+    const blk = model.blocks[ui.blockIdx], byteIdx = C.toy ? k >> 1 : k, b = blk[byteIdx];
+    const what = ui.mode === "enc" ? `character ${b >= 32 && b < 127 ? `"${escapeHTML(String.fromCharCode(b))}"` : "(not printable)"}` : "ciphertext byte";
+    html += C.toy
+      ? `Byte ${byteIdx} of the block is ${what}, code ${hex2(b)} = ${bitsC({bits: 8}, b)}.<br>It splits into two nibbles: ${(b >> 4).toString(16)} (high half) and ${(b & 15).toString(16)} (low half).<br>This is the ${k & 1 ? "low" : "high"} half, nibble ${k}: ${H(v)} = ${Bt(v)}.<br>`
+      : `Byte ${k} of the block is ${what}, code ${H(v)} = ${Bt(v)} = ${polyStr(v)}.<br>`;
+    html += `Cell ${k} goes to row ${k} mod ${C.n} = ${r}, column ⌊${k}/${C.n}⌋ = ${c}: the grid fills column by column.<br>` +
+      `<span style="color:var(--muted)">One block is ${C.blockBytes} bytes (${8 * C.blockBytes} bits); a longer message is cut into blocks.</span>`;
+  } else {
+    $("gAfter").querySelectorAll("td")[C.n * r + c].classList.add("sel");
+    const before = $("gBefore").querySelectorAll("td"), keyc = $("gKey").querySelectorAll("td");
+    const mark = (rr, cc, list = before) => list[rr * C.n + cc].classList.add("src");
+    if (st.name === "SubBytes") {
+      const b = st.before[r][c], inv = C.inv(b); mark(r, c);
+      html += `S(${H(b)}) = ${H(v)}<br>${H(b)} = ${Bt(b)} = ${polyStr(b)}<br>` +
+        (b ? `its inverse in ${C.field} is ${H(inv)} = ${polyStr(inv)}<br><span style="color:var(--muted)">(check: ${H(b)} · ${H(inv)} = ${H(C.mul(b, inv))})</span><br>`
+           : `0 has no inverse; it is sent to 0<br>`) +
+        `affine map on the bits of ${H(inv)} (${Bt(inv)}) gives ${Bt(v)} = ${H(v)}`;
+    } else if (st.name === "InvSubBytes") {
+      const b = st.before[r][c]; mark(r, c);
+      html += `S⁻¹(${H(b)}) = ${H(v)}, because S(${H(v)}) = ${H(b)}.`;
+    } else if (st.name === "ShiftRows" || st.name === "InvShiftRows") {
+      const from = moveBack(st, {r, c}).c; mark(r, from);
+      html += r ? `Row ${r} slides ${st.name === "ShiftRows" ? "left" : "right"} ${r} place${r > 1 ? "s" : ""}: this ${C.cell} (${H(v)}) was in column ${from}. Its value does not change.`
+                : `Row 0 does not move. The ${C.cell} stays ${H(v)}.`;
+    } else if (st.name === "MixColumns" || st.name === "InvMixColumns") {
+      const M = st.name === "MixColumns" ? C.MIX : C.INV_MIX;
+      for (let q = 0; q < C.n; q++) mark(q, c);
+      html += `row ${r} of the matrix times column ${c}, in ${C.field}:<table>` +
+        range(C.n).map(q => `<tr><td>${q ? "⊕" : ""}</td><td>${M[r][q]}</td><td>·</td><td>${hexC(C, st.before[q][c])}</td><td>=</td><td>${hexC(C, C.mul(M[r][q], st.before[q][c]))}</td></tr>`).join("") +
+        `<tr><td></td><td colspan="4" style="text-align:right">total</td><td><b>${hexC(C, v)}</b></td></tr></table>` +
+        `<span style="color:var(--muted)">All ${C.n} ${C.cell}s of column ${c} go into this one. ${C.toy ? "Multiplying by 4 is multiplying by x<sup>2</sup>." : "Multiplying by 2 is multiplying by x; 3 = x + 1."}</span>`;
+    } else if (st.name === "AddRoundKey") {
+      const b = st.before[r][c], kv = st.key[r][c]; mark(r, c); mark(r, c, keyc);
+      html += `<table><tr><td></td><td>${H(b)}</td><td>${Bt(b)}</td></tr><tr><td>⊕</td><td>${H(kv)}</td><td>${Bt(kv)}</td><td style="color:var(--key)">key</td></tr>` +
+        `<tr><td>=</td><td><b>${H(v)}</b></td><td>${Bt(v)}</td></tr></table>`;
+    }
   }
-  html += `<p class="hint" style="margin-bottom:0">Click any byte to follow a different one. It stays selected as you step.</p>`;
+  html += `<p class="hint" style="margin-bottom:0">Click any cell to follow a different one. It stays selected as you step.</p>`;
   $("side").innerHTML = html;
-  // trail: the selected byte's value after every step
-  const p0 = moveBack(steps[0], path[0]), start = steps[0].before[p0.r][p0.c];
-  const chip = (i, label, b, title) => `<button data-i="${i}" title="${title}" class="${i === ui.step ? "cur" : i > ui.step ? "future" : ""}" style="background:${$("colorOn").checked ? byteColor(b) : "#fff"}">${hex2(b)}<small>${label}</small></button>`;
-  let t = chip(-1, "in", start, "the byte in the input block");
+  const chip = (i, label, b, title) => `<button data-i="${i}" title="${title}" class="${i === ui.step ? "cur" : i > ui.step ? "future" : ""}" style="background:${$("colorOn").checked ? cellColor(C, b) : "#fff"}">${hexC(C, b)}<small>${label}</small></button>`;
+  let t = "";
   steps.forEach((s2, i) => {
     if (i && s2.round !== steps[i - 1].round) t += `<span class="rsep"></span>`;
-    t += chip(i, abbr[s2.name], s2.after[path[i].r][path[i].c], `round ${s2.round} ${s2.name}`);
+    t += chip(i, abbr[s2.name], s2.after[path[i].r][path[i].c], s2.name === "Input" ? "step 1: input" : `round ${s2.round} ${s2.name}`);
   });
   $("trail").innerHTML = t;
-  $("trailCap").textContent = `The selected byte after every step (round by round). Click a value to jump there.`;
+  $("trailCap").textContent = `The selected ${C.cell} after every step (round by round). Click a value to jump there.`;
 }
 
 // ---------- controls ----------
@@ -508,13 +655,20 @@ document.addEventListener("keydown", e => {
 });
 $("timeline").onclick = e => { const b = e.target.closest("button"); if (b) { stopPlay(); go(+b.dataset.i); } };
 $("blocks").onclick = e => { const b = e.target.closest("button"); if (b) { ui.blockIdx = +b.dataset.b; rebuild(true); } };
-$("gAfter").onclick = e => { const td = e.target.closest("td"); if (td && td.dataset.r && model) selectAt(ui.step, +td.dataset.r, +td.dataset.c); };
-$("gKey").onclick = e => { const td = e.target.closest("td"); if (td && td.dataset.r && model) selectAt(ui.step, +td.dataset.r, +td.dataset.c); };
+const cellClick = e => { const td = e.target.closest("td"); if (td && td.dataset.r && model) selectAt(ui.step, +td.dataset.r, +td.dataset.c); };
+["gAfter", "gKey", "gIn", "gInKey"].forEach(id => $(id).onclick = cellClick);
 $("gBefore").onclick = e => {
   const td = e.target.closest("td"); if (!td || !td.dataset.r || !model) return;
   const p = moveFwd(model.steps[ui.step], {r: +td.dataset.r, c: +td.dataset.c}); selectAt(ui.step, p.r, p.c);
 };
-$("trail").onclick = e => { const b = e.target.closest("button"); if (b) { stopPlay(); go(Math.max(0, +b.dataset.i)); } };
+const stripClick = attr => e => {
+  const el = e.target.closest(".sb"); if (!el || !model) return;
+  const k = +el.dataset[attr], n = model.C.n; if (k >= n * n) return;
+  selectAt(ui.step, k % n, Math.floor(k / n));
+};
+$("msgStrip").onclick = stripClick("k");
+$("keyStrip").onclick = stripClick("kk");
+$("trail").onclick = e => { const b = e.target.closest("button"); if (b) { stopPlay(); go(+b.dataset.i); } };
 $("colorOn").onchange = () => { lastAnimStep = ui.step; render(); };
 document.addEventListener("click", e => {
   document.querySelectorAll(".pop").forEach(p => { if (!p.contains(e.target)) p.classList.remove("open"); });
@@ -540,12 +694,26 @@ $("modeSeg").onclick = e => {
   } else setMode(b.dataset.v);
   rebuild(false);
 };
-$("sizeSeg").onclick = e => { const b = e.target.closest("button"); if (!b) return; stopPlay(); ui.size = +b.dataset.v; setSeg("sizeSeg", ui.size); rebuild(false); };
+const fmtBytes = bytes => ui.inp === "hex" ? toHex(bytes) : dec.decode(new Uint8Array(bytes));
+$("sizeSeg").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  stopPlay();
+  const next = b.dataset.v === "saes" ? "saes" : +b.dataset.v;
+  if (family(next) !== family(ui.size)) {  // each family keeps its own message and key
+    if (ui.mode === "dec") setMode("enc");
+    const m = readBytes("msg"), k = readBytes("key");
+    saved[family(ui.size)] = {msg: m ? dec.decode(new Uint8Array(m)) : saved[family(ui.size)].msg, key: k ? dec.decode(new Uint8Array(k)) : saved[family(ui.size)].key};
+    const s = saved[family(next)];
+    $("msg").value = fmtBytes(Array.from(enc.encode(s.msg))); $("key").value = fmtBytes(Array.from(enc.encode(s.key)));
+    ui.anchor = {step: 0, r: 0, c: 0}; ui.blockIdx = 0;
+  }
+  defaultKeyFor(next);
+  ui.size = next; setSeg("sizeSeg", ui.size); rebuild(false);
+};
 $("msg").oninput = () => { stopPlay(); rebuild(false); };
 $("key").oninput = () => { stopPlay(); rebuild(false); };
 document.querySelectorAll('input[name=fmt]').forEach(i => i.onchange = () => { ui.fmt = i.value; lastAnimStep = ui.step; render(); });
 document.querySelectorAll('input[name=inp]').forEach(i => i.onchange = () => {
-  // convert what is typed, so the bytes stay the same
   const convert = id => { const bytes = ui.inp === "hex" ? parseHex($(id).value) : Array.from(enc.encode($(id).value));
     if (bytes) $(id).value = i.value === "hex" ? toHex(bytes) : dec.decode(new Uint8Array(bytes)); };
   convert("key"); if (ui.mode === "enc") convert("msg");
@@ -556,21 +724,30 @@ document.querySelectorAll('input[name=inp]').forEach(i => i.onchange = () => {
 
 // ---------- self-test (open with ?selftest) ----------
 function selfTest() {
-  const P = parseHex("00112233445566778899aabbccddeeff"), res = [];
-  const V = [["000102030405060708090a0b0c0d0e0f", "69c4e0d86a7b0430d8cdb78070b4c55a"],
-             ["000102030405060708090a0b0c0d0e0f1011121314151617", "dda97ca4864cdfe06eaf70a0ec0d7191"],
-             ["000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f", "8ea2b7ca516745bfeafc49904b496089"]];
-  for (const [k, c] of V) {
-    const key = parseHex(k), ct = toHex(encryptBlock(P, key));
-    res.push(`AES-${key.length * 8} ${ct === c ? "PASS" : "FAIL " + ct}`);
-    res.push(`AES-${key.length * 8} decrypt ${toHex(decryptBlock(parseHex(c), key)) === toHex(P) ? "PASS" : "FAIL"}`);
+  const res = [], A = CIPHERS;
+  const P = parseHex("00112233445566778899aabbccddeeff");
+  const V = [[128, "000102030405060708090a0b0c0d0e0f", "69c4e0d86a7b0430d8cdb78070b4c55a"],
+             [192, "000102030405060708090a0b0c0d0e0f1011121314151617", "dda97ca4864cdfe06eaf70a0ec0d7191"],
+             [256, "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f", "8ea2b7ca516745bfeafc49904b496089"]];
+  for (const [bits, k, c] of V) {
+    const key = parseHex(k), ct = toHex(encryptBlock(A[bits], P, key));
+    res.push(`AES-${bits} ${ct === c ? "PASS" : "FAIL " + ct}`);
+    res.push(`AES-${bits} decrypt ${toHex(decryptBlock(A[bits], parseHex(c), key)) === toHex(P) ? "PASS" : "FAIL"}`);
   }
-  const kf = toHex(encryptBlock(Array.from(enc.encode("Two One Nine Two")), Array.from(enc.encode("Thats my Kung Fu"))));
+  const kf = toHex(encryptBlock(A[128], Array.from(enc.encode("Two One Nine Two")), Array.from(enc.encode("Thats my Kung Fu"))));
   res.push(`Kung Fu ${kf === "29c3505f571420f6402299b31a02d73a" ? "PASS" : "FAIL " + kf}`);
-  res.push(`sbox ${SBOX[0] === 0x63 && SBOX[0x53] === 0xed ? "PASS" : "FAIL"}`);
+  res.push(`sbox ${A[128].sbox[0] === 0x63 && A[128].sbox[0x53] === 0xed ? "PASS" : "FAIL"}`);
+  const t = toHex(encryptBlock(A.saes, [0x6f, 0x6b], [0xa7, 0x3b]));
+  res.push(`toy ${t === "0738" ? "PASS" : "FAIL " + t}`);
+  res.push(`toy decrypt ${toHex(decryptBlock(A.saes, [0x07, 0x38], [0xa7, 0x3b])) === "6f6b" ? "PASS" : "FAIL"}`);
+  res.push(`toy sbox ${A.saes.sbox.join(",") === "9,4,10,11,13,1,8,5,6,2,0,3,12,14,15,7" ? "PASS" : "FAIL " + A.saes.sbox}`);
   const pre = document.createElement("pre"); pre.id = "selftest"; pre.textContent = res.join("\n"); document.body.appendChild(pre);
 }
 setMode("enc");
+{ const m = location.search.match(/size=(\w+)/); if (m && CIPHERS[m[1]]) {
+    ui.size = m[1] === "saes" ? "saes" : +m[1]; setSeg("sizeSeg", ui.size);
+    if (family(ui.size) === "aes") { $("msg").value = saved.aes.msg; $("key").value = DEFAULT_KEYS[ui.size]; } } }
+{ const m = location.search.match(/msg=([^&]+)/); if (m) $("msg").value = decodeURIComponent(m[1]); }
 rebuild(false);
 if (location.search.includes("selftest")) selfTest();
 { const m = location.search.match(/step=(\d+)/); if (m) go(+m[1]); }

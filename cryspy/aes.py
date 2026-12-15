@@ -289,3 +289,123 @@ class AESCipher(Cipher):
 def show_state(state) -> str:
     """The grid as four lines of hex, for printing."""
     return "\n".join(" ".join(f"{b:02x}" for b in row) for row in state)
+
+
+# ---------------------------------------------------------------------------
+# Simplified AES (Musa, Schaefer and Wedig, Cryptologia 2003): a toy with the
+# same shape, small enough to do by hand. The block is 16 bits, a 2 x 2 grid
+# of nibbles (4 bits each), and each nibble is an element of F_16, built from
+# x^4 + x + 1 over F_2. Two rounds; the key is 16 bits.
+
+SAES_POLYNOMIAL = Polynomial([1, 1, 0, 0, 1])
+FIELD16 = FiniteField(2, SAES_POLYNOMIAL)
+
+
+def _make_saes_sbox() -> list[int]:
+    """S(n) = affine(n^(-1)) in F_16, with 0 sent to 0 before the affine map.
+
+    Write the inverse's bits as (b3, b2, b1, b0), highest first. The affine
+    map multiplies that column by the matrix below and adds 1001, mod 2.
+    """
+    matrix = [[1, 0, 1, 1], [1, 1, 0, 1], [1, 1, 1, 0], [0, 1, 1, 1]]
+    constant = [1, 0, 0, 1]
+    sbox = []
+    for n in range(16):
+        inv = 0 if n == 0 else poly_to_byte(FIELD16.inverse(byte_to_poly(n)))
+        bits = [(inv >> (3 - i)) & 1 for i in range(4)]
+        out = [(sum(m * b for m, b in zip(row, bits)) + c) % 2
+               for row, c in zip(matrix, constant)]
+        sbox.append(sum(b << (3 - i) for i, b in enumerate(out)))
+    return sbox
+
+
+SAES_SBOX = _make_saes_sbox()
+SAES_INV_SBOX = [SAES_SBOX.index(n) for n in range(16)]
+
+
+def multiply16(a: int, b: int) -> int:
+    """Multiply two nibbles in F_16 (x^4 + x + 1 is 0x13 as bits)."""
+    result = 0
+    while b:
+        if b & 1:
+            result ^= a
+        a <<= 1
+        if a & 0x10:
+            a ^= 0x13
+        b >>= 1
+    return result
+
+
+class SimplifiedAESCipher(Cipher):
+    """Simplified AES: a 16-bit block as a 2 x 2 grid of nibbles, two rounds.
+
+    Messages are 0, ..., 2^16 - 1. The key is a 16-bit int (or 2 bytes, or
+    a 2-character string). Nibbles fill the grid column by column:
+    the block n0 n1 n2 n3 is the grid [[n0, n2], [n1, n3]].
+    Round 1: sub, shift, mix, add key. Round 2: sub, shift, add key.
+    shift swaps the two nibbles of the bottom row; mix multiplies each
+    column by [[1, 4], [4, 1]] over F_16.
+    """
+    def __init__(self) -> None:
+        self.block_size = 16
+        self.mod = 2 ** 16
+        self.messages = range(2 ** 16)
+
+    @staticmethod
+    def _key_int(key) -> int:
+        if isinstance(key, str):
+            key = key.encode("utf-8")
+        if isinstance(key, (bytes, bytearray)):
+            if len(key) != 2:
+                raise ValueError("Simplified AES needs a 2-byte key")
+            key = int.from_bytes(key, "big")
+        if not 0 <= key < 2 ** 16:
+            raise ValueError("Simplified AES needs a 16-bit key")
+        return key
+
+    @staticmethod
+    def _grid(x: int):
+        n = [(x >> 12) & 15, (x >> 8) & 15, (x >> 4) & 15, x & 15]
+        return [[n[0], n[2]], [n[1], n[3]]]
+
+    @staticmethod
+    def _ungrid(g) -> int:
+        return (g[0][0] << 12) | (g[1][0] << 8) | (g[0][1] << 4) | g[1][1]
+
+    def round_keys(self, key) -> list[int]:
+        """K0, K1, K2 as 16-bit numbers."""
+        k = self._key_int(key)
+        sub = lambda w: (SAES_SBOX[w >> 4] << 4) | SAES_SBOX[w & 15]
+        rot = lambda w: ((w & 15) << 4) | (w >> 4)
+        w0, w1 = k >> 8, k & 255
+        w2 = w0 ^ 0x80 ^ sub(rot(w1))
+        w3 = w2 ^ w1
+        w4 = w2 ^ 0x30 ^ sub(rot(w3))
+        w5 = w4 ^ w3
+        return [(w0 << 8) | w1, (w2 << 8) | w3, (w4 << 8) | w5]
+
+    def _mix(self, g, m):
+        return [[multiply16(m[r][0], g[0][c]) ^ multiply16(m[r][1], g[1][c])
+                 for c in range(2)] for r in range(2)]
+
+    def encrypt(self, num: int, key) -> int:
+        k0, k1, k2 = self.round_keys(key)
+        g = self._grid(num ^ k0)
+        for rnd, k in ((1, k1), (2, k2)):
+            g = [[SAES_SBOX[n] for n in row] for row in g]
+            g = [g[0], [g[1][1], g[1][0]]]
+            if rnd == 1:
+                g = self._mix(g, [[1, 4], [4, 1]])
+            g = self._grid(self._ungrid(g) ^ k)
+        return self._ungrid(g)
+
+    def decrypt(self, num: int, key) -> int:
+        k0, k1, k2 = self.round_keys(key)
+        g = self._grid(num ^ k2)
+        for rnd, k in ((1, k1), (0, k0)):
+            g = [g[0], [g[1][1], g[1][0]]]
+            g = [[SAES_INV_SBOX[n] for n in row] for row in g]
+            g = self._grid(self._ungrid(g) ^ k)
+            if rnd == 1:
+                g = self._mix(g, [[9, 2], [2, 9]])
+        return self._ungrid(g)

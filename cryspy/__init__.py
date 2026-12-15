@@ -2,7 +2,7 @@
 
 __version__ = "0.6.0"
 
-from .aes import AESCipher
+from .aes import AESCipher, SimplifiedAESCipher
 from .ciphers import (AdditionCipher, AffineCipher, Cipher,
                       ElGamalCipher, ExponentiationCipher, PowerCipher, RSACipher,
                       find_key, find_key_from_factors)
