@@ -1,0 +1,35 @@
+"""Diffie-Hellman and ElGamal in any Group (see groups.py), written once.
+
+Messages and ciphertexts here are group elements. GroupElGamalCipher in
+ciphers.py fits ElGamal into a CryptoStack, which works with numbers: it
+turns each block into an element and the ciphertext pair into one number.
+"""
+
+import secrets
+
+
+def private_exponent(G) -> int:
+    """A random secret 1 <= a < |G|."""
+    return secrets.randbelow(G.order() - 1) + 1
+
+
+def dh_public(G, g, a: int):
+    """What you send: g^a."""
+    return G.power(g, a)
+
+
+def dh_shared(G, B, a: int):
+    """The shared secret from the other side's g^b and your a: (g^b)^a."""
+    return G.power(B, a)
+
+
+def elgamal_encrypt(G, g, A, m) -> tuple:
+    """Encrypt the element m to the public key A = g^a: (g^k, m A^k), fresh k."""
+    k = private_exponent(G)
+    return G.power(g, k), G.op(m, G.power(A, k))
+
+
+def elgamal_decrypt(G, a: int, c: tuple):
+    """Undo elgamal_encrypt with the secret a: c2 / c1^a."""
+    c1, c2 = c
+    return G.op(c2, G.inv(G.power(c1, a)))

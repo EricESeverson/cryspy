@@ -1,7 +1,8 @@
 from abc import ABC, abstractmethod
 import secrets
 
-from .groups import EllipticCurve, Group, ZpStar
+from .groups import (SECP256K1, SECP256K1_A, SECP256K1_B, SECP256K1_G,
+                     SECP256K1_N, SECP256K1_P, EllipticCurve, Group, ZpStar)
 from .hashes import sha256
 from .number_theory import gcd, is_prime_miller_rabin, mult_inverse
 from .stack import from_text, to_text
@@ -235,17 +236,6 @@ def random_prime(bits: int) -> int:
         n = secrets.randbits(bits) | (1 << (bits - 1)) | 1
         if is_prime_miller_rabin(n, 40):
             return n
-
-
-# secp256k1, the curve Bitcoin uses: y^2 = x^3 + 7 over F_p.
-SECP256K1_P = 2**256 - 2**32 - 977
-SECP256K1_A = 0
-SECP256K1_B = 7
-SECP256K1_G = (0x79BE667EF9DCBBAC55A06295CE870B07029BFCDB2DCE28D959F2815B16F81798,
-               0x483ADA7726A3C4655DA4FBFC0E1108A8FD17B448A68554199C47D08FFB10D4B8)
-SECP256K1_N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141
-# The order is given so the curve never tries to count its 2^256 points.
-SECP256K1 = EllipticCurve(SECP256K1_A, SECP256K1_B, SECP256K1_P, order=SECP256K1_N)
 
 
 class SignatureStack(ABC):

@@ -4,6 +4,7 @@ A dlog algorithm, Diffie-Hellman or ElGamal only ever uses four things from
 a group: the operation, inverses, the identity and the order. Group asks for
 exactly those. Each kind of group is a short class that fills them in:
 
+    Zp(n)                      the numbers mod n, plus
     ZpStar(p)                  the nonzero numbers mod a prime p, times
     F2nStar(modulus)           the nonzero elements of F_(2^n), times
     EllipticCurve(a, b, p)     the points of y^2 = x^3 + ax + b over F_p, plus
@@ -16,7 +17,8 @@ never wrap anything. For code that should read like the math, G(x) wraps
 x in an Element that knows its group, and then
 
     g ** k * h ** r          is   G.op(G.power(g, k), G.power(h, r))
-    k * P + r * Q            is   the same thing, written for curves
+    k * P + r * Q            is   the same thing, written for additive
+                                  groups (Zp and curves)
 
 Elements must be hashable: BSGS keeps them in a dict and rho sorts them
 by hash.
@@ -42,6 +44,7 @@ class Group:
     has about 2^256 points. Use G.order().
     """
     identity = None
+    additive = False   # True if the operation is written +, as in Zp and on curves
 
     def __contains__(self, a) -> bool:
         raise NotImplementedError
@@ -88,6 +91,43 @@ class Group:
             g = self.op(g, g)
             k >>= 1
         return result
+
+
+class Zp(Group):
+    """The numbers mod n, under addition. n need not be prime.
+
+    The operation is +, so power(a, k) is k * a mod n: what other groups
+    call a power is multiplication here.
+
+    Args:
+        n: the modulus.
+    """
+    additive = True
+
+    def __init__(self, n: int) -> None:
+        self.n = n
+        self.identity = 0
+
+    def op(self, a: int, b: int) -> int:
+        return (a + b) % self.n
+
+    def inv(self, a: int) -> int:
+        return -a % self.n
+
+    def order(self) -> int:
+        return self.n
+
+    def power(self, a: int, k: int) -> int:
+        return k * a % self.n            # no need to double-and-add
+
+    def __contains__(self, a) -> bool:
+        return isinstance(a, int) and 0 <= a < self.n
+
+    def _key(self) -> tuple:
+        return (self.n,)
+
+    def __repr__(self) -> str:
+        return f"Zp(n={self.n})"
 
 
 class ZpStar(Group):
@@ -165,6 +205,7 @@ class EllipticCurve(Group):
     """The points of y^2 = x^3 + ax + b over F_p, under point addition.
 
     A point is a tuple (x, y); the point at infinity is None.
+    The operation is written +, so power(P, k) is kP.
 
     Args:
         a, b: the curve's coefficients.
@@ -172,6 +213,8 @@ class EllipticCurve(Group):
         order: the number of points, if known. If not, order() counts them
             (about p steps, fine for p up to about 10^7).
     """
+    additive = True
+
     def __init__(self, a: int, b: int, p: int, order: int | None = None) -> None:
         self.a, self.b, self.p = a, b, p
         self._order = order
@@ -238,16 +281,17 @@ class Element:
     """An element of a group that knows its group, so math reads like math.
 
     Make one with G(x). Every group has the multiplicative notation;
-    curves also have the additive one, which is how curves are written:
+    additive groups (Zp and curves) also have the additive one, which is
+    how they are written:
 
-        multiplicative (every group)      additive (curves only)
+        multiplicative (every group)      additive (Zp, curves)
         g * h                             P + Q
         g ** k                            k * P   (or P * k)
         ~g  or  g ** -1                   -P
         g / h                             P - Q
 
-    The additive notation is only for curves because mod p, G(2) * 3
-    would be 2^3 = 8, not 6, and G(2) + G(3) would be 6.
+    The additive notation is only for additive groups because in
+    ZpStar(p), G(2) * 3 would be 2^3 = 8, not 6, and G(2) + G(3) would be 6.
 
     .value is the plain value inside (an int, a tuple, or None).
     Mixing elements of two different groups raises ValueError.
@@ -269,7 +313,7 @@ class Element:
         return Element(self.group, value)
 
     def _additive(self) -> bool:
-        return isinstance(self.group, EllipticCurve)
+        return self.group.additive
 
     # the group operation
     def __mul__(self, other):
@@ -380,3 +424,14 @@ def hasse_candidates(E: EllipticCurve, P) -> list[int]:
                 found.append(N)
         R = E.op(R, giant)
     return sorted(set(found))
+
+
+# secp256k1, the curve Bitcoin uses: y^2 = x^3 + 7 over F_p.
+SECP256K1_P = 2**256 - 2**32 - 977
+SECP256K1_A = 0
+SECP256K1_B = 7
+SECP256K1_G = (0x79BE667EF9DCBBAC55A06295CE870B07029BFCDB2DCE28D959F2815B16F81798,
+               0x483ADA7726A3C4655DA4FBFC0E1108A8FD17B448A68554199C47D08FFB10D4B8)
+SECP256K1_N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141
+# The order is given so the curve never tries to count its 2^256 points.
+SECP256K1 = EllipticCurve(SECP256K1_A, SECP256K1_B, SECP256K1_P, order=SECP256K1_N)
