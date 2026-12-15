@@ -93,7 +93,7 @@ out = {"_about": "Open problems from the Powers of Ten Walk. For each d: the num
                  "factored with cryspy, and g^x = 67 mod p with g the smallest generator; also, for d up to 100, "
                  "p - 1 of the next prime. Only what cryspy tried and could not finish. Smallest first.",
        "site": "https://eric-severson.netlify.app/cryptography/powers-of-ten-walk/",
-       "updated": "Dec 11 2026, after the overnight stubborn runs",
+       "updated": "Dec 15 2026, after the overnight elliptic curve method run (runs 6-10 folded in)",
        "challenges": sorted(ch.values(), key=key)}
 OUT.write_text(json.dumps(out, indent=1) + "\n")
 from collections import Counter
