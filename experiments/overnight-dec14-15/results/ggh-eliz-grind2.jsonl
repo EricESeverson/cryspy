@@ -1,0 +1,4 @@
+{"dimension": 48, "seed": 0, "samples": 12, "seconds_limit": 180, "noise_bound": 24, "private_recovered": 12, "max_public_entry_bits": 24, "status": "timeout", "phase": "reduction", "elapsed_seconds": 180.005165, "grind": false}
+{"dimension": 56, "seed": 0, "samples": 12, "seconds_limit": 180, "noise_bound": 28, "private_recovered": 12, "max_public_entry_bits": 26, "status": "timeout", "phase": "reduction", "elapsed_seconds": 180.006896, "grind": false}
+{"dimension": 64, "seed": 0, "samples": 12, "seconds_limit": 180, "noise_bound": 32, "private_recovered": 12, "max_public_entry_bits": 26, "status": "timeout", "phase": "reduction", "elapsed_seconds": 180.005962, "grind": false}
+{"dimension": 64, "seed": 0, "samples": 12, "seconds_limit": 32219.650709, "status": "running", "grind": true}
