@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zero Knowledge: 3-Coloring</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Zero Knowledge: 3-Coloring</h1>
+      <a class="back" href="https://crypto.labs.crischai.com/">All widgets</a>
+    </header>
+    <p class="intro">
+      The prover knows a way to color a graph with three colors so that no edge joins two nodes of the same color.
+      They convince the verifier of this, round after round, without revealing a single thing about the coloring.
+    </p>
+
+    <!-- 1. Build a graph and a coloring -->
+    <section id="editor">
+      <div class="toolbar">
+        <div class="seg" role="radiogroup" aria-label="Tool">
+          <button data-mode="draw" class="on" title="Click empty space to add a node, drag between nodes to add an edge, click a node to change its color">Draw</button>
+          <button data-mode="move" title="Drag nodes around">Move</button>
+          <button data-mode="erase" title="Click a node or an edge to delete it">Erase</button>
+        </div>
+        <select id="preset" aria-label="Load a graph">
+          <option value="">Load a graph…</option>
+          <option value="house">House (5 nodes)</option>
+          <option value="prism">Prism (6 nodes)</option>
+          <option value="petersen">Petersen graph (10 nodes)</option>
+          <option value="random">Random 3-colorable (10 nodes)</option>
+          <option value="big">Random 3-colorable (18 nodes)</option>
+          <option value="wheel">Wheel W5 (not 3-colorable)</option>
+        </select>
+        <span class="spacer"></span>
+        <button id="autoBtn" class="secondary">Auto-color</button>
+        <button id="uncolorBtn" class="secondary">Clear colors</button>
+        <button id="clearBtn" class="secondary">Clear</button>
+      </div>
+      <p id="hint" class="hint">Click empty space to add a node. Drag from one node to another to join them. Click a node to cycle its color.</p>
+      <div class="board-wrap">
+        <svg id="board" viewBox="0 0 600 400" aria-label="Graph editor"></svg>
+        <div id="emptyMsg" class="board-empty">Click anywhere to add a node, or load a graph above.</div>
+      </div>
+      <div class="lockbar">
+        <span id="status" class="status"></span>
+        <button id="lockBtn" disabled>Lock in coloring →</button>
+      </div>
+    </section>
+
+    <!-- 2. The protocol -->
+    <section id="protocol" hidden>
+      <ol id="steps" class="steps">
+        <li>Shuffle</li><li>Lock</li><li>Send</li><li>Challenge</li><li>Open</li><li>Check</li>
+      </ol>
+      <p id="caption" class="caption"></p>
+
+      <div class="controls">
+        <button id="stepBtn">Next: Shuffle colors</button>
+        <button id="roundBtn" class="secondary">Play round</button>
+        <button id="playBtn" class="secondary">Auto ▶</button>
+        <label class="speed">Speed
+          <select id="speed">
+            <option value="0.5">0.5×</option>
+            <option value="1" selected>1×</option>
+            <option value="2">2×</option>
+            <option value="4">4×</option>
+            <option value="8">8×</option>
+            <option value="16">16×</option>
+            <option value="32">32×</option>
+            <option value="64">64×</option>
+          </select>
+        </label>
+        <span class="spacer"></span>
+        <button id="editBtn" class="secondary">← Edit graph</button>
+      </div>
+      <p id="cheatNote" class="cheat-note" hidden></p>
+
+      <div class="split">
+        <div class="panel prover">
+          <h2>Prover <span>knows the coloring</span></h2>
+          <div id="perm" class="perm"></div>
+          <svg id="pSvg" viewBox="0 0 600 400" aria-label="Prover's graph"></svg>
+          <div id="pNote" class="note"></div>
+        </div>
+        <div class="panel verifier">
+          <h2>Verifier <span>sees only locked boxes</span></h2>
+          <div id="reel" class="reel"></div>
+          <div class="vwrap">
+            <svg id="vSvg" viewBox="0 0 600 400" aria-label="Verifier's graph"></svg>
+            <div id="vEmpty" class="board-empty">Waiting for the prover's locked boxes</div>
+          </div>
+          <div id="vNote" class="note"></div>
+        </div>
+      </div>
+
+      <div class="stats">
+        <div class="card">
+          <span class="label">Rounds</span>
+          <span id="sRounds" class="big">0</span>
+          <span id="sRes" class="muted"></span>
+        </div>
+        <div class="card">
+          <span class="label">Verifier's confidence</span>
+          <span id="sConf" class="big">0%</span>
+          <div class="meter"><div id="sBar"></div></div>
+          <span id="sConfNote" class="muted"></span>
+        </div>
+        <div class="card">
+          <span class="label">Colors the verifier has seen</span>
+          <div id="pairs" class="pairs"></div>
+          <span class="muted">Every round shows two different colors, uniformly at random. That is all the verifier learns.</span>
+        </div>
+      </div>
+
+      <details class="transcript">
+        <summary>Transcript</summary>
+        <ol id="log" reversed></ol>
+      </details>
+    </section>
+  </main>
+  <div id="fx" aria-hidden="true"></div>
+  <script src="zk.js"></script>
+</body>
+</html>

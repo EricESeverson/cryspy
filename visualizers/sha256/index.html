@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SHA-256 Flow</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main>
+    <header>
+      <h1>SHA-256 Flow</h1>
+      <a class="back" href="https://crypto.labs.crischai.com/">All widgets</a>
+    </header>
+
+    <input id="msg" type="text" spellcheck="false" autocomplete="off" value="abc" aria-label="Message" />
+    <div class="digest"><span class="label">SHA-256</span> <code id="digest"></code> <span id="note" class="muted"></span></div>
+
+    <div id="stageWrap" class="stage-wrap">
+      <canvas id="stage" role="img" aria-label="SHA-256 bits moving through padding, message schedule and compression rounds"></canvas>
+    </div>
+
+    <div class="player">
+      <div class="caption"><span id="where" class="where"></span><span id="caption"></span></div>
+      <div class="scrub">
+        <input id="time" type="range" min="0" max="1" step="0.001" value="0" aria-label="Position from input to final hash" />
+        <div id="chapters" class="chapters"></div>
+      </div>
+      <div class="controls">
+        <button id="prevItem" class="secondary" title="Previous word or round" aria-label="Previous word or round">⏮</button>
+        <button id="prevStep" class="secondary" title="Previous step (←)" aria-label="Previous step">‹</button>
+        <button id="play" title="Play or pause (space)">Play</button>
+        <button id="nextStep" class="secondary" title="Next step (→)" aria-label="Next step">›</button>
+        <button id="nextItem" class="secondary" title="Next word or round" aria-label="Next word or round">⏭</button>
+        <label class="speed">Speed
+          <select id="speed">
+            <option value="0.5">0.5×</option>
+            <option value="1" selected>1×</option>
+            <option value="2">2×</option>
+            <option value="4">4×</option>
+            <option value="16">16×</option>
+            <option value="64">64×</option>
+          </select>
+        </label>
+        <span id="clock" class="muted clock"></span>
+      </div>
+    </div>
+  </main>
+  <script src="sha256.js"></script>
+  <script src="flow.js"></script>
+</body>
+</html>

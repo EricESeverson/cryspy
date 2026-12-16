@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zero Knowledge: Sudoku</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Zero Knowledge: Sudoku</h1>
+      <a class="back" href="https://crypto.labs.crischai.com/">All widgets</a>
+    </header>
+    <p class="intro">
+      The prover and the verifier both see the same sudoku puzzle, but only the prover has solved it.
+      Round after round, the prover convinces the verifier that they have a solution without giving away any of it.
+    </p>
+
+    <!-- 1. Set a puzzle and its solution -->
+    <section id="editor">
+      <div class="toolbar">
+        <div class="seg" role="group" aria-label="What typing a digit changes">
+          <button data-mode="solution" class="on" aria-pressed="true" title="Fill in the prover's secret solution">Solution</button>
+          <button data-mode="clues" aria-pressed="false" title="Change the public puzzle">Clues</button>
+        </div>
+        <select id="preset" aria-label="Load a puzzle">
+          <option value="">Load a puzzle…</option>
+          <option value="small">Small 4×4</option>
+          <option value="classic">Classic 9×9</option>
+          <option value="random">Random 9×9</option>
+          <option value="hard">Hard 9×9</option>
+          <option value="impossible">Unsolvable 4×4</option>
+          <option value="blank4">Blank 4×4</option>
+          <option value="random16">Random 16×16</option>
+          <option value="random25">Random 25×25</option>
+          <option value="blank9">Blank 9×9</option>
+          <option value="blank16">Blank 16×16</option>
+        </select>
+        <span class="spacer"></span>
+        <button id="autoBtn" class="secondary">Solve</button>
+        <select id="cheat" aria-label="Make the prover cheat">
+          <option value="">Cheat…</option>
+          <option value="guess">Guess the blanks</option>
+          <option value="swap">Solve, then swap two cells</option>
+          <option value="clues">Solve a different puzzle</option>
+        </select>
+        <button id="unfillBtn" class="secondary">Clear solution</button>
+      </div>
+      <p id="hint" class="hint" role="status"></p>
+      <div class="editor-main">
+        <div class="board-wrap">
+          <svg id="board" viewBox="0 0 600 600" tabindex="0" role="application" aria-label="Sudoku grid. Arrow keys move, digits fill, Backspace erases."></svg>
+        </div>
+        <div class="side">
+          <div id="pad" class="pad"></div>
+          <p>Shaded cells are the clues, which everyone knows. The rest is the prover's secret.</p>
+        </div>
+      </div>
+      <div class="lockbar">
+        <span id="status" class="status"></span>
+        <button id="lockBtn" disabled>Lock in solution →</button>
+      </div>
+    </section>
+
+    <!-- 2. The protocol -->
+    <section id="protocol" hidden>
+      <ol id="steps" class="steps">
+        <li>Shuffle</li><li>Lock</li><li>Send</li><li>Challenge</li><li>Open</li><li>Check</li>
+      </ol>
+      <p id="caption" class="caption"></p>
+
+      <div class="controls">
+        <button id="stepBtn">Next: Shuffle digits</button>
+        <button id="roundBtn" class="secondary">Play round</button>
+        <button id="playBtn" class="secondary">Auto ▶</button>
+        <label class="speed">Speed
+          <select id="speed">
+            <option value="0.5">0.5×</option>
+            <option value="1" selected>1×</option>
+            <option value="2">2×</option>
+            <option value="4">4×</option>
+            <option value="8">8×</option>
+            <option value="16">16×</option>
+            <option value="32">32×</option>
+            <option value="64">64×</option>
+          </select>
+        </label>
+        <label class="speed" title="Normally the verifier picks a challenge at random. Choose one to override it.">Challenge
+          <select id="force">
+            <option value="" selected>Random</option>
+            <option value="clues">The clues</option>
+            <option value="row">A row</option>
+            <option value="col">A column</option>
+            <option value="box">A box</option>
+          </select>
+        </label>
+        <span class="spacer"></span>
+        <button id="editBtn" class="secondary">← Edit puzzle</button>
+      </div>
+      <p id="cheatNote" class="cheat-note" hidden></p>
+
+      <div class="split">
+        <div class="panel prover">
+          <h2>Prover <span>knows the solution</span></h2>
+          <div id="perm" class="perm"></div>
+          <svg id="pSvg" viewBox="0 0 600 600" aria-label="Prover's grid"></svg>
+          <div id="pNote" class="note"></div>
+        </div>
+        <div class="panel verifier">
+          <h2>Verifier <span>knows only the clues</span></h2>
+          <div id="reel" class="reel"></div>
+          <div class="vwrap">
+            <svg id="vSvg" viewBox="0 0 600 600" aria-label="Verifier's grid"></svg>
+          </div>
+          <div id="vNote" class="note"></div>
+        </div>
+      </div>
+
+      <div class="stats">
+        <div class="card">
+          <span class="label">Rounds</span>
+          <span id="sRounds" class="big">0</span>
+          <span id="sRes" class="muted"></span>
+        </div>
+        <div class="card">
+          <span class="label">Verifier's confidence</span>
+          <span id="sConf" class="big">0%</span>
+          <div class="meter"><div id="sBar"></div></div>
+          <span id="sConfNote" class="muted"></span>
+        </div>
+        <div class="card">
+          <span class="label" id="histLabel"></span>
+          <div id="hist" class="hist"></div>
+          <span class="muted">Fresh labels every round make each digit equally likely here, whatever the real one is. Click a cell in the verifier's grid to watch it instead.</span>
+        </div>
+      </div>
+
+      <details class="transcript">
+        <summary>Transcript</summary>
+        <ol id="log" reversed></ol>
+      </details>
+    </section>
+  </main>
+  <div id="fx" aria-hidden="true"></div>
+  <script src="zk.js"></script>
+</body>
+</html>
