@@ -7,13 +7,13 @@ Every function runs on every case (no early stop). Row 0 is every n from
 
 In Colab (after the usual cryspy setup cell):
     !pip install -q line_profiler
-    from cryspy.prime_profile import test_primes, line_profile
+    from cryspy.profiling.prime_profile import test_primes, line_profile
     test_primes(is_prime, cp.is_prime)                  # built-in list of n
     test_primes(is_prime, cp.is_prime, numbers=[91, 561, 2**61 - 1])
     line_profile(is_prime, 2**61 - 1)
 
 From the command line:
-    python -m cryspy.prime_profile my_primes.py --markdown
+    python -m cryspy.profiling.prime_profile my_primes.py --markdown
 which tests every function in that file whose name starts with "is_prime".
 """
 
