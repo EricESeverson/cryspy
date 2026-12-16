@@ -115,9 +115,18 @@ def dlog_pohlig_hellman(G, g, h, n: int | None = None, solve=dlog_bsgs) -> int |
         x with g^x = h, or None if h is not a power of g.
     """
     n = n or G.order()
+    # cut n down to the order of g: if g^(n/q) = 1, then n/q is also a
+    # multiple of the order. Otherwise a q that g lacks would be searched for.
+    factors = factorize(n)
+    for q in list(factors):
+        while factors[q] and G.power(g, n // q) == G.identity:
+            n //= q
+            factors[q] -= 1
     x, mod = 0, 1
-    for q, e in factorize(n).items():
-        gq = G.power(g, n // q)                  # order q (or 1)
+    for q, e in factors.items():
+        if e == 0:
+            continue
+        gq = G.power(g, n // q)                  # order exactly q
         xq = 0
         for i in range(e):
             # strip the digits found so far, then push into the order-q subgroup
