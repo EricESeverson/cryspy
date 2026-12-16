@@ -1,5 +1,5 @@
 """GroupCipher and GroupPowerCipher, and the addition, multiplication and
-power ciphers they turn into in Zp and ZpStar.
+power ciphers they turn into in Zn and ZpStar.
 
 Run from the repo folder with:  python3 -m pytest tests/test_group_ciphers.py
 """
@@ -13,7 +13,7 @@ import pytest
 
 from cryspy import (AdditionCipher, CryptoStack, GroupCipher, GroupPowerCipher,
                     MultiplicationCipher, PowerCipher, TextEncoder)
-from cryspy.groups import Zp, ZpStar
+from cryspy.groups import Zn, ZpStar
 
 
 def test_addition_cipher_is_num_plus_key():
@@ -44,7 +44,7 @@ def test_power_cipher_is_num_to_the_key():
 
 
 def test_group_cipher_in_zpstar_multiplies():
-    c = GroupCipher(ZpStar(257), range(1, 257), 257)
+    c = GroupCipher(ZpStar(257))
     for key in [2, 100, 256]:
         for m in range(1, 257):
             assert c.encrypt(m, key) == m * key % 257
@@ -52,8 +52,8 @@ def test_group_cipher_in_zpstar_multiplies():
 
 
 def test_the_classes_are_the_group_ciphers():
-    assert AdditionCipher(26).group == Zp(26)
-    assert MultiplicationCipher(26).group == Zp(26)
+    assert AdditionCipher(26).group == Zn(26)
+    assert MultiplicationCipher(26).group == Zn(26)
     assert PowerCipher(257).group == ZpStar(257)
     assert isinstance(AdditionCipher(26), GroupCipher)
     assert isinstance(MultiplicationCipher(26), GroupPowerCipher)

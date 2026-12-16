@@ -11,12 +11,18 @@ met them:
     dlog_rho                         Pollard rho, tortoise and hare       about sqrt(p) steps, no memory
     dlog_index_calculus              smooth relations, linear algebra     about L(p)^2
 
-dlog(g, h, p) picks a method for you (see its docstring). Every method is
-also cryspy.<name>, for example cp.dlog_window(g, h, p).
+dlog(g, h, p) picks a method for you (see its docstring). p may also be a
+group, such as ZpStar(p) or Zn(n): then g and h are its elements, and
+groups other than ZpStar use the methods written once for every group
+(group_dlog.py). Every method here is also cryspy.<name>, for example
+cp.dlog_window(g, h, p).
 """
 import random
 
 from .factoring import L, is_smooth
+from .group_dlog import dlog_pohlig_hellman as dlog_pohlig_hellman_group
+from .group_dlog import dlog_rho as dlog_rho_group
+from .groups import Group, ZpStar
 from .number_theory import (crt, factorize, find_gen, gcd, is_gen, isqrt,
                             mult_inverse, primes_under)
 
@@ -423,26 +429,40 @@ def dlog_index_calculus(g: int, h: int, p: int, B: int | None = None) -> int:
 # The front door.
 # ---------------------------------------------------------------------------
 
-def dlog(g: int, h: int, p: int) -> int | None:
-    """Discrete log mod p, choosing the method.
+def dlog(g, h, p) -> int | None:
+    """Discrete log, choosing the method. Mod a prime p, or in any group.
 
-    Pohlig-Hellman (dlog_pohlig_hellman_iterative) when every prime of the
-    order of g is below 10^10, since each prime q then costs about sqrt(q)
-    steps. Otherwise index calculus (dlog_index_calculus_fast), whose cost
-    depends on the size of p rather than on the primes of p - 1.
+    Mod p (p a number, or the group ZpStar(p)): Pohlig-Hellman
+    (dlog_pohlig_hellman_iterative) when every prime of the order of g is
+    below 10^10, since each prime q then costs about sqrt(q) steps.
+    Otherwise index calculus (dlog_index_calculus_fast), whose cost depends
+    on the size of p rather than on the primes of p - 1.
+
+    In any other group G (see groups.py): Pohlig-Hellman in the group, with
+    rho for each prime (group_dlog.py). Index calculus needs a factor base of
+    small primes, which only the integers have, so it is not an option there.
 
     Args:
-        g: log base, not a multiple of p
-        h: log value
-        p: prime modulus
+        g: log base: a number mod p, or an element of the group
+            (a plain value or an Element).
+        h: log value, the same kind as g.
+        p: prime modulus, or a group.
 
     Returns:
-        x with g^x = h mod p, or None if h is not a power of g (or g or h
+        x with g^x = h, or None if h is not a power of g (or, mod p, g or h
         is a multiple of p)
 
     Raises:
         ValueError: if p - 1, or p itself, is too big for the methods here
     """
+    # Elements (G(x)) carry their value inside; the methods take plain values
+    g = getattr(g, "value", g)
+    h = getattr(h, "value", h)
+    if isinstance(p, Group):
+        if not isinstance(p, ZpStar):
+            return dlog_pohlig_hellman_group(p, g, h, solve=dlog_rho_group)
+        # numbers mod p have the faster integer methods below
+        p = p.p
     g, h = g % p, h % p
     if g == 0 or h == 0:
         return None
