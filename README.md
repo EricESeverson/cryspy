@@ -19,7 +19,7 @@ Typed at a Python prompt after `import cryspy as cp`: lines after `>>>` are what
 
 ### Number theory
 
-```pycon
+```python
 >>> import cryspy as cp
 >>> cp.gcd(1071, 462)
 21
@@ -39,7 +39,7 @@ True
 
 A cipher encrypts one number at a time. A `CryptoStack` turns text into bytes, cuts the bytes into blocks, and encrypts every block.
 
-```pycon
+```python
 >>> affine = cp.AffineCipher(26)
 >>> affine.encrypt(7, (5, 8))       # 5 * 7 + 8 = 43 = 17 mod 26
 17
@@ -57,7 +57,7 @@ ValueError: gcd(n, a) = 13 != 1
 
 ### RSA
 
-```pycon
+```python
 >>> p, q = cp.next_prime(10**30), cp.next_prime(2 * 10**30)
 >>> n, e = p * q, 65537
 >>> d = cp.find_key_from_factors(e, n, [p, q])   # the private key needs p and q
@@ -71,7 +71,7 @@ ValueError: gcd(n, a) = 13 != 1
 
 `ZpStar(p)` is the nonzero numbers mod a prime under multiplication. Its elements multiply and take powers with `*` and `**`.
 
-```pycon
+```python
 >>> G = cp.ZpStar(2**127 - 1)
 >>> g = G(3)
 >>> a, b = 2024, 1215                # Alice's and Bob's secrets
@@ -88,7 +88,7 @@ The same ciphers take any group. `Zn(n)` is the numbers mod n under addition, wh
 
 ### Breaking things
 
-```pycon
+```python
 >>> cp.factor(8051)
 83
 >>> cp.factor_quadratic_sieve(300000000580000000019)
