@@ -28,5 +28,6 @@ from .stack import Blocker, CryptoStack
 # stay in their module (cp.group_dlog.dlog_rho), since dlog_rho and friends
 # already name the versions mod p.
 from .groups import Element, Group, Zn, ZpStar
+from .finite_field import FieldStar, FiniteField, Polynomial
 from .spaces import Bytes, Pair, Space
 from . import discrete_log, factoring, group_dlog, group_protocols, groups, spaces, speedups

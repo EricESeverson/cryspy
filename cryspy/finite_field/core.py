@@ -19,6 +19,17 @@ class Polynomial:
         return " + ".join(f"{c}x^{i}" for i, c in enumerate(self.coeffs) if c != 0)
 
 
+    def __eq__(self, other) -> bool:
+        """Same coefficients. Reduce both first (field.element) to compare field elements."""
+        return isinstance(other, Polynomial) and self.coeffs == other.coeffs
+
+    def __hash__(self) -> int:
+        """Equal polynomials hash the same, so they can be dict keys (needed by the group dlogs)."""
+        return hash(tuple(self.coeffs))
+
+    def __repr__(self) -> str:
+        return f"Polynomial({self.coeffs})"
+
     def _trim(self):
         """remove unnecessary zero coefficients"""
         while self.coeffs and self.coeffs[-1] == 0:

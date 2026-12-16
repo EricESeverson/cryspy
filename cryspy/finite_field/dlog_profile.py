@@ -30,7 +30,7 @@ from statistics import median
 from .. import discrete_log as int_dlog
 from ..number_theory import factorize, isqrt, next_prime
 from . import FiniteField, Polynomial
-from .dlog import _window, dlog_pohlig_hellman_iterative, dlog_slow, order_of
+from .dlog import dlog_window, dlog_pohlig_hellman_iterative, dlog_slow, order_of
 from .scaling import show, timed
 
 
@@ -88,7 +88,7 @@ def field_table(limit, rng):
     cases = [(2, n) for n in (8, 12, 16, 20, 24, 28, 32, 40, 48)] + [(3, 5), (3, 10), (5, 6), (5, 8)]
     solvers = {
         "slow": lambda F, g, h, n: dlog_slow(F, g, h),
-        "window": lambda F, g, h, n: _window(F, g, h)[0],
+        "window": lambda F, g, h, n: dlog_window(F, g, h),
         "pohlig-hellman": lambda F, g, h, n: dlog_pohlig_hellman_iterative(F, g, h),
     }
     gave_up = set()
@@ -122,7 +122,7 @@ def subgroup_table(limit, rng):
     h = F.power(g, x)
     for label, kwargs in (("window", {}), ("window order=", {"order": order})):
         bound = kwargs.get("order", F.size - 1)
-        seconds = solve_timed(lambda: _window(F, g, h, **kwargs)[0],
+        seconds = solve_timed(lambda: dlog_window(F, g, h, **kwargs),
                               lambda y: y == x, limit)
         row(F.size, order, label, seconds, isqrt(bound - 1) + 1, limit)
 
@@ -141,7 +141,7 @@ def integer_table(limit, rng):
         m = isqrt(p - 2) + 1
         tests = [
             ("int window", lambda: int_dlog.dlog_window(g, h, p), isqrt(p) + 1),
-            ("field window", lambda: _window(F, gF, hF)[0], m),
+            ("field window", lambda: dlog_window(F, gF, hF), m),
             ("int p-h", lambda: int_dlog.dlog_pohlig_hellman_iterative(g, h, p),
              max(isqrt(q - 1) + 1 for q in factorize(order))),
             ("field p-h", lambda: dlog_pohlig_hellman_iterative(F, gF, hF),
