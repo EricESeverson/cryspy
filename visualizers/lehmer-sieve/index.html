@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lehmer Sieve v2</title>
+<style>
+  :root {
+    --bg: #ffffff; --fg: #1d1d1f; --muted: #8a8a90; --line: #d6d6dc; --bar: #f6f6f9;
+    --pur: #7b3fbf; --gold: #e0a800; --ok: #1f9a55; --bad: #c0392b;
+  }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
+    font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; font-size: 17px; }
+  #wrap { display: flex; flex-direction: column; height: 100%; }
+  #bar { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; padding: 8px 14px;
+    background: var(--bar); border-bottom: 1px solid var(--line); position: relative; }
+  #bar .title { font-size: 1.3em; font-weight: 700; white-space: nowrap; }
+  #bar .ver { font-size: .7em; color: var(--muted); font-weight: 400; margin-left: 4px; }
+  .grp { display: flex; gap: 6px; align-items: center; }
+  .sep { width: 1px; align-self: stretch; background: var(--line); }
+  button { font: inherit; font-size: .9em; padding: 4px 10px; border: 1px solid var(--line); background: #fff;
+    border-radius: 7px; cursor: pointer; white-space: nowrap; }
+  button.on { background: var(--pur); border-color: var(--pur); color: #fff; }
+  input[type=number], input[type=text] { font: inherit; padding: 3px 6px; }
+  #nin { width: 7em; }
+  #speed { width: 120px; }
+  .pop { position: absolute; top: 100%; z-index: 20; background: #fff; border: 1px solid #d0d0d8; border-radius: 10px;
+    box-shadow: 0 6px 22px rgba(0,0,0,.15); padding: 12px 14px; font-size: .9em; min-width: 260px; display: none; }
+  .pop.open { display: block; }
+  .pop .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+  .pop .lab { font-size: .78em; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 10px 0 4px; }
+  .pop .lab:first-child { margin-top: 0; }
+  #modin { width: 14em; }
+  #stage { flex: 1; display: flex; min-height: 0; }
+  #gears { flex: 1; position: relative; min-width: 0; }
+  canvas { width: 100%; height: 100%; display: block; }
+  #counter { position: absolute; left: 16px; top: 12px; font-size: 1.6em; font-weight: 700;
+    font-variant-numeric: tabular-nums; }
+  #counter small { font-size: .55em; color: var(--muted); font-weight: 400; }
+  #check { position: absolute; right: 16px; top: 12px; background: rgba(255,255,255,.95); border: 1px solid #e2e2e8;
+    border-radius: 10px; padding: 10px 14px; font-size: 1.15em; line-height: 1.6; display: none; max-width: 46%; }
+  #check.show { display: block; }
+  .ok { color: var(--ok); font-weight: 700; } .bad { color: var(--bad); font-weight: 700; }
+  #log { position: absolute; left: 16px; bottom: 12px; font-size: .95em; color: #555; line-height: 1.5;
+    font-variant-numeric: tabular-nums; }
+  /* build table panel: beside the gears, never over them */
+  #panel { width: 32vw; min-width: 360px; max-width: 500px; border-left: 1px solid var(--line); background: #fcfcfd;
+    display: none; flex-direction: column; min-height: 0; }
+  #panel.open { display: flex; }
+  #phead { padding: 10px 16px 8px; border-bottom: 1px solid var(--line); }
+  #ptop { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  #ptop .chips { display: flex; gap: 4px; flex-wrap: wrap; flex: 1; }
+  #ptop .chips button { min-width: 2.4em; }
+  #pclose { font-size: 1.1em; padding: 2px 10px; }
+  #pinfo { font-size: 1.25em; line-height: 1.5; margin-top: 8px; font-variant-numeric: tabular-nums; }
+  #pinfo b { color: var(--pur); }
+  #pbody { overflow-y: auto; flex: 1; padding: 4px 10px 14px; }
+  table { border-collapse: collapse; width: 100%; font-size: 1.3em; font-variant-numeric: tabular-nums; }
+  th { font-size: .7em; font-weight: 600; color: #555; text-align: center; padding: 6px 4px; border-bottom: 2px solid var(--line);
+    position: sticky; top: 0; background: #fcfcfd; }
+  td { text-align: center; padding: 3px 4px; border-bottom: 1px solid #ececf0; height: 1.5em; }
+  td.r { font-weight: 700; }
+  tr.todo td { color: #c4c4c8; }
+  tr.todo td.r { color: #b0b0b6; }
+  tr.cur td { background: #f1e9fb; }
+  td.yes { color: var(--ok); font-weight: 700; } td.no { color: var(--bad); font-weight: 700; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="bar">
+    <span class="title">Lehmer sieve<span class="ver">v2</span></span>
+    <div class="grp">
+      <label>N <input type="number" id="nin" min="3" value="1003"></label>
+    </div>
+    <div class="sep"></div>
+    <div class="grp">
+      <button id="build">Build</button>
+      <button id="buildNow">Build all instantly</button>
+    </div>
+    <div class="sep"></div>
+    <div class="grp">
+      <button id="play" class="on">Run</button>
+      <button id="step">Step</button>
+      <button id="reset">Reset</button>
+      <input type="range" id="speed" min="0" max="100" value="45" title="speed">
+    </div>
+    <div class="sep"></div>
+    <div class="grp">
+      <button id="ctlBtn">Controls</button>
+      <button id="viewBtn">View</button>
+    </div>
+    <div class="pop" id="ctlPop">
+      <div class="lab">Wheels (moduli)</div>
+      <div class="row"><input type="text" id="modin" value="3, 4, 5, 7, 11"></div>
+      <div class="row">
+        <button data-m="3, 4, 5, 7, 11">3 4 5 7 11</button>
+        <button data-m="8, 9, 5, 7, 11, 13">8 9 5 7 11 13</button>
+        <button data-m="3, 5">3 5</button>
+      </div>
+      <div class="lab">Start counting at</div>
+      <div class="row"><input type="number" id="startin" style="width:8em"> <button id="sqrtBtn">&lceil;&radic;N&rceil;</button></div>
+      <div class="lab">Build</div>
+      <div class="row">speed <input type="range" id="bspeed" min="0" max="100" value="40" style="width:140px"></div>
+      <div class="row"><label><input type="checkbox" id="animN" checked> rebuild step by step when N or wheels change</label></div>
+    </div>
+    <div class="pop" id="viewPop">
+      <div class="lab">Holes</div>
+      <div class="row"><label><input type="checkbox" id="showNums" checked> residue numbers</label></div>
+      <div class="row"><label><input type="checkbox" id="showBeam" checked> light beam</label></div>
+      <div class="lab">Table</div>
+      <div class="row"><button id="tableBtn">Show table</button></div>
+    </div>
+  </div>
+  <div id="stage">
+    <div id="gears">
+      <canvas id="cv"></canvas>
+      <div id="counter"></div>
+      <div id="check"></div>
+      <div id="log"></div>
+    </div>
+    <div id="panel">
+      <div id="phead">
+        <div id="ptop"><div class="chips" id="chips"></div><button id="gearBuild">Build this wheel</button><button id="pclose" title="close">&times;</button></div>
+        <div id="pinfo"></div>
+      </div>
+      <div id="pbody"><table id="tbl"></table></div>
+    </div>
+  </div>
+</div>
+<script>
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const $ = id => document.getElementById(id);
+let N = 1003, mods = [3,4,5,7,11], allowed = [], x0 = 0, t = 0, running = false, stopped = null, hits = [];
+// build state: prog[i] counts finished sub-steps on wheel i, 3 per row (r^2, r^2 - N, verdict)
+let prog = [], queue = [], building = false, pauseT = 0, viewG = 0, geo = [], tableKey = '';
+
+function isqrt(n) { let r = Math.floor(Math.sqrt(n)); while (r*r > n) r--; while ((r+1)*(r+1) <= n) r++; return r; }
+function mod(a, m) { return ((a % m) + m) % m; }
+function squares(m) { const sq = new Set(); for (let y = 0; y < m; y++) sq.add(y*y % m); return [...sq].sort((a, b) => a - b); }
+function allowedSet(m) {   // r such that r^2 - N is a square mod m
+  const sq = new Set(squares(m));
+  const s = new Set(); for (let r = 0; r < m; r++) if (sq.has(mod(r*r - N, m))) s.add(r);
+  return s;
+}
+function parseMods() {
+  const v = $('modin').value.split(/[^0-9]+/).map(Number).filter(m => m >= 2 && m <= 64);
+  return v.length ? v : [3,4,5,7,11];
+}
+const full = i => 3 * mods[i];
+const known = (i, r) => Math.floor(prog[i] + 1e-9) >= 3 * r + 3;
+const allBuilt = () => mods.every((m, i) => prog[i] >= full(i));
+
+function setup(keepStart, rebuild) {
+  N = Math.max(3, Math.floor(Number($('nin').value) || 1003));
+  mods = parseMods();
+  allowed = mods.map(allowedSet);
+  if (!keepStart || !$('startin').value) $('startin').value = isqrt(N - 1) + 1;
+  x0 = Math.floor(Number($('startin').value));
+  t = 0; stopped = null; hits = []; $('check').classList.remove('show');
+  if (rebuild === 'anim') { prog = mods.map(() => 0); startBuild(mods.map((m, i) => i)); openPanel(0); }
+  else if (rebuild === 'instant' || prog.length !== mods.length) { prog = mods.map((m, i) => full(i)); stopBuild(); }
+  if (viewG >= mods.length) viewG = 0;
+  if (allBuilt() && passes(x0)) stopAt(x0);
+  makeChips(); tableKey = ''; draw(); info(); renderTable();
+}
+function passes(x) { return mods.every((m, i) => allowed[i].has(mod(x, m))); }
+function stopAt(x) {
+  stopped = x; t = x - x0; running = false; $('play').classList.remove('on'); $('play').textContent = 'Run';
+  const d = x*x - N, y = d >= 0 ? isqrt(d) : -1, sq = y >= 0 && y*y === d;
+  hits.push([x, sq]);
+  let h = `All holes line up at <b>x = ${x}</b><br>x&sup2; &minus; N = ${x*x} &minus; ${N} = <b>${d}</b><br>`;
+  if (sq) h += `= ${y}&sup2; &nbsp;<span class="ok">square</span><br>N = (x &minus; y)(x + y) = <b>${x-y} &times; ${x+y}</b>`;
+  else h += `<span class="bad">not a square</span> &nbsp;(false alarm: restart)`;
+  $('check').innerHTML = h; $('check').classList.add('show');
+}
+function info() {
+  const x = x0 + Math.floor(t + 1e-9);
+  $('counter').innerHTML = `x = ${x} <small>&nbsp;counter</small>`;
+  $('log').innerHTML = hits.length ? 'stops: ' + hits.map(([x, s]) => `<span class="${s ? 'ok' : 'bad'}">${x}</span>`).join(', ') : '';
+}
+
+// ---- build ----
+function startBuild(list) {
+  queue = list.filter(i => prog[i] < full(i));
+  building = queue.length > 0; pauseT = 0;
+  if (building) viewG = queue[0];
+  $('build').classList.toggle('on', building); $('build').textContent = building ? 'Pause build' : 'Build';
+}
+function stopBuild() { building = false; queue = []; $('build').classList.remove('on'); $('build').textContent = 'Build'; }
+function buildAllNow() {
+  prog = mods.map((m, i) => full(i)); stopBuild(); tableKey = ''; renderTable();
+  if (t === 0 && stopped == null && passes(x0)) stopAt(x0);
+}
+function buildDone() {
+  stopBuild();
+  if (t === 0 && stopped == null && passes(x0)) { stopAt(x0); info(); }
+}
+function bspeed() { return 0.8 * Math.pow(15, Number($('bspeed').value) / 100); }   // rows per second
+
+// ---- table panel ----
+function openPanel(i) { if (i != null) viewG = i; $('panel').classList.add('open'); $('tableBtn').textContent = 'Hide table'; tableKey = ''; renderTable(); }
+function closePanel() { $('panel').classList.remove('open'); $('tableBtn').textContent = 'Show table'; }
+function makeChips() {
+  $('chips').innerHTML = mods.map((m, i) => `<button data-g="${i}">${m}</button>`).join('');
+  $('chips').querySelectorAll('button').forEach(b => b.onclick = () => { viewG = Number(b.dataset.g); tableKey = ''; renderTable(); });
+}
+function renderTable() {
+  if (!$('panel').classList.contains('open')) return;
+  const i = viewG, m = mods[i], p = Math.floor(prog[i] + 1e-9);
+  const active = p > 0 && p < full(i) ? Math.floor(p / 3) : (building && queue[0] === i && p === 0 ? 0 : -1);
+  const key = [N, mods.join(','), i, p, active].join('|');
+  if (key === tableKey) return; tableKey = key;
+  $('chips').querySelectorAll('button').forEach(b => b.classList.toggle('on', Number(b.dataset.g) === i));
+  $('pinfo').innerHTML = `wheel <b>mod ${m}</b> &nbsp; N mod ${m} = <b>${mod(N, m)}</b><br>squares mod ${m}: <b>${squares(m).join(', ')}</b>`;
+  let h = `<tr><th>r</th><th>r&sup2; mod ${m}</th><th>r&sup2; &minus; N mod ${m}</th><th>square mod ${m}?</th><th>hole</th></tr>`;
+  for (let r = 0; r < m; r++) {
+    const s = p - 3 * r, ok = allowed[i].has(r);
+    const c1 = s >= 1 ? r * r % m : '', c2 = s >= 2 ? mod(r * r - N, m) : '';
+    const c3 = s >= 3 ? (ok ? 'yes' : 'no') : '', c4 = s >= 3 ? (ok ? 'open' : 'plugged') : '';
+    const cls = r === active ? 'cur' : (s <= 0 ? 'todo' : '');
+    const vc = s >= 3 ? (ok ? 'yes' : 'no') : '';
+    h += `<tr class="${cls}" id="row${r}"><td class="r">${r}</td><td>${c1}</td><td>${c2}</td><td class="${vc}">${c3}</td><td class="${vc}">${c4}</td></tr>`;
+  }
+  $('tbl').innerHTML = h;
+  if (active >= 0) { const row = $('row' + active); if (row) row.scrollIntoView({ block: 'nearest' }); }
+}
+
+function speed() { const s = Number($('speed').value); return 0.5 * Math.pow(60, s / 100); } // steps per second
+let last = null;
+function frame(ts) {
+  tick(last == null ? 0 : Math.min(0.1, (ts - last) / 1000));
+  last = ts; draw(); requestAnimationFrame(frame);
+}
+function tick(dt) {
+  if (running) {
+    const before = Math.floor(t + 1e-9), after = t + dt * speed();
+    let hit = null;
+    for (let k = before + 1; k <= Math.floor(after); k++) if (passes(x0 + k)) { hit = k; break; }
+    if (hit != null) stopAt(x0 + hit); else t = after;
+    info();
+  }
+  if (building && queue.length) {
+    if (pauseT > 0) {
+      pauseT -= dt;
+      if (pauseT <= 0) { pauseT = 0; if (queue.length) viewG = queue[0]; else buildDone(); }
+    } else {
+      const g = queue[0];
+      prog[g] = Math.min(full(g), prog[g] + dt * bspeed() * 3);
+      if (prog[g] >= full(g)) { queue.shift(); pauseT = 0.9; if (!queue.length) { building = false; buildDone(); } }
+    }
+  }
+  renderTable();
+}
+
+function draw() {
+  const W = cv.clientWidth, H = cv.clientHeight, dpr = devicePixelRatio || 1;
+  if (cv.width !== W*dpr || cv.height !== H*dpr) { cv.width = W*dpr; cv.height = H*dpr; }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+  // wheel radius proportional to number of teeth: every rim moves at the same speed
+  const gap = 18, left = 70, right = 70, maxM = Math.max(...mods);
+  const sumM = mods.reduce((a, b) => a + b, 0);
+  let k = (W - left - right - gap * (mods.length - 1)) / (2 * sumM);
+  k = Math.min(k, (H * 0.62) / (2 * maxM), 26);
+  const topY = Math.max(120, H * 0.3);
+  const pos = t;           // continuous count
+  const xi = x0 + Math.floor(pos + 1e-9);
+  // centers
+  let cx = left + (W - left - right - (2 * k * sumM + gap * (mods.length - 1))) / 2;
+  geo = mods.map(m => { const r = Math.max(k * m, 22); const c = cx + r; cx += 2 * r + gap; return { m, r, c, cy: topY + r }; });
+  // a hole not yet built counts as closed for the beam
+  const openTop = mods.map((m, i) => known(i, mod(xi, m)) && allowed[i].has(mod(xi, m)));
+  const knownTop = mods.map((m, i) => known(i, mod(xi, m)));
+  const atInt = Math.abs(pos - Math.round(pos)) < 1e-6 || !running;
+  const panelOpen = $('panel').classList.contains('open');
+
+  geo.forEach((g, i) => {
+    const { m, r, c } = g, cy = topY + r;
+    const pi = Math.floor(prog[i] + 1e-9), curRow = pi > 0 && pi < full(i) ? Math.floor(pi / 3) : (building && queue[0] === i && pi === 0 ? 0 : -1);
+    // gear body
+    ctx.beginPath(); ctx.arc(c, cy, r, 0, 2 * Math.PI);
+    ctx.fillStyle = '#c99a63'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#8a6136'; ctx.stroke();
+    if (panelOpen && viewG === i) { ctx.beginPath(); ctx.arc(c, cy, r + 12, 0, 2 * Math.PI); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(123,63,191,.55)'; ctx.stroke(); }
+    // teeth
+    for (let j = 0; j < m; j++) {
+      const a = -Math.PI / 2 + 2 * Math.PI * (j - pos - x0) / m;
+      const a1 = a - Math.PI / m * 0.45, a2 = a + Math.PI / m * 0.45;
+      ctx.beginPath(); ctx.moveTo(c + r * Math.cos(a1), cy + r * Math.sin(a1));
+      ctx.lineTo(c + (r + 7) * Math.cos(a1 + 0.02), cy + (r + 7) * Math.sin(a1 + 0.02));
+      ctx.lineTo(c + (r + 7) * Math.cos(a2 - 0.02), cy + (r + 7) * Math.sin(a2 - 0.02));
+      ctx.lineTo(c + r * Math.cos(a2), cy + r * Math.sin(a2)); ctx.fillStyle = '#b5844d'; ctx.fill();
+    }
+    // holes: open (allowed residue), plugged, or not built yet
+    const hr = Math.min(9, Math.PI * (r - 14) / m * 0.42);
+    for (let j = 0; j < m; j++) {
+      const a = -Math.PI / 2 + 2 * Math.PI * (j - pos - x0) / m;
+      const hx = c + (r - 13) * Math.cos(a), hy = cy + (r - 13) * Math.sin(a);
+      const kn = known(i, j), open = kn && allowed[i].has(j);
+      ctx.beginPath(); ctx.arc(hx, hy, hr, 0, 2 * Math.PI);
+      if (kn) {
+        ctx.fillStyle = open ? '#fffdf5' : '#6b4423'; ctx.fill();
+        ctx.lineWidth = 1; ctx.strokeStyle = '#5a3a1c'; ctx.setLineDash([]); ctx.stroke();
+      } else {
+        ctx.fillStyle = '#ddc5a2'; ctx.fill();
+        ctx.lineWidth = 1.2; ctx.strokeStyle = '#7a5a36'; ctx.setLineDash([3, 3]); ctx.stroke(); ctx.setLineDash([]);
+      }
+      if (j === curRow) {
+        ctx.beginPath(); ctx.arc(hx, hy, hr + 5, 0, 2 * Math.PI); ctx.lineWidth = 3.5; ctx.strokeStyle = '#7b3fbf'; ctx.stroke();
+      }
+      if ($('showNums').checked) {
+        const lr = r - 13 - hr - 9;
+        if (lr > 8) {
+          ctx.fillStyle = open ? '#3a2a14' : 'rgba(58,42,20,.45)';
+          ctx.font = `${Math.max(10, Math.min(14, hr + 4))}px -apple-system, sans-serif`;
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(j, c + lr * Math.cos(a), cy + lr * Math.sin(a));
+        }
+      }
+    }
+    // axle
+    ctx.beginPath(); ctx.arc(c, cy, 5, 0, 2 * Math.PI); ctx.fillStyle = '#5a3a1c'; ctx.fill();
+    // label
+    ctx.fillStyle = '#333'; ctx.font = '600 17px -apple-system, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.fillText(`mod ${m}`, c, cy + r + 14);
+    ctx.font = '15px -apple-system, sans-serif'; ctx.fillStyle = '#666';
+    ctx.fillText(`x mod ${m} = ${mod(xi, m)}`, c, cy + r + 36);
+    // window marker at top
+    const hy = topY + 13;
+    ctx.beginPath(); ctx.rect(c - hr - 4, hy - hr - 4, 2 * hr + 8, 2 * hr + 8);
+    ctx.lineWidth = 2.5; ctx.strokeStyle = atInt && knownTop[i] ? (openTop[i] ? '#1f9a55' : '#c0392b') : '#999'; ctx.stroke();
+  });
+
+  // lamp, beam, photocell along the common line through the top holes
+  const by = topY + 13, lx = 30, px = W - 30;
+  ctx.beginPath(); ctx.arc(lx, by, 11, 0, 2 * Math.PI); ctx.fillStyle = '#ffd54a'; ctx.fill(); ctx.strokeStyle = '#a07b00'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.fillStyle = '#444'; ctx.fillRect(px - 8, by - 14, 16, 28);
+  ctx.font = '13px -apple-system, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillStyle = '#777';
+  ctx.fillText('lamp', lx, by - 16); ctx.fillText('photocell', px - 8, by - 16);
+  if ($('showBeam').checked && atInt) {
+    let end = px - 8, blocked = false;
+    for (let i = 0; i < geo.length; i++) if (!openTop[i]) { end = geo[i].c; blocked = true; break; }
+    ctx.strokeStyle = 'rgba(255,200,0,.85)'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(lx + 11, by); ctx.lineTo(end, by); ctx.stroke();
+    if (!blocked) { ctx.beginPath(); ctx.arc(px, by, 20, 0, 2 * Math.PI); ctx.fillStyle = 'rgba(255,210,0,.35)'; ctx.fill(); }
+  }
+}
+
+function gearAt(e) {
+  const b = cv.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
+  return geo.findIndex(g => Math.hypot(x - g.c, y - g.cy) <= g.r + 8);
+}
+cv.onmousemove = e => { cv.style.cursor = gearAt(e) >= 0 ? 'pointer' : 'default'; };
+cv.onclick = e => {
+  const i = gearAt(e); if (i < 0) return;
+  openPanel(i);
+  if (prog[i] < full(i) && !(building && queue.includes(i))) startBuild([i, ...queue]);
+};
+function haltRun() { running = false; $('play').classList.remove('on'); $('play').textContent = 'Run'; }
+function ensureBuilt() { if (!allBuilt()) buildAllNow(); }
+
+$('build').onclick = () => {
+  if (building) { stopBuild(); return; }                       // pause
+  haltRun();
+  if (allBuilt()) { prog = mods.map(() => 0); t = 0; stopped = null; hits = []; $('check').classList.remove('show'); info(); }
+  startBuild(mods.map((m, i) => i)); openPanel(viewG = queue[0]);
+};
+$('buildNow').onclick = buildAllNow;
+$('gearBuild').onclick = () => {
+  const i = viewG; prog[i] = 0; haltRun(); tableKey = '';
+  startBuild([i, ...queue.filter(q => q !== i)]);
+};
+$('pclose').onclick = closePanel;
+$('tableBtn').onclick = () => $('panel').classList.contains('open') ? closePanel() : openPanel();
+$('play').onclick = () => {
+  ensureBuilt();
+  if (stopped != null) { t = stopped - x0 + 0.001; stopped = null; $('check').classList.remove('show'); }
+  running = !running; $('play').classList.toggle('on', running); $('play').textContent = running ? 'Pause' : 'Run'; last = null;
+};
+$('step').onclick = () => {
+  ensureBuilt(); haltRun();
+  stopped = null; $('check').classList.remove('show');
+  t = Math.floor(t + 1e-9) + 1; if (passes(x0 + t)) stopAt(x0 + t); info();
+};
+const anim = () => $('animN').checked ? 'anim' : 'instant';
+$('reset').onclick = () => { haltRun(); setup(true); };
+$('nin').onchange = () => { haltRun(); setup(false, anim()); };
+$('modin').onchange = () => { haltRun(); setup(true, anim()); };
+$('startin').onchange = () => setup(true);
+$('sqrtBtn').onclick = () => { $('startin').value = ''; setup(false); };
+document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { $('modin').value = b.dataset.m; haltRun(); setup(true, anim()); });
+function pop(btn, p) {
+  $(btn).onclick = e => { e.stopPropagation(); const o = $(p).classList.contains('open');
+    document.querySelectorAll('.pop').forEach(q => q.classList.remove('open'));
+    if (!o) { $(p).classList.add('open'); $(p).style.left = $(btn).offsetLeft + 'px'; } };
+  $(p).onclick = e => e.stopPropagation();
+}
+pop('ctlBtn', 'ctlPop'); pop('viewBtn', 'viewPop');
+document.onclick = () => document.querySelectorAll('.pop').forEach(q => q.classList.remove('open'));
+['showNums', 'showBeam'].forEach(id => $(id).onchange = draw);
+addEventListener('resize', draw);
+running = false; $('play').classList.remove('on');
+
+// URL hash for a set starting state, e.g. #N=1003&build=mid&gear=7&row=4, #build=all&gear=5, #stop=1, #build=anim&sim=6
+const hp = new URLSearchParams(location.hash.slice(1));
+if (hp.get('N')) $('nin').value = hp.get('N');
+if (hp.get('mods')) $('modin').value = hp.get('mods');
+setup(false, 'instant');
+if (hp.has('build')) {
+  const gi = Math.max(0, mods.indexOf(Number(hp.get('gear'))));
+  if (hp.get('build') === 'mid') {
+    const row = Math.max(0, Math.min(mods[gi] - 1, Number(hp.get('row')) || 0));
+    prog = mods.map((m, i) => i < gi ? full(i) : 0); prog[gi] = 3 * row + 2;
+    t = 0; stopped = null; hits = []; $('check').classList.remove('show');
+    viewG = gi; openPanel(gi);                                 // frozen mid-build: Build resumes
+  } else if (hp.get('build') === 'anim') { setup(false, 'anim'); }
+  else openPanel(gi);
+}
+if (hp.get('stop')) {   // jump to the first stop
+  ensureBuilt(); if (stopped == null) for (let k = 0; k < 100000; k++) if (passes(x0 + k)) { stopAt(x0 + k); info(); break; }
+}
+if (hp.get('sim')) for (let k = 0; k < 60 * Number(hp.get('sim')); k++) tick(1 / 60);   // fast-forward, for screenshots
+requestAnimationFrame(frame);
+</script>
+<script>/* Website copy: no version label (Eric, Dec 5 2026); local file: keeps it. */
+if (location.protocol !== 'file:') { document.title = document.title.replace(/\s+v\d+$/, ''); document.querySelectorAll('.ver').forEach(e => e.remove()); }</script>
+</body>
+</html>

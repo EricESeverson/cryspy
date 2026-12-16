@@ -27,7 +27,7 @@ import random
 from itertools import product
 from statistics import median
 
-from .. import dlog as int_dlog
+from .. import discrete_log as int_dlog
 from ..number_theory import factorize, isqrt, next_prime
 from . import FiniteField, Polynomial
 from .dlog import _window, dlog_pohlig_hellman_iterative, dlog_slow, order_of

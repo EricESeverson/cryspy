@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import pytest
 
-from cryspy.dlog import (dlog_index_calculus, dlog_pohlig_hellman_iterative,
+from cryspy.discrete_log import (dlog_index_calculus, dlog_pohlig_hellman_iterative,
                          dlog_pohlig_hellman_recursive, dlog_rho, dlog_slow,
                          dlog_split, dlog_window, index_calculus_descent,
                          index_calculus_table, order_of, prime_list)

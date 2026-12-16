@@ -5,7 +5,7 @@ from itertools import product
 
 import pytest
 
-from cryspy import dlog as int_dlog
+from cryspy import discrete_log as int_dlog
 from cryspy.finite_field import (FiniteField, Polynomial, dlog_pohlig_hellman_iterative,
                                  dlog_slow, dlog_window, order_of)
 
