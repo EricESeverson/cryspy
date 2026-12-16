@@ -84,7 +84,7 @@ reflected until the file is rebuilt with `scripts/build_challenges.py`.
     tracked problems, among them the p - 1 of the next prime after 10^96,
     which the SNFS run (run 9) had starved on. Factors are Miller-Rabin
     probable primes, not certified. Results:
-    [`results-ecm.json`](results-ecm.json).
+    [`results-ecm.json`](results-ecm.json). Code: [`scripts/ecm/`](scripts/ecm/).
 
 `challenges.json` was rebuilt on Dec 15 with runs 6-10 folded in, so it
 reflects every run above.
