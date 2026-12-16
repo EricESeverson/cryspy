@@ -1,6 +1,52 @@
 from .number_theory import mult_inverse
 
 
+def sqrt_mod(n, p):
+	"""A square root of n mod an odd prime p, or None if n is not a square.
+
+	Returns y with y^2 = n mod p and y <= p - y (the smaller of the two roots;
+	the other one is p - y). Uses Tonelli-Shanks.
+	"""
+	n %= p
+	if n == 0:
+		return 0
+	if pow(n, (p - 1) // 2, p) != 1:    # Euler's criterion: n is not a square
+		return None
+	# write p - 1 = q * 2^s with q odd
+	q, s = p - 1, 0
+	while q % 2 == 0:
+		q //= 2
+		s += 1
+	z = 2    # any non-square
+	while pow(z, (p - 1) // 2, p) != p - 1:
+		z += 1
+	m, c, t, y = s, pow(z, q, p), pow(n, q, p), pow(n, (q + 1) // 2, p)
+	while t != 1:
+		i, t2 = 0, t    # find the least i with t^(2^i) = 1
+		while t2 != 1:
+			t2 = t2 * t2 % p
+			i += 1
+		b = pow(c, 2 ** (m - i - 1), p)
+		m, c, t, y = i, b * b % p, t * b * b % p, y * b % p
+	return min(y, p - y)
+
+
+def lift_x(X, a, b, p):
+	"""A point on Y^2 = X^3 + aX + b mod p with the given X coordinate.
+
+	Of the two possible Y values (Y and p - Y), this returns the point with
+	the smaller one; its negative -P is the other.
+
+	Raises:
+		ValueError: if X^3 + aX + b is not a square mod p, so no point has
+			this X coordinate.
+	"""
+	Y = sqrt_mod(X**3 + a*X + b, p)
+	if Y is None:
+		raise ValueError(f"no point with X = {X} on Y^2 = X^3 + {a}X + {b} mod {p}")
+	return EllipticPoint(X, Y, a, b, p)
+
+
 class EllipticPoint():
 	def __init__(self, X, Y, a, b, p):
 		"""A point on the elliptic curve Y^2 = X^3 + aX + b, mod p.
@@ -32,6 +78,12 @@ class EllipticPoint():
 	def infinity(cls, a, b, p):
 		"""The point at infinity O on Y^2 = X^3 + aX + b, mod p."""
 		return cls(None, None, a, b, p)
+
+	@classmethod
+	def from_x(cls, X, a, b, p):
+		"""The point with this X coordinate and the smaller of its two Y
+		values: the same as lift_x(X, a, b, p)."""
+		return lift_x(X, a, b, p)
 
 	def is_infinity(self):
 		"""True for the point at infinity O."""
