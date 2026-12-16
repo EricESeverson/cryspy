@@ -37,8 +37,15 @@ OLD = {"number_theory.factor", "number_theory.factor_rho",
        "dlog.dlog_slow", "dlog.dlog_window", "dlog.dlog_split"}
 
 
+# The labels are the names from when these runs were made. Since v0.7.0 the
+# dlog module is discrete_log and trial division is factor_trial.
+RENAMED = {"number_theory.factor": "number_theory.factor_trial"}
+
+
 def fn(name):
-    mod, attr = name.rsplit(".", 1)
+    mod, attr = RENAMED.get(name, name).rsplit(".", 1)
+    if mod == "dlog":
+        mod = "discrete_log"
     return getattr(importlib.import_module("cryspy." + mod), attr)
 
 

@@ -51,6 +51,8 @@ def one(job):
     import importlib
     from cryspy import dlog_profile, factor_profile
     mod, attr = fname.rsplit(".", 1)
+    if mod == "dlog":                    # renamed discrete_log in v0.7.0
+        mod = "discrete_log"
     f = getattr(importlib.import_module("cryspy." + mod), attr)
     random.seed(0)
     buf = io.StringIO()
