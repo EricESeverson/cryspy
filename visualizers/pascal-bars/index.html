@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pascal bars v17</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #fafaf7; font-family: -apple-system, "Helvetica Neue", sans-serif; overflow: hidden; }
+  body { display: flex; flex-direction: column; }
+  #bar { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 9px 18px;
+         background: #fff; border-bottom: 1px solid #ddd; font-size: 20px; position: relative; z-index: 2; }
+  #bar .line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; white-space: nowrap; }
+  .grp { display: inline-flex; align-items: center; gap: 8px; }
+  .nm { color: #777; font-size: 17px; }
+  .right { margin-left: auto; }
+  .focus { position: relative; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; border: 1.5px solid #9db3d4; border-radius: 9px; padding: 7px 14px 5px; margin-top: 6px; background: #f6f9fd; }
+  .focus .lgd { position: absolute; top: -10px; left: 12px; font-size: 14px; color: #2a5d9f; background: #fff; padding: 0 5px; line-height: 1.2; }
+  #bar .ver { color: #999; font-size: 15px; }
+  .end { color: #666; font-size: 17px; }
+  .bound { display: inline-flex; align-items: stretch; }
+  .bound button { border-radius: 0; padding: 4px 11px; font-weight: 600; }
+  .bound button:first-child { border-radius: 6px 0 0 6px; } .bound button:last-child { border-radius: 0 6px 6px 0; }
+  #inN { width: 2.4em; font-size: 20px; font-weight: 600; text-align: center; border: 1px solid #bbb; border-left: none; border-right: none; font-family: inherit; background: #fff; }
+  #inN:focus { outline: 2px solid #2a5d9f; }
+  #bar input[type=range] { width: 170px; accent-color: #2a5d9f; vertical-align: middle; }
+  button { font-size: 18px; padding: 6px 12px; border: 1px solid #bbb; background: #f4f4f4; border-radius: 6px; cursor: pointer; font-family: inherit; }
+  button.on { background: #2a5d9f; color: #fff; border-color: #2a5d9f; }
+  button:disabled { opacity: .4; cursor: default; }
+  .seg { display: inline-flex; }
+  .seg button { border-radius: 0; }
+  .seg button:first-child { border-radius: 6px 0 0 6px; }
+  .seg button:last-child { border-radius: 0 6px 6px 0; }
+  .seg button + button { border-left: none; }
+  #rowv { display: inline-block; min-width: 2.2em; font-weight: 600; }
+  .pop { position: absolute; top: 100%; right: 18px; display: none; max-width: 640px; white-space: normal; background: #fff; border: 1px solid #ccc; border-radius: 8px;
+         box-shadow: 0 6px 24px rgba(0,0,0,.12); padding: 12px 16px; font-size: 18px; line-height: 1.9; }
+  .pop.open { display: block; }
+  .pop .h { color: #777; font-size: 15px; margin-top: 4px; }
+  .pop label { display: block; cursor: pointer; }
+  .pop p { margin: .3em 0; line-height: 1.45; }
+  #wrap { flex: 1; position: relative; min-height: 0; }
+  canvas { position: absolute; inset: 0; display: block; cursor: grab; }
+  canvas.drag { cursor: grabbing; }
+  #ro { position: absolute; left: 18px; bottom: 14px; font-size: 20px; color: #333; background: rgba(250,250,247,.85); padding: 4px 8px; border-radius: 6px; pointer-events: none; }
+  html.embed .ver { display: none; }
+  #objm { position: absolute; display: none; z-index: 5; background: #fff; border: 1px solid #ccc; border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,.16); padding: 6px; font-size: 18px; min-width: 220px; }
+  #objm.open { display: block; }
+  #objm .t { color: #777; font-size: 15px; padding: 2px 8px 6px; }
+  #objm button { display: block; width: 100%; text-align: left; margin: 2px 0; background: #fff; border-color: transparent; }
+  #objm button:hover { background: #eaf0f8; border-color: #c6d4ea; }
+</style>
+<script>if (/[#&]embed=1/.test(location.hash)) document.documentElement.classList.add('embed');</script>
+</head>
+<body>
+<div id="bar">
+  <div class="line">
+    <span class="seg"><button id="bLin" class="on">C(n, k)</button><button id="bLog">ln C(n, k)</button></span>
+    <span class="focus"><span class="lgd">focus on</span>
+    <span class="grp"><span class="nm">rows</span><span class="seg" id="sRows"><button data-v="all">all</button><button data-v="upto">up to n</button><button data-v="one">row n</button><button data-v="pow2">n = 2<sup>j</sup></button></span></span>
+    <span class="grp"><span class="nm">entries</span><span class="seg" id="sEnt"><button data-v="all">all</button><button data-v="central">central</button><button data-v="edge">C(p, 1)</button></span></span>
+    <span class="grp" title="opacity of the entries left out"><span class="nm">everything else</span><input type="range" id="fadeS" min="0" max="100" value="12" style="width:120px"><span id="fadeV" style="min-width:2.8em">12%</span></span>
+    </span>
+    <span class="grp right"><button id="bView">View</button><button id="bHelp">?</button><span class="ver">v17</span></span>
+  </div>
+  <div class="line">
+    <span class="grp">row <button id="bPrev" title="previous row (left arrow)">◀</button><span class="end">0</span><input id="sl" type="range" min="0" max="14" value="14"><span class="bound" title="the last row of the triangle"><button id="bNm" title="remove the last row">&minus;</button><input id="inN" type="text" inputmode="numeric" value="14" title="last row: type a number (up to 50)"><button id="bNp" title="add the next row, built from the one before">+</button></span><button id="bNext" title="next row (right arrow); builds it under rows: up to n">▶</button><span>n = <span id="rowv">14</span></span></span>
+    <span class="grp"><span class="nm">row sum 2<sup>n</sup></span><span class="seg" id="s2n"><button data-v="off">off</button><button data-v="sums" title="a bar of height 2^n past the end of each row">past each row</button><button data-v="spread" title="the 2^n bar cut into n + 1 equal pieces, laid in a lane behind row n">spread over the row</button></span></span>
+    <span class="grp"><span class="nm">add</span><span class="seg"><button id="bBnd" title="central entries: lid at 2^n (sum of the row), band at 2^n/(n + 1) (average entry)">bounds</button><button id="bNew" title="ln mode: primes p &gt; max(k, n - k) keep full colour, smaller primes go pale">new primes</button><button id="bCap" title="ln mode: a grey ruler of height ln n in front of every entry of row n; each colour's total is at most this">ln n ruler</button><button id="bTow" title="ln mode: theta tower beside the triangle">&theta; tower</button></span></span>
+    <span class="grp right"><span class="seg"><button id="bTop">top</button><button id="b3d">3D</button></span></span>
+  </div>
+  <div class="pop" id="popV">
+    <div class="h">height scale (shift-scroll zooms the heights, double-click resets)</div>
+    <label><input type="radio" name="fit" value="N" checked> fixed: fits row N</label>
+    <label><input type="radio" name="fit" value="row"> follows the slider: fits row n</label>
+  </div>
+  <div class="pop" id="popH">
+    <p>Pascal's triangle on the floor; each entry is a bar of height C(n, k), or ln C(n, k), which stacks one ln p block per prime factor (Log Stacks colours).</p>
+    <p><b>rows</b> and <b>entries</b> choose what you are looking at; <b>everything else</b> sets the opacity of whatever is outside the focus (0% hides it).</p>
+    <p><b>row</b> moves the selected row n (arrow keys too). The boxed number at the slider's end is the last row: <b>+</b> adds the next row, built from two shifted copies of the one before; <b>&minus;</b> removes it; or type a number. Under rows: up to n, &#9654; builds the next row the same way.</p>
+    <p><b>row sum 2<sup>n</sup></b>: a bar of height 2<sup>n</sup> past each row, then that bar cut into n + 1 equal pieces, laid in a lane that opens just behind row n, one piece behind each entry and labelled with the average 2<sup>n</sup>/(n + 1). <b>add</b>: <b>bounds</b> marks 2<sup>n</sup> and 2<sup>n</sup>/(n + 1) on the central entries, <b>new primes</b> (ln mode) keeps full colour only on primes p &gt; max(k, n &minus; k); <b>ln n ruler</b> (ln mode) stands a grey bar of height ln n just in front of every entry of row n; in ln mode each spread piece is ln 2<sup>n</sup> (n blocks of ln 2) with the stack of n + 1 taken off the top, shown faded; <b>&theta; tower</b> (ln mode) stacks the primes beside the triangle.</p>
+    <p>Click a bar for what you can do with it (a gold row sum: spread it over its row). Drag to rotate, scroll to zoom.</p>
+  </div>
+</div>
+<div id="wrap"><canvas id="c"></canvas><div id="ro"></div><div id="objm"></div></div>
+<script>
+const $ = id => document.getElementById(id);
+const cv = $('c'), ctx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+const st = { ent: 'all', fade: 0.12, N: 14, sel: 14, log: false, rows: 'all', central: false, pow2: false, edge: false, oth: 'dim',
+             sums: false, spread: false, bounds: false, newp: false, cap: false, tower: false, fit: 'N' };
+let mix = 0, az = -0.35, el = 0.62, zoom = 1;
+let sp = 0;                     // spread progress 0..1
+let grow = null;                // { n, u } while row n is being built
+
+// ---------- numbers ----------
+const PRIMES = []; for (let i = 2; i <= 400; i++) if (PRIMES.every(q => i % q)) PRIMES.push(i);
+const isPrime = n => PRIMES.includes(n);
+const isPow2 = n => n >= 1 && (n & (n - 1)) === 0;
+let ROWS = [];
+function buildRows() { ROWS = [[1]]; for (let n = 1; n <= st.N; n++) { const p = ROWS[n - 1], r = [1]; for (let k = 1; k < n; k++) r.push(p[k - 1] + p[k]); r.push(1); ROWS.push(r); } }
+function factorBinom(n, k) {
+  const out = [];
+  for (const p of PRIMES) { if (p > n) break;
+    let e = 0; for (let q = p; q <= n; q *= p) e += Math.floor(n / q) - Math.floor(k / q) - Math.floor((n - k) / q);
+    for (let i = 0; i < e; i++) out.push(p); }
+  return out;
+}
+
+function factorInt(m) { const f = []; for (let q = 2; q * q <= m; q++) { let c = 0; while (m % q === 0) { m /= q; c++; } if (c) f.push([q, c]); } if (m > 1) f.push([m, 1]); return f; }
+// ---------- colours (log-stacks palette) ----------
+const SMALL = [2, 3, 5, 7, 11, 13, 17, 19];
+const SCOL = ['#2b62d9', '#1f9a55', '#e0353a', '#7b3fbf', '#f08a24', '#00897b', '#c2185b', '#6d4c41'];
+const BLUE = [63, 111, 174], LIGHT = [128, 170, 226], GOLD = [214, 170, 50], GOLD2 = [236, 205, 120];
+function hex2rgb(h) { return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); }
+function hsl2rgb(Hh, S, L) { S /= 100; L /= 100; const a = S * Math.min(L, 1 - L);
+  const f = n => { const k = (n + Hh / 30) % 12; return Math.round(255 * (L - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); };
+  return [f(0), f(8), f(4)]; }
+function rgbOf(p) { const i = SMALL.indexOf(p); if (i >= 0) return hex2rgb(SCOL[i]);
+  return hsl2rgb(((PRIMES.indexOf(p) + 1) % 12 * 137.5) % 360, 32, 58); }
+const shade = (c, t) => c.map(v => Math.max(0, Math.min(255, Math.round(t <= 1 ? v * t : v + (255 - v) * (t - 1)))));
+const css = c => `rgb(${c[0]},${c[1]},${c[2]})`;
+
+// ---------- which entries show ----------
+const cen = (n, k) => k === Math.floor(n / 2) || k === Math.ceil(n / 2);
+function rowBase(n) { return st.rows === 'all' || (st.rows === 'upto' && n <= st.sel) || (st.rows === 'one' && n === st.sel); }
+const gone = n => (st.rows === 'upto' && n > st.sel) || (grow && n === grow.n);   // not built yet: never drawn
+function visible(n, k) {
+  if (!rowBase(n)) return false;
+  if (st.edge && k === 1 && isPrime(n)) return true;
+  if (st.pow2 && !isPow2(n)) return false;
+  if (st.central) return cen(n, k);
+  return !st.edge;
+}
+const sumRow = n => rowBase(n) && (!st.pow2 || isPow2(n));
+
+// ---------- heights ----------
+let Hmax = 1;
+// the scale fits row fitV (row N, or the slider's row when "fit row n" is on); hz is the shift-scroll height zoom
+let fitV = 14, hz = 1;
+const fitRow = () => Math.max(1, fitV);
+function linMax() { const m = Math.pow(2, fitRow()); return (st.sums || sp > 0) ? m : m * Math.sqrt(2 / (Math.PI * fitRow())); }
+function Hof(v) { if (v <= 0) return 0; const lin = v / linMax() * Hmax * hz, lg = Math.log(v) * logUnit(); return (1 - mix) * lin + mix * lg; }
+const logUnit = () => Hmax * hz / (fitRow() * Math.LN2);    // world height of 1 unit of ln
+
+// ---------- drawing ----------
+function resize() {
+  DPR = window.devicePixelRatio || 1;
+  const r = $('wrap').getBoundingClientRect(); W = r.width; H = r.height;
+  cv.width = W * DPR; cv.height = H * DPR; cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  kick();
+}
+const clamp01 = v => Math.max(0, Math.min(1, v));
+const ease = u => u * u * (3 - 2 * u);
+
+function draw() {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  const N = st.N;
+  Hmax = 0.55 * (N + 1);
+  const cx = 0, cy = N / 2, cz = Hmax / 3;
+  const dist = 1.8 * (N + 1) / zoom;
+  const ca = Math.cos(az), sa = Math.sin(az), ce = Math.cos(el), se = Math.sin(el);
+  const camX = cx + dist * ce * sa, camY = cy + dist * ce * ca, camZ = cz + dist * se;
+  const f = Math.min(W, H) * 1.25;
+  const P = (x, y, z) => {
+    const dx = x - cx, dy = y - cy, dz = z - cz;
+    const rx = dx * ca - dy * sa, fx = -(dx * ce * sa + dy * ce * ca + dz * se) + dist, ux = -dx * se * sa - dy * se * ca + dz * ce;
+    const s = f / fx; return [W / 2 + rx * s, H * 0.45 - ux * s];
+  };
+  const poly = (pts, fill, stroke, lw) => {
+    ctx.beginPath(); pts.forEach((p, i) => { const q = P(...p); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); });
+    ctx.closePath(); if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 1; ctx.stroke(); }
+  };
+  const W0 = 0.42;
+  const items = [];
+  const L = st.log;
+
+  // spread: a lane opens behind row sel (row sel and every later row step forward by G), and the split sum lies in it
+  const G = (sp > 0 && sumRow(st.sel) && !gone(st.sel)) ? ease(clamp01(sp * 1.6)) : 0;
+  const Yr = n => n + (n >= st.sel ? G : 0);
+  // regular bars
+  for (let n = 0; n <= N; n++) {
+    if (gone(n)) continue;
+    for (let k = 0; k <= n; k++) {
+      const vis = visible(n, k); if (!vis && st.fade <= 0.001) continue;
+      const C = ROWS[n][k], h = Hof(C);
+      let segs = [[0, h, BLUE]];
+      if (L && C > 1) {
+        const tot = Math.log(C); segs = []; let z = 0;
+        for (const p of factorBinom(n, k)) { const dz = Math.log(p) / tot * h; let col = rgbOf(p);
+          if (st.newp && p <= Math.max(k, n - k)) col = shade(col, 1.72);
+          segs.push([z, z + dz, col]); z += dz; }
+      }
+      const it = { pick: { kind: 'entry', n, k }, x: k - n / 2, y: Yr(n), w: W0, base: 0, h, segs, alpha: vis ? 1 : st.fade, label: vis ? String(C) : null, layer: 0,
+                   edge: L ? 'rgba(255,255,255,0.9)' : 'rgba(20,40,70,0.55)', hi: vis && n === st.sel && st.rows === 'all' };
+      if (vis && st.bounds && cen(n, k) && n > 0) { it.up = Hof(Math.pow(2, n)); it.lo = Hof(Math.pow(2, n) / (n + 1)); }
+      items.push(it);
+    }
+  }
+  // ln n ruler: a thin grey bar of height ln n standing just in front of every entry of row n
+  if (st.cap && L && mix > 0.99 && st.sel >= 2 && !gone(st.sel)) {
+    const n = st.sel, hr = Math.log(n) * logUnit();
+    for (let k = 0; k <= n; k++) items.push({ x: k - n / 2 + W0 - 0.08, y: Yr(n) + W0 + 0.16, w: 0.09, base: 0, h: hr, segs: [[0, hr, [150, 150, 150]]], alpha: 1, label: null, layer: 1, edge: 'rgba(60,60,60,0.6)' });
+  }
+  // row sums 2^n
+  if (st.sums || sp > 0) for (let n = 0; n <= N; n++) {
+    if (gone(n) || !sumRow(n)) continue;
+    if (sp > 0 && n === st.sel) continue;
+    const v = Math.pow(2, n), h = Hof(v);
+    let segs = [[0, h, GOLD]];
+    if (L && n > 0) { segs = []; for (let i = 0; i < n; i++) segs.push([i * h / n, (i + 1) * h / n, rgbOf(2)]); }
+    items.push({ pick: { kind: 'sum', n }, x: n / 2 + 1.5, y: Yr(n), w: W0, base: 0, h, segs, alpha: 1, label: String(v), layer: 0, edge: L ? 'rgba(255,255,255,0.9)' : 'rgba(90,60,0,0.5)' });
+  }
+  // spread: row sel's sum cut into n + 1 equal slabs, one per entry
+  if (sp > 0 && sumRow(st.sel) && !gone(st.sel)) {
+    const n = st.sel, avg = Math.pow(2, n) / (n + 1), hs = Hof(avg), xs = n / 2 + 1.5;
+    for (let i = 0; i <= n; i++) {
+      const e = ease(clamp01(sp * 1.6 - 0.6 * (n - i) / Math.max(1, n)));
+      const x = xs + (i - n / 2 - xs) * e, base = (L ? 0 : i * hs * (1 - e)) + 0.08 * Hmax * Math.sin(Math.PI * e);
+      // starts stacked as the sum bar at row n's place, ends in the lane (y = n), one equal piece behind each entry, labelled with the average
+      const done = e > 0.999, lab = avg >= 100 ? Math.round(avg).toLocaleString() : avg >= 10 ? avg.toFixed(1) : avg.toFixed(2);
+      if (!L) { items.push({ pick: { kind: 'piece', n }, x, y: n + G * (1 - e), w: W0, base, h: hs, segs: [[0, hs, GOLD2]], alpha: 1, label: done ? lab : null, layer: 0, edge: 'rgba(120,85,0,0.7)' }); continue; }
+      // ln mode: the piece is ln 2^n - ln(n + 1): n blocks of ln 2 cut at hs (solid), and the stack of n + 1 (its prime colours) ghosted above, the part taken off
+      const H2 = Hof(Math.pow(2, n)), b2 = H2 / Math.max(1, n), solid = [];
+      for (let j = 0; j < n; j++) { const a = j * b2, b = Math.min((j + 1) * b2, hs); if (b > a) solid.push([a, b, rgbOf(2)]); }
+      const ghost = []; let z = 0; for (const [q, cnt] of factorInt(n + 1)) for (let c = 0; c < cnt; c++) { const dz = Math.log(q) * logUnit(); ghost.push([z, z + dz, rgbOf(q)]); z += dz; }
+      items.push({ pick: { kind: 'piece', n }, x, y: n + G * (1 - e), w: W0, base, h: hs, segs: solid, alpha: 1, label: null, layer: 0, edge: 'rgba(255,255,255,0.9)' });
+      items.push({ pick: { kind: 'piece', n }, x, y: n + G * (1 - e), w: W0, base: base + hs, h: z, segs: ghost, alpha: 0.28, label: done ? `\u2212 ln ${n + 1}` : null, layer: 1, edge: 'rgba(60,60,60,0.5)' });
+    }
+  }
+  // building row n: copies of row n - 1 slide down, shifted half a step each way; the right-shifted copy lands on top
+  if (grow) {
+    const n = grow.n, u = grow.u;
+    const pz = ease(clamp01((u - 0.4) / 0.25)), p1 = ease(clamp01(u / 0.4)), p2 = ease(clamp01((u - 0.5) / 0.5));
+    const off = 0.5 * p1 + 0.5 * p2;
+    for (let j = 0; j <= n - 1; j++) {
+      const v = ROWS[n - 1][j], h = Hof(v), x0 = j - (n - 1) / 2;
+      const vis = visible(n, j) || visible(n, j + 1);
+      const a = vis ? 1 : st.fade;
+      if (!vis && st.fade <= 0.001) continue;
+      items.push({ x: x0 - 0.5 * off, y: n - 1 + off, w: W0, base: 0, h, segs: [[0, h, BLUE]], alpha: a, label: String(v), layer: 0, edge: 'rgba(20,40,70,0.55)' });
+      const hb = j + 1 <= n - 1 ? Hof(ROWS[n - 1][j + 1]) : 0;
+      items.push({ x: x0 + 0.5 * off, y: n - 1 + off, w: W0, base: hb * pz, h, segs: [[0, h, LIGHT]], alpha: a, label: String(v), layer: 0, edge: 'rgba(20,40,70,0.55)' });
+    }
+    if ((st.sums) && sumRow(n)) {
+      const v = Math.pow(2, n - 1), h = Hof(v), x0 = (n - 1) / 2 + 1.5;
+      items.push({ x: x0 + 0.5 * off, y: n - 1 + off, w: W0, base: 0, h, segs: [[0, h, GOLD]], alpha: 1, label: String(v), layer: 0, edge: 'rgba(90,60,0,0.5)' });
+      items.push({ x: x0 + 0.5 * off, y: n - 1 + off, w: W0, base: h * pz, h, segs: [[0, h, GOLD2]], alpha: 1, label: String(v), layer: 0, edge: 'rgba(90,60,0,0.5)' });
+    }
+  }
+  // theta tower: primes in (2^(j-1), 2^j], each group level with its bound slab 2^j ln 2
+  let towerTxt = '';
+  if (st.tower && L && mix > 0.99) {
+    const m = Math.floor(Math.log2(Math.max(1, st.sel)));
+    const U = logUnit(), xT = N / 2 + 3.2, yT = N;
+    let B = 0, theta = 0;
+    for (let j = 1; j <= m; j++) {
+      const hs = Math.pow(2, j) * Math.LN2 * U, segs = [];
+      for (let i = 0; i < Math.pow(2, j); i++) segs.push([i * Math.LN2 * U, (i + 1) * Math.LN2 * U, shade(rgbOf(2), j % 2 ? 1 : 1.35)]);
+      items.push({ x: xT + 1, y: yT, w: W0, base: B, h: hs, segs, alpha: 1, label: null, layer: 0, edge: 'rgba(255,255,255,0.6)' });
+      const ps = PRIMES.filter(p => p > Math.pow(2, j - 1) && p <= Math.pow(2, j)), gsegs = []; let z = 0;
+      for (const p of ps) { const dz = Math.log(p) * U; gsegs.push([z, z + dz, rgbOf(p)]); z += dz; theta += Math.log(p); }
+      if (z > 0) items.push({ x: xT, y: yT, w: W0, base: B, h: z, segs: gsegs, alpha: 1, label: null, layer: 0, edge: 'rgba(255,255,255,0.9)' });
+      B += hs;
+    }
+    if (m >= 1) towerTxt = ` &nbsp;|&nbsp; θ(${Math.pow(2, m)}) = ${theta.toFixed(2)} ≤ (2<sup>${m + 1}</sup> − 2) ln 2 = ${((Math.pow(2, m + 1) - 2) * Math.LN2).toFixed(2)}`;
+  }
+
+  items.sort((a, b) => Math.abs(a.y - b.y) > 1e-6 ? Math.abs(b.y - camY) - Math.abs(a.y - camY)
+    : Math.abs(a.x - b.x) > 1e-6 ? Math.abs(b.x - camX) - Math.abs(a.x - camX)
+    : a.layer !== b.layer ? a.layer - b.layer : (camZ > a.base ? a.base - b.base : b.base - a.base));
+
+  // floor
+  ctx.globalAlpha = 1;
+  poly([[-0.5 - W0, -0.5, 0], [0.5 + W0, -0.5, 0], [N / 2 + 0.5 + W0, N + 0.5 + G, 0], [-N / 2 - 0.5 - W0, N + 0.5 + G, 0]], '#efeee8', '#d8d8d0');
+
+  HITS = [];
+  for (const it of items) {
+    if (it.alpha <= 0.001) continue;   // others slider at 0: not drawn at all
+    ctx.globalAlpha = it.alpha;
+    const x0 = it.x - it.w, x1 = it.x + it.w, y0 = it.y - it.w, y1 = it.y + it.w, b = it.base, top = b + it.h;
+    if (it.pick && it.alpha > 0.3) { const pts = []; for (const xx of [x0, x1]) for (const yy of [y0, y1]) for (const zz of [b, top]) pts.push(P(xx, yy, zz)); HITS.push([hull(pts), it.pick]); }
+    for (const [za0, zb0, col] of it.segs) {
+      const za = b + za0, zb = b + zb0, dark = css(shade(col, 0.72)), mid = css(shade(col, 0.86));
+      if (camY > y1) poly([[x0, y1, za], [x1, y1, za], [x1, y1, zb], [x0, y1, zb]], mid, it.edge);
+      if (camY < y0) poly([[x0, y0, za], [x1, y0, za], [x1, y0, zb], [x0, y0, zb]], mid, it.edge);
+      if (camX > x1) poly([[x1, y0, za], [x1, y1, za], [x1, y1, zb], [x1, y0, zb]], dark, it.edge);
+      if (camX < x0) poly([[x0, y0, za], [x0, y1, za], [x0, y1, zb], [x0, y0, zb]], dark, it.edge);
+    }
+    if (camZ > top) {
+      const tc = it.h > 1e-6 ? css(shade(it.segs[it.segs.length - 1][2], 1.25)) : '#dfe6f0';
+      poly([[x0, y0, top], [x1, y0, top], [x1, y1, top], [x0, y1, top]], tc, it.hi ? '#d08a00' : 'rgba(20,40,70,0.55)', it.hi ? 3 : 1);
+    }
+    ctx.globalAlpha = 1;
+    // lower bound: a band painted round the bar; upper bound: a lid with dashed corner posts
+    if (it.lo !== undefined) {
+      const z = it.lo, c = '#e06a00';
+      ctx.lineWidth = 3; ctx.strokeStyle = c;
+      const seg = (a, bb) => { const p = P(...a), q = P(...bb); ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); };
+      const e = 0.03;
+      if (camY > y1) seg([x0 - e, y1 + e, z], [x1 + e, y1 + e, z]);
+      if (camY < y0) seg([x0 - e, y0 - e, z], [x1 + e, y0 - e, z]);
+      if (camX > x1) seg([x1 + e, y0 - e, z], [x1 + e, y1 + e, z]);
+      if (camX < x0) seg([x0 - e, y0 - e, z], [x0 - e, y1 + e, z]);
+      if (z >= top - 1e-6) poly([[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]], null, c, 3);
+    }
+    if (it.up !== undefined) {
+      const z = it.up;
+      ctx.setLineDash([5, 4]); ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(40,40,40,0.7)';
+      for (const [px, py] of [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]) { const p = P(px, py, top), q = P(px, py, z); ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); }
+      ctx.setLineDash([]);
+      poly([[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]], 'rgba(40,40,40,0.08)', 'rgba(30,30,30,0.85)', 2);
+    }
+    if (it.label && camZ > top) {
+      const c = P(it.x, it.y, top), e1 = P(x0, it.y, top), e2 = P(x1, it.y, top);
+      const span = Math.hypot(e2[0] - e1[0], e2[1] - e1[1]);
+      ctx.font = '100px -apple-system, Helvetica, sans-serif';
+      const tw = ctx.measureText(it.label).width / 100;
+      const fs = Math.min(0.85 * span / tw, 0.55 * span, 40);
+      if (fs >= 5) { ctx.globalAlpha = it.alpha; ctx.font = `600 ${fs}px -apple-system, Helvetica, sans-serif`; ctx.fillStyle = '#10223a';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(it.label, c[0], c[1]); ctx.globalAlpha = 1; }
+    }
+  }
+
+  // readout for row n
+  function lnExtra(n, kc) {
+    let t = '';
+    if (st.newp) { const m = Math.max(kc, n - kc), ps = PRIMES.filter(p => p > m && p <= n); t += ` &nbsp;·&nbsp; primes in (${m}, ${n}]: ${ps.length ? ps.join(', ') : 'none'}` + (ps.length ? `, each block &ge; ln ${m + 1} = ${Math.log(m + 1).toFixed(2)}` : ''); }
+    if (st.cap) t += ` &nbsp;·&nbsp; ruler ln ${n} = ${Math.log(n).toFixed(2)}`;
+    return t;
+  }
+  const n = st.sel, kc = Math.floor(n / 2), C = ROWS[n][kc], S = Math.pow(2, n);
+  const fmt = v => v.toLocaleString('en-US', { maximumFractionDigits: 1 });
+  $('ro').innerHTML = !L
+    ? `row ${n}: &nbsp;sum 2<sup>${n}</sup> = ${fmt(S)} &nbsp;·&nbsp; split ${n + 1} ways: ${fmt(S / (n + 1))} &nbsp;·&nbsp; central C(${n}, ${kc}) = ${fmt(C)}`
+    : `row ${n}: &nbsp;${n} ln 2 = ${(n * Math.LN2).toFixed(2)} &nbsp;·&nbsp; minus ln ${n + 1}: ${(n * Math.LN2 - Math.log(n + 1)).toFixed(2)} &nbsp;·&nbsp; ln C(${n}, ${kc}) = ${Math.log(C).toFixed(2)}` + lnExtra(n, kc) + towerTxt;
+}
+
+// ---------- animation ----------
+const tweens = {};
+let raf = 0;
+function kick() { if (!raf) raf = requestAnimationFrame(frame); }
+function tween(name, from, to, ms, set, done) { tweens[name] = { from, to, t0: performance.now(), ms, set, done }; kick(); }
+function frame(t) {
+  raf = 0; let more = false;
+  for (const k in tweens) { const w = tweens[k], u = clamp01((performance.now() - w.t0) / w.ms);
+    w.set(w.from + (w.to - w.from) * ease(u), u);
+    if (u < 1) more = true; else { delete tweens[k]; if (w.done) w.done(); } }
+  draw(); if (more) kick();
+}
+
+// ---------- click an object: a menu of what you can do with it ----------
+let HITS = [];
+function hull(P0) { const p = P0.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]), cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo = [], up = []; for (const q of p) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+  for (const q of p.slice().reverse()) { while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
+  return lo.slice(0, -1).concat(up.slice(0, -1)); }
+function inHull(h, x, y) { let s = 0; for (let i = 0; i < h.length; i++) { const a = h[i], b = h[(i + 1) % h.length], c = (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]); if (c !== 0) { if (s && Math.sign(c) !== s) return false; s = Math.sign(c); } } return true; }
+function pickAt(x, y) { for (let i = HITS.length - 1; i >= 0; i--) if (inHull(HITS[i][0], x, y)) return HITS[i][1]; return null; }
+function closeMenu() { $('objm').classList.remove('open'); }
+function openMenu(pk, x, y) {
+  const m = $('objm'), n = pk.n, acts = [];
+  if (pk.kind === 'sum') {
+    acts.push([`spread 2<sup>${n}</sup> over row ${n}`, () => { if (st.spread && st.sel !== n) { st.spread = false; delete tweens.sp; sp = 0; } setRow(n); setSum('spread'); }]);
+    acts.push([`select row ${n}`, () => setRow(n)]);
+    acts.push(['hide the row sums', () => setSum('off')]);
+  } else if (pk.kind === 'piece') {
+    acts.push([`put row ${n}'s pieces back into one bar`, () => setSum('sums')]);
+  } else {
+    acts.push([`select row ${n}`, () => setRow(n)]);
+    acts.push([`spread 2<sup>${n}</sup> over row ${n}`, () => { if (st.spread && st.sel !== n) { st.spread = false; delete tweens.sp; sp = 0; } setRow(n); setSum('spread'); }]);
+  }
+  const title = pk.kind === 'sum' ? `row sum 2<sup>${n}</sup> = ${Math.pow(2, n).toLocaleString()}` : pk.kind === 'piece' ? `2<sup>${n}</sup>/(${n} + 1) = ${(Math.pow(2, n) / (n + 1)).toFixed(2)}` : `C(${n}, ${pk.k}) = ${ROWS[n][pk.k].toLocaleString()}`;
+  m.innerHTML = `<div class="t">${title}</div>`;
+  for (const [lab, fn] of acts) { const b = document.createElement('button'); b.innerHTML = lab; b.onclick = ev => { ev.stopPropagation(); closeMenu(); fn(); }; m.appendChild(b); }
+  m.style.left = Math.min(x + 12, W - 260) + 'px'; m.style.top = Math.min(y + 12, H - 40 - 40 * acts.length) + 'px'; m.classList.add('open');
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
+
+// ---------- controls ----------
+function sync() {
+  $('bLin').classList.toggle('on', !st.log); $('bLog').classList.toggle('on', st.log);
+  $('fadeS').value = Math.round(st.fade * 100); $('fadeV').textContent = Math.round(st.fade * 100) + '%';
+  const rv = st.pow2 ? 'pow2' : st.rows; for (const b of $('sRows').children) b.classList.toggle('on', b.dataset.v === rv);
+  for (const b of $('sEnt').children) b.classList.toggle('on', b.dataset.v === st.ent);
+  $('bTow').classList.toggle('on', st.tower); $('bTow').disabled = !st.log;
+  $('bNew').classList.toggle('on', st.newp); $('bNew').disabled = !st.log;
+  $('bCap').classList.toggle('on', st.cap); $('bCap').disabled = !st.log;
+  const v2 = st.spread ? 'spread' : st.sums ? 'sums' : 'off'; for (const b of $('s2n').children) b.classList.toggle('on', b.dataset.v === v2);
+  $('bBnd').classList.toggle('on', st.bounds);
+  $('sl').max = st.N; $('sl').value = st.sel; $('rowv').textContent = st.sel;
+  $('bPrev').disabled = st.sel <= 0; $('bNext').disabled = st.sel >= st.N; $('bNp').disabled = st.N >= 50; $('bNm').disabled = st.N <= 1;
+  if (document.activeElement !== $('inN')) $('inN').value = st.N; 
+  const target = st.fit === 'row' ? st.sel : st.N;
+  fitV = target;   // rescale instantly: a growing animation here explains nothing (Eric, Dec 15)
+  kick();
+}
+function setLog(on) { if (st.log === on) return; st.log = on; if (on) finishGrow(); tween('mix', mix, on ? 1 : 0, 650, v => mix = v); sync(); }
+$('bLin').onclick = () => setLog(false);
+$('bLog').onclick = () => setLog(true);
+$('sRows').onclick = e => { const b = e.target.closest('button'); if (!b) return; finishGrow(); st.pow2 = b.dataset.v === 'pow2'; st.rows = st.pow2 ? 'all' : b.dataset.v; sync(); };
+$('sEnt').onclick = e => { const b = e.target.closest('button'); if (!b) return; st.ent = b.dataset.v; st.central = st.ent === 'central'; st.edge = st.ent === 'edge'; sync(); };
+$('bTow').onclick = () => { st.tower = !st.tower; sync(); };
+$('fadeS').addEventListener('input', e => { st.fade = +e.target.value / 100; sync(); });
+$('s2n').onclick = e => { const b = e.target.closest('button'); if (b) setSum(b.dataset.v); };
+function setSum(v) {
+  const spread = v === 'spread';
+  st.sums = v !== 'off';
+  if (spread !== st.spread) { st.spread = spread; tween('sp', sp, spread ? 1 : 0, 1800, x => sp = x); }
+  sync(); }
+$('bBnd').onclick = () => { st.bounds = !st.bounds; sync(); };
+function finishGrow() { if (tweens.grow) { delete tweens.grow; grow = null; } }
+function setRow(n, animate) {
+  finishGrow();
+  n = Math.max(0, Math.min(st.N, n));
+  const from = st.sel; st.sel = n;
+  if (animate && n === from + 1 && n >= 1 && st.rows !== 'all' && !st.log) {
+    grow = { n, u: 0 };
+    tween('grow', 0, 1, 1700, (v, u) => grow && (grow.u = u), () => { grow = null; });
+  }
+  sync();
+}
+$('bPrev').onclick = () => setRow(st.sel - 1);
+$('bNext').onclick = () => setRow(st.sel + 1, true);
+$('sl').oninput = e => setRow(+e.target.value);
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' && e.target.type !== 'range' && e.target.type !== 'radio' && e.target.type !== 'checkbox') return;
+  if (e.key === 'ArrowRight') { e.preventDefault(); setRow(st.sel + 1, true); }
+  if (e.key === 'ArrowLeft') { e.preventDefault(); setRow(st.sel - 1); }
+});
+function setN(v) { if (!(v >= 1 && v <= 50) || v === st.N) return; const atEnd = st.sel === st.N; finishGrow(); st.N = v; buildRows(); st.sel = atEnd ? v : Math.min(st.sel, v); sync(); }
+$('inN').onkeydown = e => { if (e.key === 'Enter') { setN(parseInt($('inN').value, 10)); $('inN').blur(); } e.stopPropagation(); };
+$('inN').onchange = () => { setN(parseInt($('inN').value, 10)); sync(); };
+$('inN').onfocus = e => e.target.select();
+// + grows the triangle by one row, built from the row before (the only creation animation, Eric Dec 15); - removes the last row
+$('bNp').onclick = () => { if (st.N >= 50) return; finishGrow(); const follow = st.sel === st.N; st.N++; buildRows(); if (follow) st.sel = st.N;
+  if (!st.log && !(st.rows === 'upto' && st.sel < st.N)) { grow = { n: st.N, u: 0 }; tween('grow', 0, 1, 1700, (v, u) => grow && (grow.u = u), () => { grow = null; }); }
+  sync(); };
+$('bNm').onclick = () => { if (st.N <= 1) return; finishGrow(); st.N--; buildRows(); st.sel = Math.min(st.sel, st.N); sync(); };
+for (const [b, p] of [['bView', 'popV'], ['bHelp', 'popH']]) $(b).onclick = e => { e.stopPropagation(); const o = $(p).classList.contains('open'); $('popV').classList.remove('open'); $('popH').classList.remove('open'); if (!o) $(p).classList.add('open'); };
+document.addEventListener('click', e => { if (!e.target.closest('.pop')) { $('popV').classList.remove('open'); $('popH').classList.remove('open'); } });
+document.querySelectorAll('input[name=fit]').forEach(r => r.onchange = () => { st.fit = r.value; sync(); });
+$('bNew').onclick = () => { st.newp = !st.newp; sync(); };
+$('bCap').onclick = () => { st.cap = !st.cap; sync(); };
+$('bTop').onclick = () => { const a0 = az, e0 = el; tween('cam', 0, 1, 650, s => { az = a0 * (1 - s); el = e0 + (1.5599 - e0) * s; }); };
+$('b3d').onclick = () => { const a0 = az, e0 = el; tween('cam', 0, 1, 650, s => { az = a0 + (-0.35 - a0) * s; el = e0 + (0.62 - e0) * s; }); };
+
+let dragging = null;
+cv.addEventListener('pointerdown', e => { closeMenu(); dragging = { x: e.clientX, y: e.clientY, az, el }; cv.classList.add('drag'); cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointermove', e => {
+  if (!dragging) return;
+  az = dragging.az - (e.clientX - dragging.x) * 0.006;
+  el = Math.max(0.02, Math.min(1.5599, dragging.el + (e.clientY - dragging.y) * 0.006));
+  kick();
+});
+cv.addEventListener('dblclick', () => { hz = 1; zoom = 1; kick(); });
+cv.addEventListener('pointerup', e => { const d = dragging; dragging = null; cv.classList.remove('drag');
+  if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4) { const pk = pickAt(e.offsetX, e.offsetY); if (pk) openMenu(pk, e.offsetX, e.offsetY); } });
+cv.addEventListener('wheel', e => { e.preventDefault();
+  if (e.shiftKey) { hz = Math.max(0.05, Math.min(60, hz * Math.exp(-(e.deltaY || e.deltaX) * 0.002))); kick(); return; }
+  zoom = Math.max(0.3, Math.min(6, zoom * Math.exp(-e.deltaY * 0.0015))); kick(); }, { passive: false });
+new ResizeObserver(resize).observe($('wrap'));
+buildRows(); fitV = st.N; sync(); resize();
+// test hook (screenshots): #t={json state}&az=..&el=..&g=u  (g: freeze a build of row sel at fraction u)
+if (/[#&]t=/.test(location.hash)) { const q = Object.fromEntries(location.hash.slice(1).split('&').map(s => s.split('=')));
+  Object.assign(st, JSON.parse(decodeURIComponent(q.t))); st.ent = st.central ? 'central' : st.edge ? 'edge' : st.ent; buildRows(); if (st.log) mix = 1; if (st.spread) sp = q.sp ? +q.sp : 1;
+  if (q.az) az = +q.az; if (q.el) el = +q.el; if (q.g) grow = { n: st.sel, u: +q.g }; fitV = st.fit === 'row' ? st.sel : st.N; if (q.hz) hz = +q.hz; sync(); }
+</script>
+</body>
+</html>
