@@ -27,5 +27,6 @@ from .stack import Blocker, CryptoStack
 # stay in their module (cp.group_dlog.dlog_rho), since dlog_rho and friends
 # already name the versions mod p.
 from .groups import Element, Group, Zn, ZpStar
-from .spaces import Bytes, Pair, Space
-from . import discrete_log, factoring, group_dlog, group_protocols, groups, spaces, speedups
+from .spaces import Bytes, IntVectors, Pair, Space
+from .lattice import GGHCipher, babai_round, hadamard_ratio
+from . import discrete_log, factoring, group_dlog, group_protocols, groups, lattice, spaces, speedups

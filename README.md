@@ -88,6 +88,18 @@ True
 
 The same ciphers take any group. `Zn(n)` is the numbers mod n under addition, where ElGamal is easy to break.
 
+### Lattices: the GGH cipher
+
+```python
+>>> ggh = cp.GGHCipher(8)                 # messages: 8 entries, each 0..15
+>>> W, private = ggh.make_keys()          # public basis W; private (V, U^-1)
+>>> cp.hadamard_ratio(private[0]) > 0.9 > cp.hadamard_ratio(W)
+True
+>>> stack = cp.CryptoStack(cp.TextEncoder(), ggh)
+>>> stack.receive(stack.send("Meet at noon.", W), private)
+'Meet at noon.'
+```
+
 ### Breaking things
 
 ```python
