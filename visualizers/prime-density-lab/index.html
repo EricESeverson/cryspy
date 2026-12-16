@@ -1,0 +1,1352 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prime Density v23</title>
+<script>
+// The inset title links to zeta in the Phase Portrait Lab (live share link, Dec 1 'zeta three ways' scene).
+const ZETA_LAB_URL = 'https://eric-severson.netlify.app/cryptography/zeta-lab/#z=rRfZctNI8FdS4sV2fMyh0eG3mCPsFjjBTsEDEEqxx7GILAlJToJTedn9Jz6Dj9gv2e4eSZYDDsXWJlVyd09P39PTc2ddW0O_ay2SbLWOAmto5etViw-uzjfdqy7vxm2ra6VBFqxya3hnAcN73mV99bFrXQDcq5AZIAB1exyQueECKAZIMQI3nxggooQ5svQdobgUrpSO4Er4khbHuIR77kvNp1EQa9ROIqyNVQoACFlWQZrqeb1eZGsN5DAuJkF8SfvQCtZVrJIuupKkz5IoycivP0HaE0Z_IP0pYouFLwkzWrerY8S8QM008ZIlT9TsQhA-NXsZWywAOzNrDq6hrUlWZEFYoM4GepIGs7D4aohbd75_a23atUNAf8h3Bk7uSnod5FeGckPOgXr0oAFnOohSw4Lgsyy4MVhy8XkKUoBrkWltEeEkm2vY996aDzEKkNnhhw8bXQRoGGJxg_ZJVNQSlwZfDMNYEn1aMYzpO6rQSQUcV8C7CjitgDcIfDRG14mdUGI5o2ziyrTQpXPXua5ic5mFFM8E6mARRLnuWjnxcViNwlWdD1iHYjVl8UdsIt-1IF7LAFEOQU_mURjrvFqDlVzvUIBjBDRrKECLnhVUYFyUUk_WRW0DySUCCM6Xyc0x2WnEIH50uxWL-KvgQkdb1XAo3oYaswfFXuZwTT4DlMdBWmuah_kM9r2H8GEsShCpD8KSRpD-EJNK55mOYwbVD0HJONlZLA1aLAF3-sKT3FOSudz1leeAUxlqkmBAmlyh-R55PqFD8uKFM1LPLUNhDylnRHnu4X9J-WHX0UPCtLHn3ri316fANCxqUeu6F12TpwKb1WkAxc4lQjpLDZhBDuskfFkHma6wmY6iV8nsqtZU2dd0YdQwGOzDQxqV8ccUTfUXCifCE10lqTrNU6BWyTLntOlYkSTgWryOorK4UJU7euZ5R-b0guW0G_XqvDAd1_Ol79u2YB5nnm9D-3ZspRzXVa6nfClsidr0AndC5wxWGhstHf48g6qwBEZyXSSlHffdmqvZGgzvT-6Sn2-N6y2K_UJ-1WYMewtVtHq8fd66OuTthq6DwwOix4OW6LRiWDzftNuDFu-Jc_gA_CtFsqkIO1Jn2sJ-RKJ5DyntzqSFnWm_rOn-eIzBPBA1NuYMWhuDczR4DMYCXLbIn4se13L5_qCNmvo34D7Kbm0gHO2D3sGmQyB-BVjgCmZWJTm5s9ohMn5t4JRM2CWv-lFSk7dDLPh1MPqC-Q4rd7qPa2nu7BA7fj2QYrs-Y9wpxfiPhH_SdF-cbzppeE6B7uRh3ErDzmYASo8pA5Be_Nkr67gpS9-mLbRb4f4oJsMgDOb38ID1fQ5HDXqjFCanEHhaRC5AJVhP-LlsVww1SWGh_kZc9tv8rmkzKjlEw3uQu1amYe2Qg_2P7D_dOWy0pScH4jC4yEsBEgUM0MmwE64eq9c3P5HFB6q3lQXYo7KgNQWzIrxGaWY6wtaWmdk0S24aZOiTDt5CMBXM6eZK4nqUShMYnB5pcPsa076zh3Zdw1WMQ8KdNbuFy78vlMclZN9h3MXrEXo0DG491rehBXse9F9X2ZIrWMhnQQQyWZ9xXzpcCO4L-Nq-vDdyaUgwglkfZDkgwHal7bkO92rB0ufCZzZ3lQIevLu2gpntC6YUx2taOsrHCSGNwgIXbeEBxfccm0tmS4VLy3qq2L1KaRAvsSz4Wg8jSxQEO4ONNbT7gnNfKXDUtX3fhdjrCNfx5mElFf4gPZskWeEGsJWGzsbAUmAQOYgsguwSRzkcR0AFXtkXyW3NGjVv4JRy3UcfZng54tWLf1Y9G_2-Oz3Z9xX2G9fjAt4QTBp_IOKOdCButnQVvQ341iGfOa6jXFd4ts853-OeDfXhCQ8iL-AOVv-bs-DtUoeXy3IAXsJMqssR19C3DweDH-Eo2iSYUdQ8EqLHaqEcjAq9qmCytwxjlFzWG65zOoYUUig65TKPioFix-2qSGzHlxJCamrE96uYQhZcbvsMAg7V7Qr3sZT-V6scUZmhxFYxU_f0WIyLZJ29TPD8320J4-R1UL45IKr68jQolg30ZTgv-W_CeH62s_Uog55VJmaRRPDWyk2sJf4UYYGnF9AcZBx8__bPX3-boTKCsVDXT4VlOJ_rKgT3taiTBQopH11Dq3qDjRvwaHdpsose76LvdtHTXfTNFqUGm0Ju8h1np8XXaDdy29BQpN6GmwfZNB3dPLk5dnOalbGagXwRrfGVuqL3jInEYp4UNZJtI7QIV5c1PFtn13WJfIaJbLd48hodl63eoup5CQfWNo_DEWqG42Y_O5Jw3MxzBrXhCVRP1VMMQXWxwCB5kOssBMH3_wI';
+const LINKC = '#2a6fdb';
+try{if(localStorage.getItem('handout-motif')==='hd')document.documentElement.dataset.motif='hd';}catch(e){}</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/dreampulse/computer-modern-web-font@master/font/Serif/cmun-serif.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/dreampulse/computer-modern-web-font@master/font/Typewriter/cmun-typewriter.css">
+<style>
+:root {
+  --bg: #FFFFFF; --panel: #F3F3F8; --box-line: #C7C6DC; --box-rule: #B9B8D3;
+  --line: #DCDBEA; --ink: #1C1B2E; --dim: #55546E; --accent: #3B397B; --tint: #E3E3F0; --err: #A3322A; --hi: #F2C14E;
+  --c1: #2a78d6; --c2: #eb6834; --c3: #2e9e6a; --c4: #9b4fc2; --win: #F7E3A1; --gone: #A3322A; --cross: #D6D5E3;
+  --prime: #1E1E26; --comp: #FFFFFF; --open: #DCE6F4; --unit: #F4E7B8; --now: #E8590C; --ring: #E0A100;
+  --serif: "Computer Modern Serif", "Latin Modern Roman", Georgia, serif;
+  --mono: "Computer Modern Serif", "Latin Modern Roman", Georgia, serif;
+}
+:root[data-motif="hd"] {
+  --bg: #17171F; --panel: #121219; --box-line: #3A3956; --box-rule: #44436A;
+  --line: #2C2B40; --ink: #E9E8F3; --dim: #A7A6C0; --accent: #A6A3EE; --tint: #2C2B45; --err: #FF8F80; --hi: #D9A62B;
+  --c1: #3987e5; --c2: #e0713f; --c3: #3fb37c; --c4: #b77ae0; --win: #4A3F1C; --gone: #FF8F80; --cross: #2E2D42;
+  --prime: #F2F2F6; --comp: #1C1C24; --open: #2E3B54; --unit: #5A4F2A; --now: #FF7A2E; --ring: #F2C14E;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--ink); font: calc(18px * var(--k, 1))/1.4 var(--serif); }
+#wrap { display: flex; flex-direction: column; height: 100%; }
+#bar { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; padding: 8px 14px;
+  background: var(--panel); border-bottom: 1px solid var(--box-line); position: relative; }
+.grp { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.nm { color: var(--dim); }
+.sep { width: 1px; align-self: stretch; background: var(--box-line); }
+button { font: inherit; font-size: .9em; padding: 3px 10px; border: 1px solid var(--box-line); background: var(--bg);
+  color: var(--ink); border-radius: 6px; cursor: pointer; }
+button:hover { background: var(--tint); color: var(--accent); }
+button.on { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+.seg { display: inline-flex; }
+.seg button { border-radius: 0; margin-left: -1px; }
+.seg button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
+.seg button:last-child { border-radius: 0 6px 6px 0; }
+input[type=text] { font: 1em var(--mono); width: 5.5em; padding: 3px 6px; border: 1px solid var(--box-line);
+  border-radius: 5px; background: var(--bg); color: var(--ink); }
+input[type=range] { width: 220px; accent-color: var(--accent); }
+.cnt { font-family: var(--mono); }
+.right { margin-left: auto; display: flex; gap: 8px; }
+.tab-only { display: none; }
+body[data-tab="sieve"] .t-sieve, body[data-tab="primes"] .t-primes, body[data-tab="waves"] .t-waves { display: flex; }
+body[data-tab="waves"] #v-waves { display: flex; }
+#zm, #zp { font-size: 1.1em; padding: 2px 14px; }
+#zK { min-width: 5.2em; text-align: center; font-size: 1.1em; }
+.cap { padding: 3px 14px; color: var(--dim); font-size: .92em; border-bottom: 1px solid var(--line); }
+.cap[hidden] { display: none; }
+body[data-tab="sieve"] #plotPanel { display: none; }
+body[data-tab="primes"] #v-sieve { display: flex; }
+.view { display: none; flex: 1; min-height: 0; flex-direction: column; }
+body[data-tab="sieve"] #v-sieve { display: flex; }
+.row2 { flex: 1; min-height: 0; display: flex; flex-direction: row; }
+.panel { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; border-bottom: 1px solid var(--line); position: relative; }
+.row2 .panel { border-bottom: 0; border-right: 1px solid var(--line); }
+.panel h2 { margin: 0; padding: 4px 14px 0; font-size: 1.05em; font-weight: 700; }
+.fig { flex: 1; position: relative; min-height: 0; }
+.fig svg, .fig canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.fig canvas.grab { cursor: grab; touch-action: none; }
+.fig canvas.grab:active { cursor: grabbing; }
+.fig text { font-family: var(--mono); }
+.ovl { position: absolute; top: 6px; right: 8px; display: flex; gap: 4px; z-index: 2; }
+.ovl button { padding: 1px 9px; opacity: .85; }
+.cmp { gap: 6px; align-items: center; }
+.cmp .nm { margin-right: 2px; }
+.cmp button i { display: inline-block; width: 18px; height: 0; border-top: 2.5px dashed; vertical-align: middle; margin-right: 5px; }
+.cmp button.on i { border-top-color: var(--bg) !important; }
+.readout { padding: 5px 14px; font: calc(17px * var(--k, 1))/1.45 var(--mono); border-top: 1px solid var(--line); background: var(--bg); min-height: 2.1em; }
+#roA { font-size: calc(24px * var(--k, 1)); line-height: 1.5; height: 1.9em; min-height: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.readout sup { line-height: 0; }
+.readout b { color: var(--accent); }
+.pop { position: absolute; right: 14px; top: 100%; z-index: 10; background: var(--bg); border: 1px solid var(--box-line);
+  border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,.18); padding: 12px 16px; max-width: min(640px, 92vw);
+  max-height: 75vh; overflow: auto; }
+.pop[hidden] { display: none; }
+.pop h3 { margin: .2em 0 .4em; font-size: 1.05em; }
+.pop .row { display: flex; gap: 8px; align-items: center; margin: 6px 0; flex-wrap: wrap; }
+.pop p { margin: .45em 0; }
+.pop .sec { display: none; }
+body[data-tab="sieve"] .pop .s-sieve, body[data-tab="primes"] .pop .s-primes, body[data-tab="waves"] .pop .s-waves, .pop .s-all { display: block; }
+@media (max-width: 900px) { .row2 { flex-direction: column; } .row2 .panel { border-right: 0; border-bottom: 1px solid var(--line); } }
+html.embed #tabs, html.embed #tabs + .sep, html.embed #ver { display: none !important; }
+</style>
+</head>
+<body data-tab="sieve">
+<script>if (/[#&]embed=1/.test(location.hash)) document.documentElement.classList.add('embed');</script>
+<div id="wrap">
+  <div id="bar">
+    <div class="seg" id="tabs">
+      <button data-t="sieve">Sieve</button><button data-t="primes">Primes</button><button data-t="waves">Waves</button>
+    </div>
+    <div class="sep"></div>
+
+    <!-- Sieve controls -->
+    <div class="grp tab-only t-sieve t-primes">
+      <span class="nm">up to</span>
+      <span class="seg" id="nsz"><button data-n="100">100</button><button data-n="1000">10<sup>3</sup></button><button data-n="10000">10<sup>4</sup></button><button data-n="100000">10<sup>5</sup></button><button data-n="1000000">10<sup>6</sup></button><button data-n="10000000">10<sup>7</sup></button></span>
+      <span class="nm">row</span><input type="range" id="colsR" min="0" max="1000" style="width:150px"><input type="text" id="cols" inputmode="numeric" style="width:4.2em">
+    </div>
+    <div class="grp tab-only t-sieve">
+      <button id="aPlay" style="width:4.6em">play</button><span class="nm">sieve</span><input type="range" id="aSl" min="0" max="1000" style="width:260px">
+    </div>
+    <div class="grp tab-only t-primes">
+      <button id="winB" title="a window that slides along x">window</button>
+      <span class="grp" id="wctl"><span class="seg" id="wkind"><button data-w="ww">fixed width</button><button data-w="wr">width grows with x</button></span>
+        <input type="range" id="wS" min="0" max="1000" style="width:190px"><span class="nm" id="wTxt" style="min-width:6.5em"></span>
+        <button id="sweepB" style="width:5.4em">sweep</button></span>
+      <span class="grp cmp" id="cmp"><span class="nm">compare with</span><span class="seg"><button data-o="ovX"><i style="border-color:var(--c2)"></i>x / ln x</button><button data-o="ovL"><i style="border-color:var(--c4)"></i>Li(x)</button><button data-o="ovD"><i style="border-color:var(--c4)"></i>1 / ln x</button></span></span>
+      <span class="nm">x axis</span><span class="seg" id="xsc"><button data-s="lin">linear</button><button data-s="log">log</button></span>
+    </div>
+
+    <div class="grp tab-only t-waves">
+      <button id="zm" title="one wave fewer">&minus;1</button><span id="zK" class="cnt"></span><button id="zp" title="one more wave">+1</button>
+      <input type="range" id="kR" min="0" max="300" style="width:200px"><input type="text" id="kT" inputmode="numeric" style="width:3.4em"><button id="zplay" style="width:4.2em">play</button>
+    </div>
+
+    <div class="right">
+      <span class="nm" id="ver" title="build number" style="align-self:center">v23</span>
+      <button id="viewB">View</button><button id="helpB">?</button><button id="mode" type="button"></button>
+    </div>
+
+    <div class="pop" id="viewP" hidden>
+      <div class="sec s-all"><div class="row"><span class="nm">text size</span>
+        <span class="seg" id="ksz"><button data-k="1">1</button><button data-k="1.2">1.2</button><button data-k="1.45">1.45</button></span></div></div>
+      <div class="sec s-sieve s-primes">
+        <div class="row"><span class="nm">prime / composite colours</span>
+          <span class="seg" id="colPre"><button data-c="">black / white</button><button data-c="1B7F55,E2E2E8">green / grey</button><button data-c="FFFFFF,1E1E26">white / black</button></span></div>
+        <div class="row"><span class="nm">prime</span><input type="color" id="colP"> <span class="nm">composite</span><input type="color" id="colC"> <span class="nm">(the zoomed-out grey is the density when the two differ in lightness)</span></div>
+      </div>
+      <div class="sec s-sieve s-primes">
+        <div class="row"><span class="nm">draw each number as</span>
+          <span class="seg" id="repS"><button data-r="num">numeral</button><button data-r="diag">factorization diagram</button><button data-r="log">log stack</button><button data-r="lat">divisor lattice</button><button data-r="txt">written factorization</button></span></div>
+      </div>
+      <div class="sec s-sieve">
+        <div class="row"><span class="nm">sieve speed</span>
+          <span class="seg" id="spd"><button data-v="0.25">&frac14;&times;</button><button data-v="0.5">&frac12;&times;</button><button data-v="1">1&times;</button><button data-v="2">2&times;</button><button data-v="4">4&times;</button></span></div>
+      </div>
+      <div class="sec s-primes">
+        <div class="row"><label><input type="checkbox" id="y0"> y axes start at 0</label></div>
+      </div>
+      <div class="sec s-waves">
+        <div class="row"><label><input type="checkbox" id="wStrip" checked> the newest wave alone, below</label></div>
+        <div class="row"><label><input type="checkbox" id="wPlane" checked> where the zeros are, at the right</label></div>
+        <div class="row"><label><input type="checkbox" id="wZc"> colour the zero picture by the phase of &zeta;(s)</label></div>
+        <div class="row"><span class="nm">x from</span><input type="text" id="wxa" style="width:5em"><span class="nm">to</span><input type="text" id="wxb" style="width:5em"></div>
+        <div class="row"><span class="nm">y from</span><input type="text" id="wya" style="width:5em"><span class="nm">to</span><input type="text" id="wyb" style="width:5em"><button id="wyAuto">automatic y</button></div>
+        <div class="row nm">Drag the x numbers to stretch x, the y numbers to stretch y; shift + scroll zooms y.</div>
+      </div>
+    </div>
+
+    <div class="pop" id="helpP" hidden>
+      <div class="sec s-sieve">
+        <h3>Sieve</h3>
+        <p>The sieve of Eratosthenes on 1 to N, in rows (row width in the toolbar). Play rebuilds it the plain way: the next number not yet crossed out (pale blue) is prime (dark); visit all its multiples, crossing out the new ones (orange while it happens, then white) and framing the ones already crossed out. Once p passes &radic;N, every number left is prime. 1 is shaded on its own.</p>
+        <p><b>Factoring sieve</b> (View: factorization diagram, log stack, divisor lattice). Every cell carries what the sieve has found so far: the primes pulled out (in their colours: 2 blue, 3 green, 5 red, 7 purple, 11 orange, 13 teal, 17 magenta, 19 brown, larger ones muted) and a leftover not yet broken apart (black). There is one pass for each prime power q = p<sup>k</sup>, taken in increasing order of q (2, 3, 4, 5, 7, 8, 9, 11, 13, 16, ...), exactly when the reading position reaches q; the multiples a pass is about to visit are circled (dashed), and each one it visits gives up one more factor p. So after the pass for 2, 12 is only known as 2 &times; 6; its 3 comes at the pass for 3 and its second 2 at the pass for 4. The plain numeral sieve runs the same passes (prime-power passes cross out nothing new). A leftover becomes a recognised prime, in its colour, once the sieve's reading position reaches it; after &radic;N every leftover is 1 or a prime. <b>Log stack</b>: blocks of height ln p for the primes found, with the leftover as one block of height ln m on top; every bar is ln n tall on one scale. <b>Divisor lattice</b>: the divisors made from the primes found, with the leftover as one more axis {1, m}, so 50 after the pass for 2 is the square 1, 2, 25, 50 with blue edges for &times;2 and black edges for the unbroken &times;25.</p>
+        <p>Play, or drag the slider to scrub through the sieve. Scroll or pinch to zoom, drag to move, drag the bar on the right edge to change the row width. Hover a cell for its factorization. Space plays and pauses.</p>
+        <p><b>Factorization diagrams</b> (View): each number drawn as Brent Yorgey's <a href="https://mathlesstraveled.wordpress.com/2012/10/05/factorization-diagrams/" target="_blank">factorization diagrams</a>, as animated by Stephen Von Worley (<a href="https://www.datapointed.net/visualizations/math/factorization/animated-diagrams/" target="_blank">Data Pointed</a>): a prime p is a ring of p dots, and n = p &middot; m is p copies of the diagram of m in a ring. Yorgey puts the largest prime outermost; here the nesting is in the order the sieve finds the factors (first found outermost) and only ever refines inward: every cell starts as one black ring of n dots, and a pass replaces the innermost ring of m dots by p copies of a ring of m/p dots. So 14 becomes two black rings of 7 at the pass for 2, and those rings just take 7's colour when 7 is recognised. At the end the leftover is 1 or a single prime above &radic;N. Diagrams appear when the cells are large enough; zoom in.</p>
+      </div>
+      <div class="sec s-waves">
+        <h3>Waves</h3>
+        <p>The staircase counts the primes up to x. The dashed blue curve is Riemann's smooth curve R(x) = &Sigma;<sub>n&ge;1</sub> &mu;(n)/n &middot; li(x<sup>1/n</sup>), where li(y) = &int;<sub>0</sub><sup>y</sup> dt / ln t. Each zero &rho; = &frac12; + i&gamma; of the zeta function, together with its mirror image &frac12; &minus; i&gamma;, adds one wave, &minus;R(x<sup>&rho;</sup>) &minus; R(x<sup>&rho;&#773;</sup>). With all the zeros, Riemann's formula (in the form of Riesel and G&ouml;hl) is exact at every x that is not a prime:</p>
+        <p style="text-align:center">&pi;(x) = R(x) &minus; &Sigma;<sub>&rho;</sub> R(x<sup>&rho;</sup>) &minus; 1/ln x + (1/&pi;) arctan(&pi;/ln x)</p>
+        <p>The last two terms come from the zeros at &minus;2, &minus;4, ... and are tiny. Here R(x<sup>&rho;</sup>) is computed as &Sigma; &mu;(n)/n &middot; Ei(&rho; ln x / n) for n up to 10 (more when x passes 1024). With 300 zeros the curve stays within about 0.13 of the staircase between the primes up to 100.</p>
+        <p><b>&minus;1, +1</b> step one wave at a time (also the arrow keys); <b>play</b> adds waves faster and faster, up to 300. Below: the newest wave alone. Right: a piece of the complex plane, Re s from &minus;2.6 to 1.8. The shaded band is 0 &lt; Re s &lt; 1, the dashed line Re s = &frac12;, &times; the pole at s = 1, the open circle the zero at &minus;2. Filled dots are the zeros in use; the newest is ringed. <b>&zeta; colours</b> paints that piece of the plane by the phase of &zeta;(s), in the Phase Portrait Lab's colours (hue = arg &zeta;(s), red where &zeta;(s) is positive, faint bands for |&zeta;| and 12 phase sectors); every colour meets at each zero. Drag the picture to move along the line, scroll to zoom along it (shift + scroll zooms both directions), double-click to reset. In the plot: scroll zooms x, shift + scroll zooms y, drag moves, drag the x or y numbers to stretch that axis alone; View has the ranges as numbers. Double-click or "fit" goes back to 1 to 100. Hover a curve, the strip or a legend entry for its formula.</p>
+      </div>
+      <div class="sec s-primes">
+        <h3>Primes</h3>
+        <p>The finished sieve, drawn in rows, beside a plot of <b>&pi;(x)</b>, the number of primes up to x. <b>window</b> puts a shaded window on the &pi;(x) plot, at x, and adds a density track below: the number of primes in the window divided by its width, plotted at x. The window has either a <b>fixed width</b> w, [x &minus; w/2, x + w/2), or a <b>width that grows with x</b>, from (1&minus;&epsilon;)x to (1+&epsilon;)x; the slider sets w or &epsilon;. Drag the window (or click anywhere on the plot) to move it; <b>sweep</b> slides it across the view and traces the density. <b>compare with</b> draws smooth curves, each named on the plot: x / ln x and Li(x) = &int;<sub>2</sub><sup>x</sup> dt / ln t over &pi;(x), and 1 / ln x over the density. Li(x) is the area under 1 / ln x.</p>
+        <p>View can draw each number as its factorization diagram (Brent Yorgey's <a href="https://mathlesstraveled.wordpress.com/2012/10/05/factorization-diagrams/" target="_blank">factorization diagrams</a>, animated by Stephen Von Worley at <a href="https://www.datapointed.net/visualizations/math/factorization/animated-diagrams/" target="_blank">Data Pointed</a>) and change the two colours.</p>
+        <p><b>Grid:</b> scroll or pinch to zoom, drag to move, with the window on, click a number to move the window there; drag the bar on the right edge to change the row width. Hover a number: its factorization, or which prime it is.</p>
+        <p><b>Plot:</b> scroll or pinch to zoom x. To change a track's y: drag up or down on its y numbers, or hold option while scrolling; double-click the y numbers to go back to automatic y. With the window on: drag the window or click to move it; the readout gives its width, number of primes and density. Drag elsewhere to pan. Double-click the plot or "fit" to reset.</p>
+      </div>
+    </div>
+  </div>
+
+  <div id="tip" style="position:fixed;z-index:20;pointer-events:none;display:none;background:var(--bg);border:1px solid var(--box-line);border-radius:6px;padding:3px 9px;font:calc(20px * var(--k, 1)) var(--serif);box-shadow:0 3px 12px rgba(0,0,0,.15)"></div>
+  <div class="view" id="v-sieve">
+    <div class="row2">
+      <section class="panel"><div class="fig" id="sieveA"><canvas id="cvS" class="grab"></canvas>
+        <div class="ovl"><button id="zIn">+</button><button id="zOut">&minus;</button><button id="zFit">fit</button></div></div></section>
+      <section class="panel" id="plotPanel" style="flex:1.15"><div class="fig" id="plotA"><canvas id="cvP" class="grab"></canvas>
+        <div class="ovl"><button id="pFit">fit</button></div></div></section>
+    </div>
+    <div class="readout" id="roA"></div>
+  </div>
+  <div class="view" id="v-waves">
+    <section class="panel"><div class="fig" id="wavA"><canvas id="cvW" class="grab"></canvas>
+      <div class="ovl"><button id="wZcB" title="colour the zero picture by the phase of zeta">&zeta; colours</button><button id="wFitB">fit</button></div></div></section>
+    <div class="readout" id="roW"></div>
+  </div>
+
+</div>
+
+<script>(function(){var r=document.documentElement,b=document.getElementById('mode'),
+MOON='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10z"/></svg>',
+SUN='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>';
+function paint(){var d=r.dataset.motif==='hd';b.innerHTML=(d?SUN:MOON)+'<span>'+(d?'Light':'Dark')+'</span>';b.title=d?'Switch to light mode':'Switch to dark mode';}
+b.onclick=function(){var d=r.dataset.motif!=='hd';if(d)r.dataset.motif='hd';else delete r.dataset.motif;try{localStorage.setItem('handout-motif',d?'hd':'h');}catch(e){}paint();window.dispatchEvent(new Event('motif'));};
+paint();})();</script>
+
+<script>
+(function(){
+const $ = id => document.getElementById(id);
+const fx = v => Math.round(v * 10) / 10;
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const comma = n => Math.round(n).toLocaleString('en-US').replace(/,/g, '\u202f');   // thin-space digit groups
+const f4 = v => (isFinite(v) ? v.toFixed(4) : '-');
+const MONO = '"Computer Modern Serif", "Latin Modern Roman", Georgia, serif';
+
+const st = {
+  tab: 'sieve', k: 1,
+  // sieve tab
+  N: 100, cols: 10, idx: 0, frac: 0, playing: false, speed: 1, spfC: false,
+  trk: { pi: true, ww: false, wr: false }, win: false, wkind: 'ww', w: 100, ep: 0.5, xlog: false, y0: false,
+  ovX: false, ovL: false, ovD: false, wx: null, sweeping: false, marks: [], ylock: {}, status: '', hov: null, hmode: 'pi',
+  colP: '', colC: '', rep: 'num',
+  Kz: 0, wStrip: true, wPlane: true, wZc: false,
+};
+
+// ---------------- sieves ----------------
+function makeSieve(N) {
+  const spf = new Uint16Array(N + 1), S = new Uint8Array(N + 1), r = Math.floor(Math.sqrt(N));
+  for (let p = 2; p <= r; p++) { if (spf[p]) continue; for (let j = p * p; j <= N; j += p) if (!spf[j]) spf[j] = p; }
+  for (let m = 2; m <= N; m++) if (!spf[m]) S[m] = 1;
+  const nb = (N >> 8) + 2, cum = new Uint32Array(nb); let c = 0;
+  for (let b = 0; b < nb; b++) { cum[b] = c; const e = Math.min((b + 1) << 8, N + 1); for (let i = b << 8; i < e; i++) c += S[i]; }
+  const pi = x => { x = Math.floor(x); if (x < 2) return 0; if (x > N) x = N; const b = (x + 1) >> 8; let t = cum[b]; for (let i = b << 8; i <= x; i++) t += S[i]; return t; };
+  const sp = []; for (let p = 2; p <= r; p++) if (S[p]) sp.push(p);
+  return { N, spf, S, pi, count: (a, b) => pi(b - 1) - pi(a - 1), sp, total: c };
+}
+function factorHTML(sv, m) {
+  const f = new Map(); while (m > 1) { const p = sv.spf[m] || m; f.set(p, (f.get(p) || 0) + 1); m /= p; }
+  return [...f].map(([p, e]) => e > 1 ? `${p}<sup>${e}</sup>` : p).join(' &times; ');
+}
+function liAvg(a, b) {                                // mean of 1/ln t on [a, b], t = e^u
+  a = Math.max(a, 2); if (b <= a) return 1 / Math.log(a);
+  const ua = Math.log(a), ub = Math.log(b), m = 64, h = (ub - ua) / m; let s = 0;
+  for (let i = 0; i <= m; i++) { const u = ua + i * h, f = Math.exp(u) / u; s += (i === 0 || i === m) ? f : (i % 2 ? 4 * f : 2 * f); }
+  return s * h / 3 / (b - a);
+}
+const Li = x => x <= 2 ? 1.04516 : 1.04516 + liAvg(2, x) * (x - 2);
+const hex = c => { c = c.replace('#', ''); return [parseInt(c.slice(0, 2), 16), parseInt(c.slice(2, 4), 16), parseInt(c.slice(4, 6), 16)]; };
+const mix = (a, b, t) => a.map((v, i) => Math.round(v * (1 - t) + b[i] * t));
+const rgb = a => `rgb(${a[0]},${a[1]},${a[2]})`;
+function niceStep(span, target) {
+  const raw = span / target, p = Math.pow(10, Math.floor(Math.log10(raw))), r = raw / p;
+  return (r < 1.5 ? 1 : r < 3.5 ? 2 : r < 7.5 ? 5 : 10) * p;
+}
+const tickLab = v => Math.abs(v) < 1e-9 ? '0' : Number.isInteger(+v.toPrecision(9)) && Math.abs(v) >= 1000 ? comma(v) : +v.toPrecision(6) + '';
+function fitCanvas(el, cv) {
+  const W = el.clientWidth, H = el.clientHeight, dpr = window.devicePixelRatio || 1;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); return [g, W, H];
+}
+
+// ======================= SIEVE AND COUNT =======================
+let SV = null;
+const SVC = {}, TABN = { sieve: { N: 100, cols: 10 }, primes: { N: 10000, cols: 100 } };
+function newSieve() { SV = SVC[st.N] || (SVC[st.N] = makeSieve(st.N)); st.idx = NP() + 1; st.frac = 0; st.marks = []; st.wx = null; st.w = Math.max(2, Math.round(st.N / 100)); st.hov = null; sv.init = false; fitPlot(); }
+function useTab(t) { if (TABN[t]) { st.N = TABN[t].N; st.cols = TABN[t].cols; newSieve(); } }
+// The sieve's passes, the same in every view: one pass per prime power q = p^k (p <= sqrt N, q <= N),
+// in increasing order of q (2, 3, 4, 5, 7, 8, 9, 11, 13, 16, ...). The pass for q pulls ONE more factor p
+// out of every multiple of q. Index NP() is the final sweep past sqrt N; done after that.
+function passes() {
+  const key = st.rep === 'num' ? 'num' : 'fac';
+  if (SV.ps && SV.psKey === key) return SV.ps;
+  const ps = [], pidx = new Map();
+  for (const p of SV.sp) { let q = p, k = 1; while (q <= SV.N) { ps.push({ q, p, k }); if (key === 'num' || q > SV.N / p) break; q *= p; k++; } }
+  ps.sort((a, b) => a.q - b.q); ps.forEach((x, i) => { if (x.k === 1) pidx.set(x.p, i); });
+  const qidx = new Map(ps.map((x, i) => [x.q, i]));
+  SV.ps = ps; SV.psKey = key; SV.pidx = pidx; SV.qidx = qidx; return ps;
+}
+const NP = () => passes().length;
+const done = () => st.tab !== 'sieve' || st.idx > NP();
+const curPass = () => (!done() && st.idx < NP()) ? passes()[st.idx] : null;
+const curP = () => { const x = curPass(); return x ? x.p : Infinity; };
+const passA = x => x.k === 1 ? 2 * x.p : x.q;      // first multiple a pass visits
+function ptr() {            // the sieve's reading position: numbers up to here have been reached
+  if (done()) return SV.N;
+  const x = curPass(); if (x) return x.q;
+  const ps = passes(), a = ps.length ? ps[ps.length - 1].q : 1; return Math.floor(a + Math.min(1, st.frac / 0.9) * (SV.N - a));
+}
+const known = () => done() ? SV.N : ptr();
+// how far the current pass has got: multiples of its q up to here are visited
+function cutoff() { const x = curPass(); if (!x) return Infinity; const u = Math.min(1, st.frac / 0.85); if (u <= 0) return 0; if (u >= 1) return Infinity;
+  const a = passA(x); return a + Math.floor(u * (SV.N - a)); }
+// has the pass with index i visited m yet?
+function visited(i, m) { if (done() || i < st.idx) return true; if (i > st.idx) return false; const x = passes()[i]; return m >= passA(x) && m <= cutoff(); }
+// primes pulled out of m so far, in the order the passes found them (outermost first), and the leftover
+function foundStruct(m) {
+  if (m < 2) return [[], m];
+  passes(); const got = []; let x = m;
+  while (x > 1) { const p = SV.spf[x] || x; let e = 0; while (x % p === 0) { x /= p; e++; }
+    for (let k = 1, q = p; k <= e; k++, q *= p) { const i = SV.qidx.get(q); if (i === undefined || !visited(i, m)) break; got.push([i, p]); } }
+  got.sort((a, b) => a[0] - b[0]); let c = m; const found = got.map(([, p]) => { c /= p; return p; });
+  return [found, c];
+}
+// per-prime colours, shared with integer-motifs.html; an unknown cofactor is drawn in ink
+const PDEF = { 2: '#2b62d9', 3: '#1f9a55', 5: '#e0353a', 7: '#7b3fbf', 11: '#e8860c', 13: '#0f9a9a', 17: '#c2338f', 19: '#8a5a2b' };
+const PMUTED = ['#6b7a99', '#7f8f6a', '#9a7268', '#7a6b91', '#5f8f8a', '#94875e', '#8a6f86', '#6f8a9a'];
+const pcol = q => PDEF[q] || PMUTED[SV.pi(q) % PMUTED.length];
+// partial factorization of cell m right now: found primes (ascending, with multiplicity), the leftover c, and whether c is known to be prime
+function partial(m) {
+  const [up, c] = foundStruct(m);   // up: discovery order, outermost first
+  const rec = c > 1 && !SV.spf[c] && (done() || c <= ptr());
+  return { up, c, rec };
+}
+function partialText(m) {
+  const B = `<b>${comma(m)}</b>`; if (m < 2) return `${B} (neither prime nor composite)`;
+  const { up, c, rec } = partial(m);
+  const cnt = new Map(); for (const q of up) cnt.set(q, (cnt.get(q) || 0) + 1); const grp = [...cnt].sort((a, b) => a[0] - b[0]);
+  const fs = grp.map(([q, e]) => `<span style="color:${pcol(q)}">${q}${e > 1 ? `<sup>${e}</sup>` : ''}</span>`).join(' &times; ');
+  if (!up.length) return rec ? `${B} is prime` + (done() ? `: the ${ordinal(SV.pi(m))} prime` : '') : `${B} not broken apart yet`;
+  if (c === 1) return `${B} = ${fs}`;
+  return `${B} = ${fs} &times; ` + (rec ? `<span style="color:${pcol(c)}">${comma(c)}</span>, ${comma(c)} recognised as prime` : `${comma(c)}, ${comma(c)} not yet broken apart`);
+}
+// divisor lattice geometry over axes [p, e] (+ the leftover as one more axis), projected to 2-D
+const LG = new Map();
+function latGeom(axes) {
+  const key = axes.map(a => a.join('^')).join(','); let gm = LG.get(key); if (gm) return gm;
+  if (LG.size > 3000) LG.clear();
+  const k = axes.length; let dirs = axes.map((_, i) => { if (k === 1) return [0, -1]; if (k === 2) return i ? [0.8, -0.6] : [-0.8, -0.6];
+    const th = Math.PI * (i + 1) / (k + 1), L = 1 - 0.1 * i; return [-Math.cos(th) * L * 1.8, -Math.sin(th) * L * 0.75]; });
+  let tuples = [[]]; for (const [, e] of axes) { const nt = []; for (const t of tuples) for (let i = 0; i <= e; i++) nt.push(t.concat(i)); tuples = nt; if (tuples.length > 600) break; }
+  if (k >= 3 && tuples.length <= 200) {   // v22: search (seeded) for edge directions that keep every divisor apart, n kept above 1
+    const spread = d => { const P = tuples.map(t => t.reduce(([x, y], v, i) => [x + d[i][0] * v, y + d[i][1] * v], [0, 0])); let md = Infinity, X0 = Infinity, X1 = -Infinity, Y0 = Infinity, Y1 = -Infinity;
+      P.forEach((p, a) => { X0 = Math.min(X0, p[0]); X1 = Math.max(X1, p[0]); Y0 = Math.min(Y0, p[1]); Y1 = Math.max(Y1, p[1]); for (let b = a + 1; b < P.length; b++) md = Math.min(md, Math.hypot(p[0] - P[b][0], p[1] - P[b][1])); });
+      const W = Math.max(X1 - X0, Y1 - Y0, 1e-9); return md / W * (1 - .6 * Math.min(1, Math.abs(P[P.length - 1][0]) / W)); };
+    let seed = 12345; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647; const b0 = spread(dirs); let best = dirs, bs = b0;
+    for (let it = 0; it < 4000; it++) { const c = it < 2000 ? axes.map(() => [rnd() * 3 - 1.5, -(.25 + rnd() * .75)]) : best.map(([x, y]) => [x + (rnd() - .5) * .3, Math.min(-.25, Math.max(-1, y + (rnd() - .5) * .2))]); const sc = spread(c); if (sc > bs) { bs = sc; best = c; } }
+    if (b0 < .75 * bs) dirs = best;
+  }
+  const pos = t => { let x = 0, y = 0; t.forEach((v, i) => { x += dirs[i][0] * v; y += dirs[i][1] * v; }); return [x, y]; };
+  const P = tuples.map(pos), idx = new Map(tuples.map((t, i) => [t.join(','), i])), E = [];
+  tuples.forEach((t, i) => t.forEach((v, a) => { if (v < axes[a][1]) { const u = t.slice(); u[a]++; const j = idx.get(u.join(',')); if (j !== undefined) E.push(i, j, a); } }));
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; for (const [x, y] of P) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  gm = { P, E, tuples, bb: [x0, x1, y0, y1] }; LG.set(key, gm); return gm;
+}
+// Factorization diagrams (v22): Stephen Von Worley's layout from his animated factor clock (datapointed.net,
+// factor_min.js), a variation on Brent Yorgey's diagrams: 4s taken out first and drawn as squares, largest factor
+// outermost, odd rings point up, a 2 inside a ring turns across its spoke, no outlines, dots sized
+// 0.4 * 2 pi r / (p + 3.4) with his tweaks for the next factor. Colours: the course's per-prime colours.
+function vwFactors(n) { const ex = []; let x = n; while (x > 1) { let b; if (x % 4 === 0) b = 4; else if (x % 2 === 0) b = 2; else { b = x; for (let c = 3; c * c <= x; c += 2) if (x % c === 0) { b = c; break; } } ex.push(b); x /= b; } return ex.reverse(); }
+const VWG = new Map();
+function vwGeom(fs, R) {
+  const key = fs.join(',') + '|' + Math.round(R * 4); let gm = VWG.get(key); if (gm) return gm;
+  if (VWG.size > 4000) VWG.clear();
+  const dots = [], rings = [], TAU = 2 * Math.PI;
+  const M = (i, x, y, r, k) => {
+    if (i >= fs.length) { dots.push(x, y, r); return; }
+    if (r < 1.4) { dots.push(x, y, r * 0.85); return; }   // a group below about a pixel and a half: one solid disc until you zoom in
+    const e = fs[i], m = i + 1 < fs.length ? fs[i + 1] : 0;
+    let l = 0.4 * r * TAU / (e + 3.4);
+    if (m) { l *= 0.93; if (m === 2) l *= 1.2; if (m === 3 && e <= 7) l *= 1.12; if (m === 4 && e <= 7) l *= 1.08; }
+    else { const sn = Math.sin(Math.PI / e); l = Math.max(l, 0.9 * r * sn / (1 + sn)); }   // innermost dots: 90% of tangent size, so they read at small sizes
+    const rr = r - l;
+    if (e > 60) { rings.push(x, y, rr); return; }
+    const j = k + (e === 4 ? -Math.PI / 4 : -Math.PI / 2), st2 = TAU / e;
+    for (let f = 0; f < e; f++) { const a = j + f * st2; M(i + 1, x + rr * Math.cos(a), y + rr * Math.sin(a), l, m === 2 ? a - Math.PI / 2 : k); }
+  };
+  M(0, 0, 0, R, 0); gm = { dots, rings }; VWG.set(key, gm); return gm;
+}
+// the cell's factorization so far as coloured tokens [text, exponent, colour]; the leftover in ink until recognised
+function factorToks(up, cf, rec, ink) {
+  const cnt = new Map(); for (const q of up) cnt.set(q, (cnt.get(q) || 0) + 1);
+  const t = [...cnt].sort((a, b) => a[0] - b[0]).map(([q, e]) => [String(q), e > 1 ? String(e) : '', pcol(q)]);
+  if (cf > 1) t.push([String(cf), '', rec ? pcol(cf) : ink]);
+  return t;
+}
+function drawToks(g, toks, lead, x, y, f, maxW, dim) {
+  const meas = F => { g.font = `${F}px ${MONO}`; let w = g.measureText(lead).width; toks.forEach(([b, e], i) => { w += g.measureText(b).width + (i ? g.measureText(' \u00b7 ').width : 0); if (e) { g.font = `${F * .65}px ${MONO}`; w += g.measureText(e).width; g.font = `${F}px ${MONO}`; } }); return w; };
+  let F = f; const w0 = meas(F); if (w0 > maxW) F *= maxW / w0;
+  g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.font = `${F}px ${MONO}`; g.fillStyle = dim; g.fillText(lead, x, y); x += g.measureText(lead).width;
+  toks.forEach(([b, e, c], i) => { g.font = `${F}px ${MONO}`; if (i) { g.fillStyle = dim; g.fillText(' \u00b7 ', x, y); x += g.measureText(' \u00b7 ').width; }
+    g.fillStyle = c; g.fillText(b, x, y); x += g.measureText(b).width; if (e) { g.font = `${F * .65}px ${MONO}`; g.fillText(e, x, y - F * .42); x += g.measureText(e).width; } });
+}
+const DG = new Map();
+function diagGeom(found, c, R) {
+  const key = found.join(',') + '|' + c + '|' + Math.round(R); let gm = DG.get(key); if (gm) return gm;
+  if (DG.size > 4000) DG.clear();
+  const d = [], o = [], lv = [];
+  const rec = (lvl, x, y, r, rot) => {
+    if (r < 0.9) { d.push(x, y, Math.max(0.6, r)); return; }
+    if (lvl === found.length) {
+      if (c === 1) { d.push(x, y, r * (found.length ? 0.85 : 0.3)); return; }
+      const sn = Math.sin(Math.PI / c), rd = r * sn / (1 + sn);
+      if (rd < 0.8) { o.push(x, y, r * 0.92); return; }
+      for (let i = 0; i < c; i++) { const a = rot - Math.PI / 2 + 2 * Math.PI * i / c; d.push(x + (r - rd) * Math.cos(a), y + (r - rd) * Math.sin(a), rd * 0.85); }
+      return;
+    }
+    const p = found[lvl], sn = Math.sin(Math.PI / p), rr = r * sn / (1 + sn);
+    if (r >= 4) lv.push(x, y, r * 0.97, p);
+    for (let i = 0; i < p; i++) { const a = p === 2 ? rot + Math.PI * i : rot - Math.PI / 2 + 2 * Math.PI * i / p;
+      rec(lvl + 1, x + (r - rr) * Math.cos(a), y + (r - rr) * Math.sin(a), rr, p === 2 ? rot + Math.PI / 2 : rot); }
+  };
+  rec(0, 0, 0, R, 0); gm = { d, o, lv }; DG.set(key, gm); return gm;
+}
+// cell status: -1 beyond N, 0 is 0 or 1, 1 undecided, 2 crossed earlier, 3 crossed now, 4 decided prime
+function status(m, p, cut, K) {
+  if (m > SV.N) return -1; if (m < 2) return 0;
+  const s = SV.spf[m];
+  if (!s) return m <= K ? 4 : 1;
+  passes(); const before = done() || SV.pidx.get(s) < st.idx, x = curPass();
+  if (x && m % x.q === 0 && m >= passA(x) && m <= cut) return before ? 5 : 3;   // 3: crossed out now; 5: visited, already crossed out
+  return before ? 2 : 1;
+}
+// animation
+function passDur(i) { const n = NP(), dmin = Math.min(0.15, 5 / n); if (i >= n) return 1.4 / st.speed; return Math.max(dmin, 1.6 * Math.pow(0.72, i)) / st.speed; }
+let raf = null, tLast = 0;
+function tick(t) {
+  const dt = Math.min(0.1, (t - tLast) / 1000); tLast = t;
+  if (!done()) { st.frac += dt / passDur(st.idx); if (st.frac >= 1) { st.idx++; st.frac = 0; } }
+  drawSieveTab();
+  if (done()) { stopPlay(); return; }
+  raf = requestAnimationFrame(tick);
+}
+function startPlay() { if (done()) { st.idx = 0; st.frac = 0; } st.playing = true; $('aPlay').textContent = 'pause'; tLast = performance.now(); raf = requestAnimationFrame(tick); }
+function stopPlay() { st.playing = false; $('aPlay').textContent = 'play'; if (raf) cancelAnimationFrame(raf); raf = null; drawSieveTab(); }
+
+// --- sieve view (zoom, pan) ---
+const sv = { s: 1, ox: 0, oy: 0, init: false, W: 0, H: 0 };
+const rowsN = () => Math.ceil(SV.N / st.cols);
+function fitSieve() {
+  const W = sv.W, H = sv.H, pad = 10; if (!W) return;
+  sv.s = Math.min((W - 2 * pad) / st.cols, (H - 2 * pad) / rowsN());
+  sv.ox = (W - st.cols * sv.s) / 2; sv.oy = (H - rowsN() * sv.s) / 2; sv.init = true;
+  if (sv.pend) { const { z, m } = sv.pend; sv.s = z; sv.ox = W / 2 - (((m - 1) % st.cols) + .5) * z; sv.oy = H / 2 - (Math.floor((m - 1) / st.cols) + .5) * z; }   // start zoomed in from the URL until the viewer moves
+}
+function zoomSieve(f, mx, my) {
+  sv.pend = null;
+  const fit = Math.min((sv.W - 20) / st.cols, (sv.H - 20) / rowsN());
+  const s2 = Math.max(fit / 3, Math.min(4000, sv.s * f)); f = s2 / sv.s;
+  sv.ox = mx - (mx - sv.ox) * f; sv.oy = my - (my - sv.oy) * f; sv.s = s2;
+}
+function cellAt(mx, my) {
+  const c = Math.floor((mx - sv.ox) / sv.s), r = Math.floor((my - sv.oy) / sv.s);
+  if (c < 0 || c >= st.cols || r < 0) return null; const m = r * st.cols + c + 1; return m <= SV.N ? m : null;
+}
+let offC = document.createElement('canvas');
+function drawSieve() {
+  const el = $('sieveA'), [g, W, H] = fitCanvas(el, $('cvS')); if (!W || !H) return;
+  sv.W = W; sv.H = H; if (!sv.init) fitSieve();
+  const C = { bg: hex(css('--bg')), open: hex(css('--open')), cross: hex(css('--comp')), now: hex(css('--now')), pr: hex(css('--prime')),
+    zero: hex(css('--unit')), ink: css('--ink'), dim: css('--dim'), hi: css('--ring'), line: css('--line') };
+  const again = mix(C.cross, C.now, .28);
+  const colOf = code => code === 4 ? C.pr : code === 3 ? C.now : code === 5 ? again : code === 2 ? C.cross : code === 0 ? C.zero : C.open;
+  g.fillStyle = rgb(C.bg); g.fillRect(0, 0, W, H);
+  const p = curP(), cut = cutoff(), K = known(), s = sv.s, cols = st.cols, rows = rowsN();
+  const c0 = Math.max(0, Math.floor(-sv.ox / s)), c1 = Math.min(cols, Math.ceil((W - sv.ox) / s));
+  const r0 = Math.max(0, Math.floor(-sv.oy / s)), r1 = Math.min(rows, Math.ceil((H - sv.oy) / s));
+  if (c1 <= c0 || r1 <= r0) return;
+  const thr = { diag: 26, log: 14, lat: 40, txt: 30 }[st.rep] || Infinity, rich = st.rep !== 'num' && s >= thr;
+  if (s >= 2.5) {
+    const gap = s >= 9 ? 1 : 0;
+    // grid background
+    g.fillStyle = C.line; g.fillRect(sv.ox + c0 * s, sv.oy + r0 * s, (c1 - c0) * s, (r1 - r0) * s);
+    for (let r = r0; r < r1; r++) for (let c = c0; c < c1; c++) {
+      const m = r * cols + c + 1, code = status(m, p, cut, K);
+      if (code < 0) { g.fillStyle = rgb(C.bg); g.fillRect(sv.ox + c * s, sv.oy + r * s, s, s); continue; }
+      g.fillStyle = rich ? rgb(code === 1 ? C.open : C.bg) : rgb(colOf(code)); g.fillRect(sv.ox + c * s + gap, sv.oy + r * s + gap, s - 2 * gap, s - 2 * gap);
+      if (!rich && code === 5 && s >= 6) { g.strokeStyle = rgb(C.now); g.lineWidth = Math.max(1.5, s * .07); g.strokeRect(sv.ox + c * s + gap + 1, sv.oy + r * s + gap + 1, s - 2 * gap - 2, s - 2 * gap - 2); }
+    }
+    const fs = Math.min(s * 0.38, 17 * st.k), nd = String(Math.min(SV.N, r1 * cols + 1)).length;
+    const diag = rich;
+    if (rich) {
+      const ink = C.ink, lab = s >= 30, lf = Math.max(8, Math.min(14 * st.k, s * .16));
+      // the current sweep: multiples about to be processed are circled, the ones just processed framed
+      let q = 0, a0 = 0, cq = 0; { const x = curPass(); if (x) { q = x.q; a0 = passA(x); cq = cutoff(); } }
+      for (let r = r0; r < r1; r++) for (let c = c0; c < c1; c++) {
+        const m = r * cols + c + 1; if (m > SV.N) continue;
+        const X = sv.ox + c * s, Yc = sv.oy + r * s, { up, c: cf, rec } = partial(m);
+        const cfCol = cf > 1 ? (rec ? pcol(cf) : ink) : (up.length ? pcol(up[up.length - 1]) : ink);
+        if (q && m % q === 0 && m >= a0) {
+          g.strokeStyle = rgb(C.now); g.lineWidth = Math.max(1.5, s * .05);
+          if (m > cq) { g.setLineDash([4, 3]); g.beginPath(); g.arc(X + s / 2, Yc + s / 2, s * .47, 0, 6.2832); g.stroke(); g.setLineDash([]); }
+          else g.strokeRect(X + gap + 1, Yc + gap + 1, s - 2 * gap - 2, s - 2 * gap - 2);
+        }
+        if (m === 1) { g.fillStyle = rgb(C.zero); g.beginPath(); g.arc(X + s / 2, Yc + s / 2, s * .12, 0, 6.2832); g.fill(); }
+        else if (st.rep === 'diag') {
+          const fs = vwFactors(up.reduce((a, b) => a * b, 1)); if (cf > 1) fs.unshift(cf);
+          const last = fs[fs.length - 1], dcol = up.length ? pcol(last === 4 ? 2 : last) : cfCol;
+          const top = lab ? s * .2 : 0, R0 = (s - top) / 2 - s * .03, X0 = X + s / 2, Y0 = Yc + top + (s - top) / 2;
+          const gm = vwGeom(fs, R0 * (1 - 0.6 / (m + 1)));
+          g.fillStyle = dcol; g.beginPath(); for (let i = 0; i < gm.dots.length; i += 3) { g.moveTo(X0 + gm.dots[i] + Math.max(.5, gm.dots[i + 2]), Y0 + gm.dots[i + 1]); g.arc(X0 + gm.dots[i], Y0 + gm.dots[i + 1], Math.max(.5, gm.dots[i + 2]), 0, 6.2832); } g.fill();
+          for (let i = 0; i < gm.rings.length; i += 3) { const rr = gm.rings[i + 2], dot = Math.max(1, Math.min(2.4, rr * .05)), n = Math.max(8, Math.round(2 * Math.PI * rr / (dot * 1.7)));
+            g.strokeStyle = dcol; g.lineWidth = dot; g.lineCap = 'round'; g.setLineDash([0.001, 2 * Math.PI * rr / n]); g.beginPath(); g.arc(X0 + gm.rings[i], Y0 + gm.rings[i + 1], rr, 0, 6.2832); g.stroke(); g.setLineDash([]); g.lineCap = 'butt'; }
+        } else if (st.rep === 'log') {
+          // v22: groups sorted, smallest prime at the bottom; from 110 px the sum ln p + k ln q ... is written down the left
+          const sum = lab && s >= 110, pad = Math.max(2, s * .06), top = lab ? s * .2 : pad, Hh = s - top - pad, sc = Hh / Math.log(SV.N);
+          const bw = sum ? s * .42 : s * (lab ? .42 : .55), bx = sum ? X + s * .52 : X + (s - bw) / 2;
+          const cnt = new Map(); for (const f of up) cnt.set(f, (cnt.get(f) || 0) + 1);
+          const grp = [...cnt].sort((a, b) => a[0] - b[0]).map(([p, k]) => [p, k, pcol(p)]); if (cf > 1) grp.push([cf, 1, rec ? pcol(cf) : ink]);
+          let y = Yc + s - pad; const labs = [];
+          for (const [p, k, col] of grp) { const hh = Math.log(p) * sc;
+            for (let t = 0; t < k; t++) { g.fillStyle = col; g.fillRect(bx, y - (t + 1) * hh, bw, hh); if (hh > 3) { g.fillStyle = rgb(C.bg); g.fillRect(bx, y - (t + 1) * hh, bw, 1); } }
+            labs.push([p, k, col, y - k * hh / 2]); y -= k * hh; }
+          if (sum) { const F = Math.min(s * .085, 16 * st.k); g.font = `${F}px ${MONO}`; g.textAlign = 'right'; g.textBaseline = 'alphabetic'; let prev = -Infinity;
+            labs.reverse().forEach(([p, k, col, mid], i) => { const yy = Math.max(mid + F * .35, prev + F * 1.05); prev = yy; g.fillStyle = col; g.fillText((i ? '+ ' : '') + (k > 1 ? k + ' ' : '') + 'ln ' + p, bx - s * .03, yy); }); }
+        } else if (st.rep === 'txt') {
+          // the factorization found so far, primes in their colours, the leftover in ink
+          const cnt = new Map(); for (const f of up) cnt.set(f, (cnt.get(f) || 0) + 1);
+          const toks = [...cnt].sort((a, b) => a[0] - b[0]).map(([q, e]) => [String(q), e > 1 ? String(e) : '', pcol(q)]);
+          if (cf > 1) toks.push([String(cf), '', rec ? pcol(cf) : ink]);
+          let f = s * .26; const meas = ff => { g.font = `${ff}px ${MONO}`; let w = 0; toks.forEach(([b, e], i) => { w += g.measureText(b).width + (e ? g.measureText(e).width * .65 : 0) + (i ? g.measureText(' \u00b7 ').width : 0); }); return w; };
+          const w0 = meas(f); if (w0 > s * .9) f *= s * .9 / w0;
+          if (f >= 7) { const w = meas(f); let x = X + (s - w) / 2; const yb = Yc + s * (lab ? .6 : .55); g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+            toks.forEach(([b, e, col], i) => { if (i) { g.font = `${f}px ${MONO}`; g.fillStyle = C.dim; g.fillText(' \u00b7 ', x, yb); x += g.measureText(' \u00b7 ').width; }
+              g.font = `${f}px ${MONO}`; g.fillStyle = col; g.fillText(b, x, yb); x += g.measureText(b).width;
+              if (e) { g.font = `${f * .65}px ${MONO}`; g.fillText(e, x, yb - f * .42); x += g.measureText(e).width; } }); }
+        } else {
+          const axes = []; for (const f of up) { const t = axes.find(a => a[0] === f); if (t) t[1]++; else axes.push([f, 1]); }
+          if (cf > 1) axes.push([cf, 1]);
+          // v22: every divisor in a small circle from 110 px; no corner number (n is the top node)
+          const gm = latGeom(axes), [x0, x1, y0, y1] = gm.bb, P = gm.P, circ = s >= 110 && P.length <= 64;
+          let md = Infinity; for (let a = 0; a < P.length; a++) for (let b = a + 1; b < P.length; b++) md = Math.min(md, Math.hypot(P[a][0] - P[b][0], P[a][1] - P[b][1])); if (!isFinite(md)) md = 1;
+          const fitSc = rad => Math.min((s * .92 - 2 * rad) / Math.max(1e-9, x1 - x0), (s * .92 - 2 * rad) / Math.max(1e-9, y1 - y0), s * .6);
+          let sc = fitSc(0), rad = circ ? Math.min(s * .09, .3 * md * sc) : Math.max(1.5, Math.min(3.5, s * .03)); sc = fitSc(rad); if (circ) rad = Math.min(s * .09, .3 * md * sc);
+          const ox = X + s / 2 - (x0 + x1) / 2 * sc, oy = Yc + s / 2 - (y0 + y1) / 2 * sc;
+          g.lineWidth = Math.max(1.2, Math.min(3, circ ? rad * .22 : s * .03)); g.lineCap = 'round';
+          for (let i = 0; i < gm.E.length; i += 3) { const [ax, ay] = P[gm.E[i]], [bx2, by2] = P[gm.E[i + 1]], A = axes[gm.E[i + 2]];
+            g.strokeStyle = (cf > 1 && gm.E[i + 2] === axes.length - 1) ? cfCol : pcol(A[0]);
+            g.beginPath(); g.moveTo(ox + ax * sc, oy + ay * sc); g.lineTo(ox + bx2 * sc, oy + by2 * sc); g.stroke(); }
+          g.lineCap = 'butt'; g.textAlign = 'center'; g.textBaseline = 'middle';
+          gm.tuples.forEach((t, i) => { const xx = ox + P[i][0] * sc, yy = oy + P[i][1] * sc;
+            if (!circ) { g.fillStyle = ink; g.beginPath(); g.arc(xx, yy, rad, 0, 6.2832); g.fill(); return; }
+            const v = String(t.reduce((acc, e2, a) => acc * Math.pow(axes[a][0], e2), 1)); g.font = `10px ${MONO}`; const F = Math.min(rad * 1.05, 2 * rad * .82 / (g.measureText(v).width / 10));
+            g.fillStyle = rgb(C.bg); g.strokeStyle = ink; g.lineWidth = Math.max(.6, rad * .07); g.beginPath(); g.arc(xx, yy, rad, 0, 6.2832); g.fill(); g.stroke();
+            g.fillStyle = ink; g.font = `${F}px ${MONO}`; g.fillText(v, xx, yy + F * .05); });
+        }
+        if (lab && st.rep === 'diag' && s >= 80 && m > 1) {
+          const toks = factorToks(up, cf, rec, ink), F = Math.min(s * .12, 22 * st.k), yb = Yc + 3 + F;
+          if (!up.length && rec) { g.font = `${F * 1.15}px ${MONO}`; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillStyle = pcol(m); g.fillText(m, X + 5, yb); const w = g.measureText(m + ' ').width; g.font = `${F * .75}px ${MONO}`; g.fillStyle = C.dim; g.fillText('prime', X + 5 + w, yb); }
+          else drawToks(g, toks, m + ' = ', X + 5, yb, F, s - 10, C.dim);
+        } else if (lab && st.rep === 'log' && s >= 110) { g.font = `${Math.min(s * .11, 20 * st.k)}px ${MONO}`; g.textAlign = 'left'; g.textBaseline = 'top'; g.fillStyle = C.dim; g.fillText(`ln ${m} =` + (m === 1 ? ' 0' : ''), X + 5, Yc + 4); }
+        else if (lab && st.rep !== 'lat') { g.font = `${lf}px ${MONO}`; g.textAlign = 'left'; g.textBaseline = 'top'; g.fillStyle = C.dim; g.fillText(m, X + 4, Yc + 3); }
+      }
+    }
+    if (s >= 11 && !diag) {
+      g.textAlign = 'center'; g.textBaseline = 'middle'; let lastF = 0;
+      for (let r = r0; r < r1; r++) for (let c = c0; c < c1; c++) {
+        const m = r * cols + c + 1, code = status(m, p, cut, K); if (code < 0) continue;
+        const f = Math.min(fs, (s - 3) / (String(m).length * 0.6)); if (f < 7) continue;   // each label sized to fit its own cell
+        if (f !== lastF) { g.font = `${f}px ${MONO}`; lastF = f; }
+        g.fillStyle = code === 4 ? rgb(C.bg) : code === 2 ? C.dim : C.ink;
+        g.fillText(m, sv.ox + c * s + s / 2, sv.oy + r * s + s / 2 + 1);
+      }
+    }
+  } else {
+    const w = c1 - c0, h = r1 - r0, k = Math.max(1, Math.ceil(Math.sqrt(w * h / 4e6))), iw = Math.ceil(w / k), ih = Math.ceil(h / k);
+    offC.width = iw; offC.height = ih; const og = offC.getContext('2d'), img = og.createImageData(iw, ih), D = img.data;
+    for (let j = 0; j < ih; j++) for (let i = 0; i < iw; i++) {
+      const m = (r0 + j * k) * cols + (c0 + i * k) + 1, code = status(m, p, cut, K), col = code < 0 ? C.bg : colOf(code), o = 4 * (j * iw + i);
+      D[o] = col[0]; D[o + 1] = col[1]; D[o + 2] = col[2]; D[o + 3] = 255;
+    }
+    og.putImageData(img, 0, 0);
+    g.imageSmoothingEnabled = s * k < 1; g.drawImage(offC, sv.ox + c0 * s, sv.oy + r0 * s, iw * k * s, ih * k * s);
+  }
+  // current prime
+  { const x = curPass(); if (x) ring(g, x.q, C.hi, 3); }
+  // highlight from the plot (or a pinned x)
+  const x = st.hov !== null ? st.hov : pinX();
+  if (st.tab === 'primes' && st.win && st.wx !== null) { const [a, b] = win(st.wx); shade(g, Math.max(0, a - 1), Math.min(SV.N, b - 1), W, H, css(st.wkind === 'ww' ? '--c1' : '--c4')); }
+  if (st.tab === 'primes') for (const m of st.marks) ring(g, m, css('--ring'), 3);
+  // row-width handle on the right edge
+  { const hx = sv.ox + st.cols * s, top = Math.max(0, sv.oy), bot = Math.min(H, sv.oy + rows * s);
+    if (hx > 0 && hx < W && bot > top) { g.fillStyle = css('--accent'); g.globalAlpha = .55; g.fillRect(hx + 2, top, 5, bot - top); g.globalAlpha = 1;
+      const my = (top + bot) / 2; g.fillStyle = css('--accent'); g.fillRect(hx, my - 18, 9, 36); } }
+  if (x !== null) {
+    const rg = st.tab === 'primes' && !st.win ? hlRange(x, 'pi') : null;
+    if (rg) shade(g, Math.max(0, rg[0] - 1), rg[1] - 1, W, H);
+    ring(g, x, C.ink, 2.2);
+  }
+}
+function ring(g, m, col, lw) {
+  const s = sv.s, c = (m - 1) % st.cols, r = Math.floor((m - 1) / st.cols), x = sv.ox + c * s, y = sv.oy + r * s, e = Math.max(3, s * .15);
+  g.strokeStyle = col; g.lineWidth = lw; g.strokeRect(x - e, y - e, s + 2 * e, s + 2 * e);
+}
+function shade(g, a, b, W, H, col) {          // cells a <= m < b, drawn row by row over the visible rows
+  const s = sv.s, cols = st.cols, r0 = Math.max(Math.floor(a / cols), Math.floor(-sv.oy / s)), r1 = Math.min(Math.floor((b - 1) / cols), Math.ceil((H - sv.oy) / s));
+  g.fillStyle = col || css('--hi'); g.globalAlpha = col ? .28 : .32;
+  for (let r = r0; r <= r1; r++) { const u = Math.max(r * cols, a), v = Math.min((r + 1) * cols, b); if (u < v) g.fillRect(sv.ox + (u - r * cols) * s, sv.oy + r * s, (v - u) * s, s); }
+  g.globalAlpha = 1; g.strokeStyle = css('--ink'); g.lineWidth = 1.5; g.beginPath();
+  for (let r = r0; r <= r1; r++) {
+    const r0c = r * cols, u = Math.max(r0c, a), v = Math.min(r0c + cols, b); if (u >= v) continue;
+    const X0 = n => sv.ox + (n - r0c) * s, yT = sv.oy + r * s, yB = yT + s;
+    const t1 = Math.min(v, a + cols); if (u < t1) { g.moveTo(X0(u), yT); g.lineTo(X0(t1), yT); }
+    const b0 = Math.max(u, b - cols); if (b0 < v) { g.moveTo(X0(b0), yB); g.lineTo(X0(v), yB); }
+    if (u === a || u === r0c) { g.moveTo(X0(u), yT); g.lineTo(X0(u), yB); }
+    if (v === b || v === r0c + cols) { g.moveTo(X0(v), yT); g.lineTo(X0(v), yB); }
+  }
+  g.stroke();
+}
+function winW(x) { const a = x - Math.floor(st.w / 2); return [a, a + st.w]; }
+function winR(x) { const a = Math.ceil((1 - st.ep) * x), b = Math.floor((1 + st.ep) * x) + 1; return [a, Math.max(a + 1, b)]; }
+const win = x => st.wkind === 'ww' ? winW(x) : winR(x);
+function wxOk(x) { const [a, b] = win(x); return x >= 2 && a >= 0 && b - 1 <= SV.N; }
+function clampWx(x) {
+  x = Math.max(2, Math.min(SV.N, Math.round(x)));
+  if (st.wkind === 'ww') { const lo = Math.floor(st.w / 2), hi = SV.N + 1 - st.w + Math.floor(st.w / 2); x = Math.max(lo, Math.min(hi, x)); }
+  else { const hi = Math.floor(SV.N / (1 + st.ep)); x = Math.min(hi, x); }
+  return Math.max(2, x);
+}
+function ensureWx() { if (st.wx === null) st.wx = clampWx(Ti((pv.ulo + pv.uhi) / 2)); else st.wx = clampWx(st.wx); }
+// slider 0..1000 <-> w (log, 2 .. N/4) or eps (log, 0.005 .. 0.9)
+const wMax = () => Math.max(3, Math.floor(SV.N / 4));
+const sToW = v => Math.max(2, Math.round(2 * Math.pow(wMax() / 2, v / 1000)));
+const wToS = w => Math.round(1000 * Math.log(w / 2) / Math.log(wMax() / 2));
+const sToE = v => +(0.005 * Math.pow(0.9 / 0.005, v / 1000)).toPrecision(2);
+const eToS = e => Math.round(1000 * Math.log(e / 0.005) / Math.log(0.9 / 0.005));
+function hlRange(x, mode) {
+  if (mode === 'pi') return [1, x + 1];
+  if (mode === 'ww') return winW(x);
+  if (mode === 'wr') return winR(x);
+  return null;
+}
+
+// --- plot (shared x, stacked tracks) ---
+const pv = { ulo: 0, uhi: 1, tracks: [] , ml: 0, pw: 0 };
+const T = x => st.xlog ? Math.log10(Math.max(x, 1)) : x;
+const Ti = u => st.xlog ? Math.pow(10, u) : u;
+function fitPlot() { pv.ulo = T(st.xlog ? 1 : 0); pv.uhi = T(SV.N); }
+function clampPlot() {
+  const lo = T(st.xlog ? 1 : 0), hi = T(SV.N), minSpan = st.xlog ? 0.02 : Math.min(8, SV.N);
+  let a = pv.ulo, b = pv.uhi; if (b - a < minSpan) { const c = (a + b) / 2; a = c - minSpan / 2; b = c + minSpan / 2; }
+  if (b - a > hi - lo) { a = lo; b = hi; }
+  if (a < lo) { b += lo - a; a = lo; } if (b > hi) { a -= b - hi; b = hi; }
+  pv.ulo = a; pv.uhi = b;
+}
+const PX = u => pv.ml + (u - pv.ulo) / (pv.uhi - pv.ulo) * pv.pw;
+const Xof = x => PX(T(x));
+const xAt = px => Ti(pv.ulo + (px - pv.ml) / pv.pw * (pv.uhi - pv.ulo));
+const TR = {
+  pi:  { title: 'π(x) = number of primes ≤ x' },
+  ww:  { title: () => `primes in [x − ${Math.floor(st.w / 2)}, x + ${st.w - Math.floor(st.w / 2)}) ÷ ${st.w}` },
+  wr:  { title: () => `primes in [(1−ε)x, (1+ε)x] ÷ number of integers there, ε = ${st.ep}` },
+};
+function valFn(k, K) {
+  if (k === 'pi') return { f: x => SV.pi(x), ok: x => x <= K };
+  if (k === 'ww') return { f: x => { const [a, b] = winW(x); return SV.count(a, b) / st.w; }, ok: x => { const [a, b] = winW(x); return a >= 0 && b - 1 <= K; } };
+  if (k === 'wr') return { f: x => { const [a, b] = winR(x); return SV.count(a, b) / (b - a); }, ok: x => { const [a, b] = winR(x); return x >= 1 && b - 1 <= K; } };
+}
+function drawPlot() {
+  const el = $('plotA'), [g, W, H] = fitCanvas(el, $('cvP')); if (!W || !H) return;
+  const K = st.k, fs = 14 * K, ink = css('--ink'), dim = css('--dim'), line = css('--line'), rule = css('--box-rule'), Kn = known();
+  g.fillStyle = css('--bg'); g.fillRect(0, 0, W, H);
+  st.trk.pi = true; st.trk.ww = st.win && st.wkind === 'ww'; st.trk.wr = st.win && st.wkind === 'wr';
+  const keys = ['pi', 'ww', 'wr'].filter(k => st.trk[k]);
+  pv.ml = 74 * K; pv.pw = W - pv.ml - 44 * K; const mt = 10, mb = 34 * K, th = 22 * K, gap = 10;
+  if (!keys.length) { g.fillStyle = dim; g.font = `${fs}px ${MONO}`; g.fillText('choose something to plot in the toolbar', pv.ml, 40); pv.tracks = []; return; }
+  const avail = H - mt - mb - keys.length * (th + gap);
+  const restH = avail / keys.length;
+  let y = mt; pv.tracks = [];
+  for (const k of keys) { y += th; const h = restH; pv.tracks.push({ k, y, h }); y += h + gap; }
+  const xlo = xAt(pv.ml), xhi = xAt(pv.ml + pv.pw), ppi = pv.pw / Math.max(1e-9, xhi - xlo);   // pixels per integer (linear)
+  const exact = !st.xlog && ppi >= 2;
+  const yBot = y - gap;
+  // x grid and labels
+  g.font = `${fs}px ${MONO}`; g.textAlign = 'center'; g.textBaseline = 'top';
+  const vlines = [];
+  if (!st.xlog) {
+    const stp = Math.max(1, niceStep(xhi - xlo, Math.max(3, pv.pw / (95 * K))));
+    for (let v = Math.ceil(xlo / stp) * stp; v <= xhi; v += stp) vlines.push([v, true]);
+  } else {
+    for (let e = Math.floor(Math.log10(Math.max(1, xlo))); e <= Math.ceil(Math.log10(xhi)); e++) for (let m = 1; m <= 9; m++) {
+      const v = m * Math.pow(10, e); if (v >= xlo && v <= xhi) vlines.push([v, m === 1 || (pv.uhi - pv.ulo < 1.2 && (m === 2 || m === 5))]);
+    }
+  }
+  for (const [v, lab] of vlines) {
+    const xx = Xof(v); g.strokeStyle = lab ? rule : line; g.lineWidth = lab ? 1 : .6;
+    for (const t of pv.tracks) { g.beginPath(); g.moveTo(xx, t.y); g.lineTo(xx, t.y + t.h); g.stroke(); }
+    if (lab) { g.fillStyle = dim; g.fillText(comma(v), xx, yBot + 8); }
+  }
+  g.textAlign = 'right'; g.fillText('x', pv.ml + pv.pw, yBot + 8 + fs * 1.2);
+  // tracks
+  const cols = { ind: css('--prime'), pi: css('--prime'), ww: css('--c1'), wr: css('--c4') };
+  for (const t of pv.tracks) {
+    const { k, y: ty, h } = t;
+    g.fillStyle = ink; g.font = `${fs}px ${MONO}`; g.textAlign = 'left'; g.textBaseline = 'bottom';
+    g.fillText(typeof TR[k].title === 'function' ? TR[k].title() : TR[k].title, pv.ml, ty - 3);
+    g.save(); g.beginPath(); g.rect(pv.ml, ty, pv.pw, h); g.clip();
+    let ylo, yhi, pts = [];
+    {
+      const vf = valFn(k, Kn);
+      if (exact) { for (let n = Math.max(0, Math.floor(xlo)); n <= Math.ceil(xhi); n++) if (vf.ok(n)) pts.push([n, vf.f(n)]); }
+      else for (let px = pv.ml; px <= pv.ml + pv.pw; px++) { const x = Math.floor(xAt(px)); if (vf.ok(x)) pts.push([x, vf.f(x), px]); }
+      if (k === 'pi') { ylo = pts.length ? pts[0][1] : 0; yhi = pts.length ? pts[pts.length - 1][1] : 1; }
+      else { ylo = Infinity; yhi = -Infinity; for (const p of pts) { ylo = Math.min(ylo, p[1]); yhi = Math.max(yhi, p[1]); } if (!pts.length) { ylo = 0; yhi = 1; } }
+      if (st.y0) ylo = 0;
+      const sp = (yhi - ylo) || Math.max(1, yhi) * .5; const lo0 = ylo; ylo -= sp * .06; yhi += sp * .08; if (st.y0 || (lo0 >= 0 && ylo < 0)) ylo = 0;
+    }
+    if (st.ylock[k]) [ylo, yhi] = st.ylock[k];
+    t.ylo = ylo; t.yhi = yhi;
+    const Y = v => ty + h - (v - ylo) / (yhi - ylo) * h;
+    t.Y = Y; t.pts = pts;
+    // y grid
+    const ys = (() => { let s = niceStep(yhi - ylo, Math.max(2, h / (36 * K))); if (k === 'pi') s = Math.max(1, Math.round(s)); const o = []; for (let v = Math.ceil(ylo / s) * s; v <= yhi; v += s) o.push(v); return o; })();
+    g.strokeStyle = line; g.lineWidth = 1;
+    for (const v of ys) { g.beginPath(); g.moveTo(pv.ml, Y(v)); g.lineTo(pv.ml + pv.pw, Y(v)); g.stroke(); }
+    g.strokeStyle = cols[k]; g.fillStyle = cols[k];
+    if (pts.length) {
+      g.lineWidth = 2.2;
+      const build = () => { g.beginPath();
+        if (exact) {           // step function: value at n holds on [n, n+1)
+          pts.forEach(([n, v], i) => { if (i === 0) g.moveTo(Xof(n), Y(v)); else { g.lineTo(Xof(n), Y(pts[i - 1][1])); g.lineTo(Xof(n), Y(v)); } });
+          const [nl, vl] = pts[pts.length - 1]; g.lineTo(Xof(nl + 1), Y(vl));
+        } else pts.forEach(([x, v, px], i) => i ? g.lineTo(px, Y(v)) : g.moveTo(px, Y(v))); };
+      if (k !== 'pi' && st.win && st.wx !== null) {     // traced up to the window, faint beyond it
+        const xc = Math.max(pv.ml, Math.min(pv.ml + pv.pw, Xof(st.wx + 0.5)));
+        g.save(); g.beginPath(); g.rect(pv.ml, ty, xc - pv.ml, h); g.clip(); build(); g.stroke(); g.restore();
+        if (!st.sweeping) { g.save(); g.beginPath(); g.rect(xc, ty, pv.ml + pv.pw - xc, h); g.clip(); g.globalAlpha = .3; build(); g.stroke(); g.restore(); }
+      } else { build(); g.stroke(); }
+      if (k === 'pi' && exact && ppi >= 8) for (const [n, v] of pts) if (SV.S[n]) { g.beginPath(); g.arc(Xof(n), Y(v), 3.5 * K, 0, 7); g.fill(); }
+      // comparisons, only when asked
+      const labs = [];
+      const over = (f, col, from, name) => { g.strokeStyle = col; g.lineWidth = 2; g.setLineDash([6, 4]); g.beginPath(); let st0 = true, last = null;
+        for (let px = pv.ml; px <= pv.ml + pv.pw; px += 2) { const x = xAt(px); if (x < from) continue; const v = f(x); st0 ? g.moveTo(px, Y(v)) : g.lineTo(px, Y(v)); st0 = false; if (Y(v) > ty + 8 && Y(v) < ty + h - 4) last = [px, Y(v)]; } g.stroke(); g.setLineDash([]);
+        if (last) labs.push([last[0], last[1], name, col]); };
+      if (k === 'pi' && st.ovX) over(x => x / Math.log(x), css('--c2'), 3, 'x / ln x');
+      if (k === 'pi' && st.ovL) over(Li, css('--c4'), 2, 'Li(x)');
+      if (k !== 'pi' && st.ovD) over(x => 1 / Math.log(x), css('--c4'), 3, '1 / ln x');
+      // name each curve at its right end (x / ln x below its line, Li(x) above, so the two never collide)
+      g.font = `bold ${fs * 1.05}px ${MONO}`; g.textAlign = 'right';
+      for (const [px, py, name, col] of labs) { const below = name === 'x / ln x'; g.textBaseline = below ? 'top' : 'bottom'; const tw = g.measureText(name).width, yy = below ? py + 6 : Math.max(py - 6, ty + fs * 1.4);
+        g.fillStyle = css('--bg'); g.globalAlpha = .85; g.fillRect(px - 6 - tw - 3, below ? yy - 1 : yy - fs * 1.2, tw + 6, fs * 1.25); g.globalAlpha = 1; g.fillStyle = col; g.fillText(name, px - 6, yy); }
+    }
+    // not sieved yet
+    if (Kn < xhi) { const xk = Math.max(pv.ml, Xof(Kn + 1)); g.fillStyle = css('--tint'); g.globalAlpha = .75; g.fillRect(xk, ty, pv.ml + pv.pw - xk, h); g.globalAlpha = 1;
+      if (pv.ml + pv.pw - xk > 120) { g.fillStyle = dim; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('not sieved yet', (xk + pv.ml + pv.pw) / 2, ty + h / 2); } }
+    g.restore();
+    g.strokeStyle = rule; g.lineWidth = 1; g.strokeRect(pv.ml, ty, pv.pw, h);
+    if (st.ylock[k]) { g.fillStyle = css('--err'); g.font = `${fs}px ${MONO}`; g.textAlign = 'right'; g.textBaseline = 'bottom'; g.fillText('y fixed: double-click the y numbers to refit', pv.ml + pv.pw, ty - 3); }
+    g.fillStyle = dim; g.textAlign = 'right'; g.textBaseline = 'middle';
+    for (const v of ys) if (Y(v) >= ty - 1 && Y(v) <= ty + h + 1) g.fillText(tickLab(v), pv.ml - 7, Y(v));
+  }
+  if (st.win && st.wx !== null && pv.tracks.length > 1) {
+    const [a, b] = win(st.wx), tp = pv.tracks[0], td = pv.tracks[1], wc = cols[td.k];
+    const A = Xof(a), B = Xof(b), xx = Xof(st.wx), xa2 = Math.max(pv.ml, A), xb2 = Math.min(pv.ml + pv.pw, B);
+    if (xb2 > xa2 - 2) {
+      g.fillStyle = wc; g.globalAlpha = .2; g.fillRect(xa2, tp.y, Math.max(3, xb2 - xa2), tp.h); g.globalAlpha = 1;
+      g.strokeStyle = wc; g.lineWidth = 2.5; for (const X0 of [A, B]) if (X0 >= pv.ml - 1 && X0 <= pv.ml + pv.pw + 1) { g.beginPath(); g.moveTo(X0, tp.y); g.lineTo(X0, tp.y + tp.h); g.stroke(); }
+      // the rise of pi across the window = the primes in it
+      const v0 = SV.pi(a - 1), v1 = SV.pi(b - 1), y0 = tp.Y(v0), y1 = tp.Y(v1), bx = Math.min(pv.ml + pv.pw - 4, Math.max(pv.ml + 4, B));
+      g.lineWidth = 2; g.setLineDash([4, 3]); g.beginPath(); g.moveTo(xa2, y0); g.lineTo(bx, y0); g.stroke(); g.setLineDash([]);
+      g.lineWidth = 3.5; g.beginPath(); g.moveTo(bx, y0); g.lineTo(bx, y1); g.stroke();
+      g.font = `bold ${fs}px ${MONO}`; g.fillStyle = wc; g.textAlign = 'left'; g.textBaseline = 'middle';
+      const lab = `${comma(v1 - v0)} primes`, lw = g.measureText(lab).width, lx = bx + 8 + lw > pv.ml + pv.pw ? xa2 - 8 - lw : bx + 8;
+      g.fillStyle = css('--bg'); g.globalAlpha = .85; g.fillRect(lx - 3, (y0 + y1) / 2 - fs * .7, lw + 6, fs * 1.4); g.globalAlpha = 1; g.fillStyle = wc; g.fillText(lab, lx, (y0 + y1) / 2);
+      g.textAlign = 'center'; g.textBaseline = 'top'; g.fillStyle = wc;
+      const wl = `width ${comma(b - a)}`; g.fillText(wl, Math.max(pv.ml + 60, Math.min(pv.ml + pv.pw - 60, (xa2 + xb2) / 2)), tp.y + 4);
+      // connector down to the density point
+      const vf = valFn(td.k, Kn);
+      if (vf.ok(st.wx)) { const d = vf.f(st.wx), yd = td.Y(d);
+        g.strokeStyle = wc; g.lineWidth = 2; g.setLineDash([6, 4]); g.beginPath(); g.moveTo(xx, tp.y + tp.h); g.lineTo(xx, yd); g.stroke(); g.setLineDash([]);
+        g.fillStyle = wc; g.strokeStyle = css('--bg'); g.lineWidth = 2; g.beginPath(); g.arc(xx, yd, 8 * K, 0, 7); g.fill(); g.stroke();
+        const dl = `${comma(v1 - v0)} / ${comma(b - a)} = ${d.toFixed(4)}`; g.font = `bold ${fs}px ${MONO}`; const dw = g.measureText(dl).width, dx = xx + 14 + dw > pv.ml + pv.pw ? xx - 14 - dw : xx + 14;
+        g.fillStyle = css('--bg'); g.globalAlpha = .85; g.fillRect(dx - 3, yd - fs * 1.9, dw + 6, fs * 1.4); g.globalAlpha = 1; g.fillStyle = wc; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(dl, dx, yd - fs * 1.2); }
+    }
+  }
+  // markers
+  const mark = (x, col, dash, labels) => {
+    if (x === null || x < xlo - 1 || x > xhi + 1) return;
+    const xx = Xof(x);
+    g.strokeStyle = col; g.lineWidth = 2; g.setLineDash(dash ? [5, 4] : []);
+    g.beginPath(); g.moveTo(xx, pv.tracks[0].y); g.lineTo(xx, yBot); g.stroke(); g.setLineDash([]);
+    if (x > Kn) return;
+    for (const t of pv.tracks) { const vf = valFn(t.k, Kn); if (!vf.ok(x)) continue;
+      const v = vf.f(x), yy = t.Y(v);
+      g.fillStyle = css('--ring'); g.strokeStyle = ink; g.lineWidth = 1.5; g.beginPath(); g.arc(xx, yy, 6 * K, 0, 7); g.fill(); g.stroke();
+      if (labels) { const tx = t.k === 'pi' ? comma(v) : v.toFixed(4); g.font = `${fs}px ${MONO}`; g.textBaseline = 'bottom'; const tw = g.measureText(tx).width, lx = xx + 9 + tw > pv.ml + pv.pw ? xx - 9 - tw : xx + 9;
+        g.fillStyle = css('--bg'); g.globalAlpha = .85; g.fillRect(lx - 2, yy - 6 - fs, tw + 4, fs + 2); g.globalAlpha = 1; g.fillStyle = ink; g.textAlign = 'left'; g.fillText(tx, lx, yy - 5); } }
+    if (labels) { g.font = `${fs}px ${MONO}`; g.textAlign = 'center'; g.textBaseline = 'bottom'; g.fillStyle = ink; g.fillText(comma(x), xx, pv.tracks[0].y - 2 - fs * 1.3); }
+  };
+  for (const m of st.marks) mark(m, css('--ring'), false, true);
+  if (st.hov !== null && !st.marks.includes(st.hov)) mark(st.hov, ink, true);
+}
+function readoutA() {
+  const x = st.hov !== null ? st.hov : pinX(), Kn = known();
+  if (st.tab === 'primes' && st.win && st.wx !== null && st.hov === null) { const [a, b] = win(st.wx), k = SV.count(a, b), m = b - a;
+    $('roA').innerHTML = `window at x = <b>${comma(st.wx)}</b>: [${comma(a)}, ${comma(b - 1)}], width <b>${comma(m)}</b>, <b>${comma(k)}</b> primes, density <b>${f4(k / m)}</b>`; return; }
+  if (st.tab === 'sieve' && !done() && st.hov === null) { $('roA').innerHTML = st.status; return; }
+  if (x === null) { $('roA').innerHTML = `<b>${comma(SV.total)}</b> primes up to ${comma(SV.N)}.` + (st.tab === 'primes' ? ' Drag across the grid to count the primes in a range; click to mark a number.' : ''); return; }
+  let t = `<b>${comma(x)}</b>`;
+  if (st.tab === 'sieve' && !done()) { $('roA').innerHTML = cellText(x); return; }
+  {
+    t += x < 2 ? ' (neither)' : SV.S[x] ? ` is prime: the <b>${ordinal(SV.pi(x))}</b> prime` : ` = ${factorHTML(SV, x)}`;
+    if (st.tab !== 'primes') { $('roA').innerHTML = t; return; }
+    if (st.trk.pi && !SV.S[x]) t += ` &nbsp; &pi;(${comma(x)}) = <b>${comma(SV.pi(x))}</b>`;
+    if (st.trk.ww) { const [a, b] = winW(x); if (a >= 0 && b - 1 <= Kn) t += ` &nbsp; window [${comma(a)}, ${comma(b - 1)}]: ${SV.count(a, b)} primes in ${st.w} = <b>${f4(SV.count(a, b) / st.w)}</b>`; }
+    if (st.trk.wr) { const [a, b] = winR(x); if (b - 1 <= Kn) t += ` &nbsp; [${comma(a)}, ${comma(b - 1)}]: ${comma(SV.count(a, b))} in ${comma(b - a)} = <b>${f4(SV.count(a, b) / (b - a))}</b>`; }
+  }
+  $('roA').innerHTML = t;
+}
+function drawSieveTab() {
+  const p = curP();
+  const tot = NP() + 1; $('aSl').value = done() ? 1000 : Math.round((st.idx + st.frac) / tot * 1000);
+  const x = curPass(), fac = st.rep !== 'num';
+  st.status = done() ? '' : (st.idx === 0 && st.frac === 0) ? (fac ? 'Nothing broken apart yet: every number is one black piece.' : 'Nothing crossed out yet.')
+    : !x ? `Past √${comma(SV.N)}: every ${fac ? 'leftover' : 'number not crossed out'} is ${fac ? '1 or ' : ''}a prime.`
+    : x.k === 1 ? (fac ? `${p} is prime. Pass for ${p}: each multiple of ${p} (circled) gives up one factor ${p}.`
+                       : `${p} is prime. Multiples of ${p}: new ones orange, already crossed out ones framed (every one below ${p}² = ${comma(p * p)}).`)
+    : `Pass for ${comma(x.q)} = ${p}<sup>${x.k}</sup>: one more factor ${p} from each multiple of ${comma(x.q)}` + (fac ? '.' : ' (nothing new to cross out; its multiples are framed).');
+  $('wctl').style.display = st.win ? '' : 'none';
+  $('wTxt').innerHTML = st.wkind === 'ww' ? `w = ${comma(st.w)}` : `&epsilon; = ${st.ep}`;
+  drawSieve(); if (st.tab === 'primes') drawPlot(); readoutA();
+}
+
+// pointer handling (sieve and plot)
+function dragger(el, onDrag, onClick, onMove, onLeave) {
+  let d = null;
+  el.addEventListener('pointerdown', e => { d = { x: e.offsetX, y: e.offsetY, moved: 0 }; el.setPointerCapture(e.pointerId); });
+  el.addEventListener('pointermove', e => {
+    if (d) { const dx = e.offsetX - d.x, dy = e.offsetY - d.y; d.moved += Math.abs(dx) + Math.abs(dy); d.x = e.offsetX; d.y = e.offsetY; if (d.moved > 3) onDrag(dx, dy); }
+    else onMove(e.offsetX, e.offsetY);
+  });
+  el.addEventListener('pointerup', e => { if (d && d.moved <= 3) onClick(e.offsetX, e.offsetY, e); d = null; });
+  el.addEventListener('contextmenu', e => e.preventDefault());
+  el.addEventListener('pointerleave', () => { if (!d) onLeave(); });
+}
+const cvS = $('cvS'), cvP = $('cvP');
+const ordinal = n => { const t = n % 100, u = n % 10; return comma(n) + (t >= 11 && t <= 13 ? 'th' : u === 1 ? 'st' : u === 2 ? 'nd' : u === 3 ? 'rd' : 'th'); };
+// what a cell is at this moment of the sieve
+function cellText(m) {
+  if (st.rep !== 'num') return partialText(m);
+  const B = `<b>${comma(m)}</b>`; if (m < 2) return `${B} (neither prime nor composite)`;
+  const code = status(m, curP(), cutoff(), known()), p = curP();
+  if (code === 4) return `${B} is prime` + (done() ? `: the ${ordinal(SV.pi(m))} prime` : '');
+  if (code === 1) return `${B} not crossed out yet`;
+  const f = `${B} = ${factorHTML(SV, m)}`;
+  if (done()) return f;
+  if (code === 3) return `${f}, crossed out now by ${p}`;
+  if (code === 5) return `${f}, a multiple of ${p}, already crossed out by ${SV.spf[m]}`;
+  return `${f}, crossed out by ${SV.spf[m]}`;
+}
+const pinX = () => st.marks.length ? st.marks[st.marks.length - 1] : null;
+function toggleMark(m) { if (m === null) return; const i = st.marks.indexOf(m); if (i >= 0) st.marks.splice(i, 1); else { st.marks.push(m); if (st.marks.length > 8) st.marks.shift(); } }
+function showTip(e, html) { const t = $('tip'); if (!html) { t.style.display = 'none'; return; } t.innerHTML = html; t.style.display = 'block'; t.style.left = (e.clientX + 16) + 'px'; t.style.top = (e.clientY + 16) + 'px'; }
+function cellClamped(x, y) { const c = Math.max(0, Math.min(st.cols - 1, Math.floor((x - sv.ox) / sv.s))), r = Math.max(0, Math.floor((y - sv.oy) / sv.s)); return Math.max(1, Math.min(SV.N, r * st.cols + c + 1)); }
+// sieve grid: scroll pans, pinch zooms, drag selects a range (Primes) or pans (Sieve), the right-edge bar sets the row width
+let sd = null;
+cvS.addEventListener('wheel', e => { e.preventDefault(); if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY)) sv.ox -= e.deltaX; else zoomSieve(Math.exp(-e.deltaY * (e.ctrlKey ? 0.012 : 0.0018)), e.offsetX, e.offsetY); drawSieve(); }, { passive: false });
+cvS.addEventListener('dblclick', e => { zoomSieve(2.5, e.offsetX, e.offsetY); drawSieve(); });
+cvS.addEventListener('contextmenu', e => e.preventDefault());
+cvS.addEventListener('pointerdown', e => {
+  const x = e.offsetX, y = e.offsetY, hx = sv.ox + st.cols * sv.s;
+  const mode = (x >= hx - 4 && x <= hx + 12) ? 'resize' : 'pan';
+  sv.pend = null; sd = { mode, x, y, moved: 0, m0: cellClamped(x, y) }; cvS.setPointerCapture(e.pointerId);
+});
+cvS.addEventListener('pointermove', e => {
+  const x = e.offsetX, y = e.offsetY;
+  if (!sd) {
+    const hx = sv.ox + st.cols * sv.s; cvS.style.cursor = (x >= hx - 4 && x <= hx + 12) ? 'ew-resize' : 'grab';
+    const m = cellAt(x, y);
+    showTip(e, m === null ? '' : cellText(m));
+    if (m !== st.hov) { st.hov = m; drawSieveTab(); }
+    return;
+  }
+  const dx = x - sd.x, dy = y - sd.y; sd.moved += Math.abs(dx) + Math.abs(dy); sd.x = x; sd.y = y;
+  if (sd.mode === 'pan') { sv.ox += dx; sv.oy += dy; drawSieve(); }
+  else if (sd.mode === 'resize') { const c = Math.max(2, Math.min(20000, Math.round((x - sv.ox) / sv.s))); if (c !== st.cols) { st.cols = c; if (TABN[st.tab]) TABN[st.tab].cols = c; $('cols').value = c; $('colsR').value = colsToR(c); drawSieveTab(); } }
+});
+cvS.addEventListener('pointerup', e => {
+  if (sd && sd.mode === 'pan' && sd.moved < 4 && st.tab === 'primes' && st.win) { const m = cellAt(e.offsetX, e.offsetY); if (m !== null) { stopSweep(); st.wx = clampWx(m); drawSieveTab(); } }
+  sd = null;
+});
+cvS.addEventListener('pointerleave', () => { showTip(null, ''); if (!sd) { st.hov = null; drawSieveTab(); } });
+$('zIn').onclick = () => { zoomSieve(1.8, sv.W / 2, sv.H / 2); drawSieve(); };
+$('zOut').onclick = () => { zoomSieve(1 / 1.8, sv.W / 2, sv.H / 2); drawSieve(); };
+$('zFit').onclick = () => { sv.pend = null; fitSieve(); drawSieve(); };
+// plot: scroll / pinch zooms x (over the y numbers: that track's y), drag pans, shift-drag selects, click marks
+function onWin(x, y) {
+  if (!st.win || st.wx === null || pv.tracks.length < 2) return false;
+  const xx = Xof(st.wx); if (Math.abs(x - xx) <= 12) return true;
+  const [a, b] = win(st.wx), tp = pv.tracks[0];
+  return y >= tp.y && y <= tp.y + tp.h && x >= Math.min(Xof(a), xx - 8) && x <= Math.max(Xof(b), xx + 8);
+}
+// sweep: slide the window across the visible x range
+let swRaf = null, swT = 0;
+function stopSweep() { st.sweeping = false; if (swRaf) cancelAnimationFrame(swRaf); swRaf = null; $('sweepB').textContent = 'sweep'; }
+function startSweep() {
+  ensureWx(); st.sweeping = true; $('sweepB').textContent = 'stop';
+  const u0 = T(clampWx(Ti(pv.ulo))), u1 = T(clampWx(Ti(pv.uhi))); let u = T(st.wx); if (u >= u1 - (u1 - u0) * 0.01) u = u0;
+  swT = performance.now();
+  const step = t => { const dt = Math.min(0.1, (t - swT) / 1000); swT = t; u += (u1 - u0) * dt / 9;
+    if (u >= u1) { st.wx = clampWx(Ti(u1)); stopSweep(); drawSieveTab(); return; }
+    st.wx = clampWx(Ti(u)); drawSieveTab(); swRaf = requestAnimationFrame(step); };
+  swRaf = requestAnimationFrame(step);
+}
+function trackAt(y) { for (const t of pv.tracks) if (y >= t.y - 4 && y <= t.y + t.h + 4) return t.k; return null; }
+const trackObj = k => pv.tracks.find(t => t.k === k);
+function plotX(px) { const x = xAt(px); return Math.max(0, Math.min(SV.N, Math.floor(x))); }
+function zoomY(k, f, py) { const t = trackObj(k); if (!t) return; const yc = t.yhi - (py - t.y) / t.h * (t.yhi - t.ylo); st.ylock[k] = [yc - (yc - t.ylo) * f, yc + (t.yhi - yc) * f]; }
+function panY(k, dy) { const t = trackObj(k); if (!t) return; const dv = dy / t.h * (t.yhi - t.ylo); st.ylock[k] = [t.ylo + dv, t.yhi + dv]; }
+cvP.addEventListener('wheel', e => {
+  e.preventDefault(); const k = trackAt(e.offsetY);
+  if (e.altKey) { if (k) { zoomY(k, Math.exp(e.deltaY * (e.ctrlKey ? 0.012 : 0.0018)), e.offsetY); drawPlot(); } return; }
+  if (Math.abs(e.deltaX) > Math.abs(e.deltaY) && !e.ctrlKey) { const du = e.deltaX / pv.pw * (pv.uhi - pv.ulo); pv.ulo += du; pv.uhi += du; }
+  else { const f = Math.exp(e.deltaY * (e.ctrlKey ? 0.012 : 0.0018)), uc = pv.ulo + (e.offsetX - pv.ml) / pv.pw * (pv.uhi - pv.ulo); pv.ulo = uc - (uc - pv.ulo) * f; pv.uhi = uc + (pv.uhi - uc) * f; }
+  clampPlot(); drawPlot();
+}, { passive: false });
+cvP.addEventListener('contextmenu', e => e.preventDefault());
+cvP.addEventListener('dblclick', e => { const k = trackAt(e.offsetY); if (e.offsetX < pv.ml && k) delete st.ylock[k]; else { fitPlot(); st.ylock = {}; } drawPlot(); });
+let pd = null;
+cvP.addEventListener('pointerdown', e => { const x = e.offsetX, y = e.offsetY, k = trackAt(y);
+  let mode = x < pv.ml ? 'ypan' : 'pan';
+  if (mode === 'pan' && onWin(x, y)) { mode = 'slide'; stopSweep(); }
+  pd = { mode, k, x, y, y0: y, moved: 0, x0: plotX(x), w0: st.wx }; cvP.setPointerCapture(e.pointerId); });
+cvP.addEventListener('pointermove', e => {
+  const x = e.offsetX, y = e.offsetY;
+  if (!pd) {
+    { let c = x < pv.ml ? 'ns-resize' : 'grab'; if (x >= pv.ml && onWin(x, y)) c = 'ew-resize'; cvP.style.cursor = c; }
+    if (x < pv.ml || x > pv.ml + pv.pw) { if (st.hov !== null) { st.hov = null; drawSieveTab(); } return; }
+    const k = trackAt(y); if (k) st.hmode = k; st.hov = plotX(x); drawSieveTab(); return;
+  }
+  const dx = x - pd.x, dy = y - pd.y; pd.moved += Math.abs(dx) + Math.abs(dy); pd.x = x; pd.y = y;
+  if (pd.mode === 'ypan') { if (pd.k && pd.moved > 3) { zoomY(pd.k, Math.exp(dy * 0.01), pd.y0); drawPlot(); } }
+  else if (pd.mode === 'slide') { st.wx = clampWx(pd.w0 + plotX(x) - pd.x0); st.hov = null; drawSieveTab(); }
+  else if (pd.moved > 3) { const du = -dx / pv.pw * (pv.uhi - pv.ulo); pv.ulo += du; pv.uhi += du; clampPlot(); if (pd.k && st.ylock[pd.k]) panY(pd.k, dy); drawPlot(); }
+});
+cvP.addEventListener('pointerup', e => {
+  if (pd && pd.mode === 'pan' && pd.moved < 4 && st.win && e.offsetX >= pv.ml && e.offsetX <= pv.ml + pv.pw) { stopSweep(); st.wx = clampWx(plotX(e.offsetX)); st.hov = null; drawSieveTab(); }
+  pd = null;
+});
+cvP.addEventListener('pointerleave', () => { if (!pd) { st.hov = null; drawSieveTab(); } });
+$('pFit').onclick = () => { fitPlot(); st.ylock = {}; drawPlot(); };
+function centerSieveOn(m) {
+  if (m === null) return; const s = sv.s, x = sv.ox + ((m - 1) % st.cols) * s, y = sv.oy + Math.floor((m - 1) / st.cols) * s;
+  if (x < 0 || x > sv.W - s || y < 0 || y > sv.H - s) { sv.ox += sv.W / 2 - x; sv.oy += sv.H / 2 - y; }
+}
+
+// ======================= WAVES: Riemann's formula, straight on pi(x) =======================
+// pi(x) = R(x) - sum over zeros rho of R(x^rho) - 1/ln x + (1/pi) arctan(pi/ln x),  R(x) = sum mu(n)/n li(x^(1/n))
+// (Riesel and Gohl's form). R(x) by Gram's series; R(x^rho) ~ sum over n <= nmax of mu(n)/n Ei(rho ln x / n),
+// nmax = max(10, log2 of the view's right end + 1), the same across the view so the waves have no jumps.
+// Checked in Python with these 300 zeros: on x = 2.5, 3.5, ..., 99.5 the curve is within 0.126 of pi(x).
+const ZEROS = [14.134725142,21.022039639,25.01085758,30.424876126,32.935061588,37.586178159,40.918719012,43.327073281,48.005150881,49.773832478,52.970321478,56.446247697,59.347044003,60.831778525,65.112544048,67.079810529,69.546401711,72.067157674,75.704690699,77.144840069,79.33737502,82.910380854,84.735492981,87.425274613,88.809111208,92.491899271,94.651344041,95.870634228,98.831194218,101.317851006,103.72553804,105.446623052,107.168611184,111.029535543,111.874659177,114.320220915,116.226680321,118.790782866,121.370125002,122.946829294,124.256818554,127.51668388,129.5787042,131.087688531,133.497737203,134.756509753,138.116042055,139.736208952,141.123707404,143.111845808,146.000982487,147.422765343,150.053520421,150.925257612,153.024693811,156.112909294,157.597591818,158.849988171,161.188964138,163.030709687,165.537069188,167.184439978,169.094515416,169.911976479,173.41153652,174.754191523,176.441434298,178.377407776,179.91648402,182.207078484,184.874467848,185.598783678,187.228922584,189.416158656,192.026656361,193.079726604,195.26539668,196.876481841,198.015309676,201.264751944,202.493594514,204.189671803,205.394697202,207.906258888,209.576509717,211.690862595,213.34791936,214.547044783,216.169538508,219.067596349,220.714918839,221.430705555,224.007000255,224.98332467,227.42144428,229.337413306,231.2501887,231.987235253,233.693404179,236.524229666,237.769820481,239.555477573,241.049157796,242.823271934,244.070898497,247.136990075,248.10199006,249.573689645,251.014947795,253.069986748,255.306256455,256.380713694,258.610439492,259.87440699,260.805084505,263.573893905,265.557851839,266.614973782,267.921915083,269.970449024,271.494055642,273.459609188,275.587492649,276.452049503,278.25074353,279.229250928,282.465114765,283.211185733,284.835963981,286.667445363,287.911920501,289.579854929,291.846291329,293.558434139,294.965369619,295.573254879,297.979277062,299.840326054,301.649325462,302.69674959,304.864371341,305.728912602,307.219496128,310.109463147,311.16514153,312.427801181,313.985285731,315.475616089,317.734805942,318.853104256,321.160134309,322.144558672,323.466969558,324.862866052,327.443901262,329.03307168,329.953239728,331.474467583,333.645378525,334.211354833,336.841850428,338.339992851,339.858216725,341.042261111,342.05487751,344.66170294,346.347870566,347.272677584,349.316260871,350.408419349,351.878649025,353.488900489,356.017574977,357.151302252,357.952685102,359.743754953,361.289361696,363.331330579,364.736024114,366.212710288,367.993575482,368.968438096,370.050919212,373.061928372,373.864873911,375.825912767,376.324092231,378.43668025,379.872975347,381.484468617,383.44352945,384.956116815,385.861300846,387.222890222,388.846128354,391.456083564,392.24508334,393.427743844,395.582870011,396.381854223,397.91873621,399.985119876,401.839228601,402.861917764,404.2364418,405.13438746,407.581460387,408.947245502,410.513869193,411.972267804,413.26273607,415.018809755,415.455214996,418.38770579,419.861364818,420.643827625,422.076710059,423.716579627,425.069882494,427.208825084,428.127914077,430.328745431,431.301306931,432.138641735,433.889218481,436.161006433,437.581698168,438.621738656,439.918442214,441.683199201,442.904546303,444.319336278,446.860622696,447.441704194,449.148545685,450.12694578,451.403308445,453.986737807,454.974683769,456.328426689,457.903893064,459.513415281,460.087944422,462.065367275,464.057286911,465.671539211,466.570286931,467.43904621,469.536004559,470.773655478,472.799174662,473.835232345,475.600339369,476.769015237,478.075263767,478.942181535,481.830339376,482.834782791,483.851427212,485.539148129,486.528718262,488.38056709,489.661761578,491.398821594,493.314441582,493.957997805,495.358828822,496.429696216,498.58078243,500.309084942,501.604446965,502.276270327,504.499773313,505.415231742,506.46415271,508.800700336,510.264227944,511.5622897,512.623144531,513.668985555,515.435057167,517.589668572,518.234223148,520.106310412,521.525193449,522.456696178,523.960530892,525.077385687,527.903641601,528.406213852,529.806226319,530.866917884,532.688183028,533.779630754,535.664314076,537.069759083,538.428526176,540.213166376,540.631390247,541.847437121];
+const MU = [0,1,-1,-1,0,-1,1,-1,0,0,1,-1,0,-1,1,1,0,-1,0,-1,0,1,1,-1,0,0,1,0,0,-1,-1,-1,0,1,1,1,0,-1,1,1,0];
+const EGAM = 0.5772156649015329;
+const cinv = (r, i) => { const d = r * r + i * i; return [r / d, -i / d]; };
+function cEi(zr, zi) {   // Ei(z), principal branch
+  const a = Math.hypot(zr, zi);
+  if (a < 20) {
+    let tr = 1, ti = 0, sr = 0, si = 0;
+    for (let k = 1; k < 300; k++) {
+      const nr = (tr * zr - ti * zi) / k, ni = (tr * zi + ti * zr) / k; tr = nr; ti = ni; sr += tr / k; si += ti / k;
+      if (Math.abs(tr) + Math.abs(ti) < 1e-16 * k * (1 + Math.abs(sr) + Math.abs(si))) break;
+    }
+    return [EGAM + Math.log(a) + sr, Math.atan2(zi, zr) + si];
+  }
+  // Ei(z) = -E1(-z) + i pi sgn(Im z), E1 by continued fraction (modified Lentz)
+  const wr = -zr, wi = -zi; let br = wr + 1, bi = wi, cr = 1e300, ci = 0;
+  let [dr, di] = cinv(br, bi), hr = dr, hi = di;
+  for (let i = 1; i < 400; i++) {
+    const an = -i * i; br += 2;
+    [dr, di] = cinv(an * dr + br, an * di + bi);
+    const [qr, qi] = cinv(cr, ci); cr = br + an * qr; ci = bi + an * qi;
+    const er = cr * dr - ci * di, ei = cr * di + ci * dr, nh = hr * er - hi * ei; hi = hr * ei + hi * er; hr = nh;
+    if (Math.abs(er - 1) + Math.abs(ei) < 1e-15) break;
+  }
+  const m = Math.exp(zr), xr = m * Math.cos(zi), xi = m * Math.sin(zi);
+  return [-(hr * xr - hi * xi), -(hr * xi + hi * xr) + (zi > 0 ? Math.PI : -Math.PI)];
+}
+const ZETAK = (() => { const a = [0]; for (let s = 2; s <= 300; s++) { const N = 20; let t = 0; for (let n = 1; n < N; n++) t += Math.pow(n, -s);
+  t += Math.pow(N, 1 - s) / (s - 1) + 0.5 * Math.pow(N, -s) + s * Math.pow(N, -s - 1) / 12; a.push(t); } return a; })();   // ZETAK[k] = zeta(k + 1)
+function Rgram(x) { const L = Math.log(x); let t = 1, s = 1; for (let k = 1; k < 290; k++) { t *= L / k; const u = t / (k * ZETAK[k]); s += u; if (k > L && Math.abs(u) < 1e-15 * Math.abs(s)) break; } return s; }
+const smoothPart = x => { const L = Math.log(x); return Rgram(x) - 1 / L + Math.atan(Math.PI / L) / Math.PI; };
+function zeroWave(x, g, nmax) {   // the pair 1/2 +- i g: -(R(x^rho) + R(x^conj rho)) = -2 Re R(x^rho), n up to nmax
+  const L = Math.log(x); let s = 0;
+  for (let n = 1; n <= nmax; n++) if (MU[n]) { const [r] = cEi(0.5 * L / n, g * L / n); s += MU[n] / n * r; }
+  return -2 * s;
+}
+const PIW = (() => { const N = 10000, c = new Int32Array(N + 1), s = new Uint8Array(N + 1); let k = 0;
+  for (let i = 2; i <= N; i++) { if (!s[i]) { k++; for (let j = i * i; j <= N; j += i) s[j] = 1; } c[i] = k; } return c; })();
+const piW = x => x < 2 ? 0 : PIW[Math.min(10000, Math.floor(x))];
+// ---- zeta itself, for the inset's phase colouring (same colours as the Phase Portrait Lab: hue = arg / 2 pi, red at arg 0)
+// Euler-Maclaurin for Re s >= -1/2 (N grows with |Im s|), the reflection formula to the left. Returns [ln|zeta|, arg zeta].
+const EMC = [1 / 12, -1 / 720, 1 / 30240, -1 / 1209600, 1 / 47900160, -691 / 1307674368000];
+const cmul = (a, b) => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]];
+function zetaEM(sr, si) {
+  const N = Math.min(400, 10 + Math.ceil(Math.abs(si) / 4)); let ar = 0, ai = 0;
+  for (let n = 1; n < N; n++) { const l = Math.log(n), m = Math.exp(-sr * l); ar += m * Math.cos(si * l); ai -= m * Math.sin(si * l); }
+  const lN = Math.log(N), mN = Math.exp(-sr * lN), Ns = [mN * Math.cos(si * lN), -mN * Math.sin(si * lN)];   // N^-s
+  const N1s = [Ns[0] * N, Ns[1] * N], [ir, ii] = cinv(sr - 1, si);   // N^(1-s) / (s - 1)
+  ar += N1s[0] * ir - N1s[1] * ii + Ns[0] / 2; ai += N1s[0] * ii + N1s[1] * ir + Ns[1] / 2;
+  let P = [sr, si], Np = [Ns[0] / N, Ns[1] / N];   // P = s(s+1)...(s+2k-2), Np = N^(-s-2k+1)
+  for (let k = 0; k < EMC.length; k++) {
+    const t = cmul(P, Np); ar += EMC[k] * t[0]; ai += EMC[k] * t[1];
+    P = cmul(cmul(P, [sr + 2 * k + 1, si]), [sr + 2 * k + 2, si]); Np = [Np[0] / (N * N), Np[1] / (N * N)];
+  }
+  return [ar, ai];
+}
+function logGamma(zr, zi) {   // a logarithm of Gamma(z) (any branch: only arg mod 2 pi matters here), Re z > 0
+  let accR = 0, accI = 0;
+  while (zr < 10) { accR += Math.log(Math.hypot(zr, zi)); accI += Math.atan2(zi, zr); zr += 1; }
+  const lr = Math.log(Math.hypot(zr, zi)), li = Math.atan2(zi, zr);
+  let r = (zr - 0.5) * lr - zi * li - zr + 0.5 * Math.log(2 * Math.PI), i = (zr - 0.5) * li + zi * lr - zi;
+  const [wr, wi] = cinv(zr, zi), w2 = cmul([wr, wi], [wr, wi]); let t = [wr, wi];
+  for (const c of [1 / 12, -1 / 360, 1 / 1260, -1 / 1680]) { r += c * t[0]; i += c * t[1]; t = cmul(t, w2); }
+  return [r - accR, i - accI];
+}
+function logSin(a, b) {   // a logarithm of sin(a + ib)
+  if (Math.abs(b) < 15) { const s = [Math.sin(a) * Math.cosh(b), Math.cos(a) * Math.sinh(b)]; return [Math.log(Math.hypot(s[0], s[1])), Math.atan2(s[1], s[0])]; }
+  return [Math.abs(b) - Math.LN2, Math.atan2(Math.sign(b) * Math.cos(a), Math.sin(a))];
+}
+function zetaLog(sr, si) {
+  if (sr >= -0.5) { const z = zetaEM(sr, si); return [Math.log(Math.hypot(z[0], z[1])), Math.atan2(z[1], z[0])]; }
+  // zeta(s) = 2^s pi^(s-1) sin(pi s / 2) Gamma(1 - s) zeta(1 - s)
+  const z1 = zetaEM(1 - sr, -si), ls = logSin(Math.PI * sr / 2, Math.PI * si / 2), lg = logGamma(1 - sr, -si);
+  return [sr * Math.LN2 + (sr - 1) * Math.log(Math.PI) + ls[0] + lg[0] + Math.log(Math.hypot(z1[0], z1[1])),
+          si * Math.LN2 + si * Math.log(Math.PI) + ls[1] + lg[1] + Math.atan2(z1[1], z1[0])];
+}
+window.__zetaLog = zetaLog;   // for testing only
+function phaseRGB(lw) {   // the Lab's colouring: hsv(arg/2pi, 0.9, v), v shaded by log2|w| and 12 phase sectors
+  if (!isFinite(lw[0]) || lw[0] < -40) return [0, 0, 0];
+  let h = lw[1] / (2 * Math.PI); h -= Math.floor(h);
+  const lm = lw[0] / Math.LN2, v = (0.84 + 0.16 * (lm - Math.floor(lm))) * (0.90 + 0.10 * ((12 * h) - Math.floor(12 * h)));
+  const f = k => { const p = Math.abs(((h + k) % 1) * 6 - 3); return v * (1 - 0.9 + 0.9 * Math.min(1, Math.max(0, p - 1))); };
+  return [f(0), f(2 / 3), f(1 / 3)].map(x => Math.round(255 * x));
+}
+const zimg = { key: '', cv: null, row: 0 };
+function zetaImage(w, h, R0, R1, I0, I1, budget) {   // offscreen picture of zeta's phase, filled a few rows at a time
+  const key = [w, h, R0, R1, I0, I1].join('|');
+  if (zimg.key !== key) { zimg.key = key; zimg.cv = document.createElement('canvas'); zimg.cv.width = w; zimg.cv.height = h; zimg.row = 0; zimg.ctx = zimg.cv.getContext('2d'); zimg.data = zimg.ctx.createImageData(w, h); }
+  const t0 = performance.now(), d = zimg.data.data;
+  while (zimg.row < h && performance.now() - t0 < budget) {
+    const j = zimg.row++, si = I1 - (j + 0.5) / h * (I1 - I0);
+    for (let i = 0; i < w; i++) { const sr = R0 + (i + 0.5) / w * (R1 - R0), c = phaseRGB(zetaLog(sr, si)), o = 4 * (j * w + i); d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255; }
+  }
+  zimg.ctx.putImageData(zimg.data, 0, 0);
+  return zimg.row >= h;
+}
+
+const WMAX = 10000;
+const wv = { lo: 1, hi: 100, ylo: null, yhi: null, z: null, ml: 0, pw: 0, cache: null, raf: 0, hov: null, drag: null, geo: null };
+const wxAt = px => wv.lo + (px - wv.ml) / wv.pw * (wv.hi - wv.lo);
+function wClamp() { let s = wv.hi - wv.lo; s = Math.max(2, Math.min(WMAX - 1, s)); if (wv.lo < 1) wv.lo = 1; wv.hi = wv.lo + s; if (wv.hi > WMAX) { wv.hi = WMAX; wv.lo = WMAX - s; } }
+function wCache(n) {   // per view: the sample xs, the smooth part, and one wave per zero, filled in as needed
+  const key = `${wv.lo}|${wv.hi}|${n}`; let c = wv.cache;
+  if (!c || c.key !== key) {
+    const xs = new Float64Array(n), base = new Float64Array(n);
+    for (let i = 0; i < n; i++) { xs[i] = wv.lo + (wv.hi - wv.lo) * i / (n - 1); base[i] = xs[i] >= 1.9 ? smoothPart(xs[i]) : NaN; }
+    c = wv.cache = { key, n, xs, base, waves: [], nmax: Math.max(10, Math.floor(Math.log2(wv.hi)) + 1) };
+  }
+  return c;
+}
+function wFill(c, need, budget) {
+  const t0 = performance.now();
+  while (c.waves.length < need && performance.now() - t0 < budget) {
+    const g = ZEROS[c.waves.length], w = new Float32Array(c.n);
+    for (let i = 0; i < c.n; i++) w[i] = c.xs[i] >= 1.9 ? zeroWave(c.xs[i], g, c.nmax) : 0;
+    c.waves.push(w);
+  }
+  return c.waves.length >= need;
+}
+const ZIM = 650;   // the inset stays within |Im s| <= 650: past the last zero listed (541.8), and where zeta here is accurate
+function zClamp(Z) { let s = Math.min(2 * ZIM, Z.I1 - Z.I0); if (Z.I0 < -ZIM) { Z.I0 = -ZIM; Z.I1 = Z.I0 + s; } if (Z.I1 > ZIM) { Z.I1 = ZIM; Z.I0 = Z.I1 - s; }
+  let r = Math.min(40, Z.R1 - Z.R0); if (Z.R0 < -30) { Z.R0 = -30; Z.R1 = Z.R0 + r; } if (Z.R1 > 30) { Z.R1 = 30; Z.R0 = Z.R1 - r; } return Z; }
+const insetAuto = Kz => { const G = Math.max(30, ZEROS[Math.max(Kz, 1) - 1] * 1.15); return { R0: -2.6, R1: 1.8, I0: -G, I1: G }; };
+function drawWaves() {
+  const el = $('wavA'), [g, W, H] = fitCanvas(el, $('cvW')); if (!W || !H) return;
+  const K = st.k, fs = 14 * K, ink = css('--ink'), dim = css('--dim'), line = css('--line'), rule = css('--box-rule');
+  const cCurve = css('--now'), cBase = css('--c1'), cWave = css('--c4');
+  g.fillStyle = css('--bg'); g.fillRect(0, 0, W, H);
+  const Kz = st.Kz, zW = st.wPlane ? Math.round(215 * K) : 0, showStrip = st.wStrip && Kz > 0;
+  wv.ml = 62 * K; wv.pw = Math.max(50, W - wv.ml - 22 * K - zW);
+  el.querySelector('.ovl').style.right = Math.round(W - wv.ml - wv.pw) + 'px';
+  const mt = 34 * K, stripH = showStrip ? Math.round((H - mt) * 0.2) : 0;
+  const stripTop = H - stripH - 10, mainBot = showStrip ? stripTop - 34 * K - 22 * K : H - 34 * K;
+  const n = Math.max(50, Math.round(wv.pw)), c = wCache(n);
+  let pending = !wFill(c, Kz, 40);
+  const have = Math.min(Kz, c.waves.length);
+  const sum = new Float64Array(n); for (let j = 0; j < have; j++) { const w = c.waves[j]; for (let i = 0; i < n; i++) sum[i] += w[i]; }
+  const X = x => wv.ml + (x - wv.lo) / (wv.hi - wv.lo) * wv.pw;
+  let ylo, yhi;
+  if (wv.ylo !== null) { ylo = wv.ylo; yhi = wv.yhi; }
+  else { const p0 = piW(wv.lo), p1 = piW(wv.hi), sp = Math.max(2, p1 - p0); ylo = p0 - sp * 0.07 - 0.6; yhi = p1 + sp * 0.07 + 0.6; }
+  const Y = v => mainBot - (v - ylo) / (yhi - ylo) * (mainBot - mt);
+  // grid
+  g.font = `${fs}px ${MONO}`; g.lineWidth = 1;
+  const xs = Math.max(wv.hi - wv.lo < 8 ? 0.5 : 1, niceStep(wv.hi - wv.lo, Math.max(3, wv.pw / (95 * K))));
+  g.textAlign = 'center'; g.textBaseline = 'top';
+  for (let v = Math.ceil(wv.lo / xs) * xs; v <= wv.hi; v += xs) { const xx = X(v); g.strokeStyle = rule; g.beginPath(); g.moveTo(xx, mt); g.lineTo(xx, mainBot); g.stroke();
+    if (showStrip) { g.beginPath(); g.moveTo(xx, stripTop); g.lineTo(xx, H - 10); g.stroke(); } g.fillStyle = dim; g.fillText(tickLab(v), xx, mainBot + 6); }
+  g.textAlign = 'right'; g.fillText('x', wv.ml + wv.pw, mainBot + 6 + fs * 1.15);
+  const ys = niceStep(yhi - ylo, Math.max(3, (mainBot - mt) / (60 * K))); g.textBaseline = 'middle';
+  for (let v = Math.ceil(ylo / ys) * ys; v <= yhi; v += ys) { const yy = Y(v); g.strokeStyle = line; g.beginPath(); g.moveTo(wv.ml, yy); g.lineTo(wv.ml + wv.pw, yy); g.stroke(); g.fillStyle = dim; g.fillText(tickLab(v), wv.ml - 8, yy); }
+  g.save(); g.beginPath(); g.rect(wv.ml, mt, wv.pw, mainBot - mt); g.clip();
+  g.strokeStyle = ink; g.lineWidth = 2; g.beginPath();
+  if (wv.pw / (wv.hi - wv.lo) >= 2) { let y = piW(wv.lo); g.moveTo(X(wv.lo), Y(y)); for (let m = Math.floor(wv.lo) + 1; m <= wv.hi; m++) { const v = piW(m); if (v !== y) { g.lineTo(X(m), Y(y)); g.lineTo(X(m), Y(v)); y = v; } } g.lineTo(X(wv.hi), Y(y)); }
+  else for (let px = 0; px <= wv.pw; px++) { const v = piW(wxAt(wv.ml + px)); px ? g.lineTo(wv.ml + px, Y(v)) : g.moveTo(wv.ml, Y(v)); }
+  g.stroke();
+  const path = (f, col, lw, dash) => { g.strokeStyle = col; g.lineWidth = lw; g.setLineDash(dash || []); g.beginPath(); let on = false;
+    for (let i = 0; i < n; i++) { const v = f(i); if (!isFinite(v)) { on = false; continue; } const xx = X(c.xs[i]), yy = Y(v); on ? g.lineTo(xx, yy) : g.moveTo(xx, yy); on = true; } g.stroke(); g.setLineDash([]); };
+  const hot = wv.hot;
+  path(i => c.base[i], cBase, (Kz ? 1.6 : 2.6) + (hot === 'R' ? 1.6 : 0), Kz ? [6, 5] : null);
+  if (Kz) path(i => c.base[i] + sum[i], cCurve, 2.4 + (hot === 'K' ? 1.6 : 0));
+  g.restore();
+  g.strokeStyle = rule; g.strokeRect(wv.ml, mt, wv.pw, mainBot - mt);
+  // legend (its boxes are hover targets for the formulas)
+  let lx = wv.ml; const legs = []; g.textBaseline = 'middle'; g.textAlign = 'left'; g.font = `${fs * 1.05}px ${MONO}`;
+  const leg = (col, txt, dash, lw, kind) => { const x0 = lx; g.strokeStyle = col; g.lineWidth = lw; g.setLineDash(dash || []); g.beginPath(); g.moveTo(lx, mt / 2); g.lineTo(lx + 26 * K, mt / 2); g.stroke(); g.setLineDash([]);
+    g.fillStyle = ink; g.fillText(txt, lx + 32 * K, mt / 2); lx += 32 * K + g.measureText(txt).width; legs.push({ x0, x1: lx, kind }); lx += 26 * K; };
+  leg(ink, 'primes up to x  (π)', null, 2, 'pi'); leg(cBase, "Riemann's curve  (R)", Kz ? [6, 5] : null, Kz ? 1.6 : 2.6, 'R');
+  if (Kz) leg(cCurve, `+ ${Kz} wave${Kz === 1 ? '' : 's'}`, null, 2.4, 'K');
+  if (have < Kz) { g.fillStyle = dim; g.fillText(`adding waves ... ${have} of ${Kz}`, lx, mt / 2); }
+  let sy = null, wNew = null;
+  if (showStrip && have >= 1) {
+    const kk = c.waves[Kz - 1] ? Kz : have; wNew = c.waves[kk - 1]; const gam = ZEROS[kk - 1]; let mx = 1e-9; for (let i = 0; i < n; i++) mx = Math.max(mx, Math.abs(wNew[i]));
+    sy = v => stripTop + stripH / 2 - v / mx * stripH * 0.45;
+    g.fillStyle = ink; g.textAlign = 'left'; g.textBaseline = 'bottom'; g.font = `${fs}px ${MONO}`;
+    g.fillText(`the newest wave alone: from the zeros ½ ± ${gam.toFixed(4)} i`, wv.ml, stripTop - 4);
+    g.strokeStyle = rule; g.strokeRect(wv.ml, stripTop, wv.pw, stripH); g.strokeStyle = line; g.beginPath(); g.moveTo(wv.ml, sy(0)); g.lineTo(wv.ml + wv.pw, sy(0)); g.stroke();
+    g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillStyle = dim; g.fillText('±' + (+mx.toPrecision(2)), wv.ml - 8, stripTop + 8 * K);
+    g.save(); g.beginPath(); g.rect(wv.ml, stripTop, wv.pw, stripH); g.clip();
+    g.strokeStyle = cWave; g.lineWidth = 1.8 + (hot === 'W' ? 1.4 : 0); g.beginPath(); let on = false;
+    for (let i = 0; i < n; i++) { if (c.xs[i] < 1.9) continue; const xx = X(c.xs[i]), yy = sy(wNew[i]); on ? g.lineTo(xx, yy) : g.moveTo(xx, yy); on = true; } g.stroke(); g.restore();
+  }
+  // where the zeros are: a piece of the complex plane, optionally coloured by the phase of zeta
+  let ins = null;
+  if (zW) {
+    const x0 = W - zW + 18 * K, x1 = W - 12, y0 = mt, y1 = mainBot, Z = wv.z || insetAuto(Kz), { R0, R1, I0, I1 } = Z;
+    const PX = r => x0 + (r - R0) / (R1 - R0) * (x1 - x0), PY = v => y1 - (v - I0) / (I1 - I0) * (y1 - y0);
+    ins = { x0, x1, y0, y1, R0, R1, I0, I1 };
+    g.save(); g.beginPath(); g.rect(x0, y0, x1 - x0, y1 - y0); g.clip();
+    if (st.wZc) {
+      const cell = 3, iw = Math.max(8, Math.round((x1 - x0) / cell)), ih = Math.max(8, Math.round((y1 - y0) / cell));
+      if (!zetaImage(iw, ih, R0, R1, I0, I1, 30)) pending = true;
+      g.imageSmoothingEnabled = true; g.drawImage(zimg.cv, x0, y0, x1 - x0, y1 - y0);
+    } else { g.fillStyle = css('--tint'); g.fillRect(PX(0), y0, PX(1) - PX(0), y1 - y0); }
+    const axc = st.wZc ? 'rgba(255,255,255,.85)' : dim;
+    g.strokeStyle = axc; g.lineWidth = 1; g.beginPath(); g.moveTo(x0, PY(0)); g.lineTo(x1, PY(0)); g.moveTo(PX(0), y0); g.lineTo(PX(0), y1); g.stroke();
+    if (st.wZc) { g.strokeStyle = 'rgba(255,255,255,.6)'; g.setLineDash([3, 4]); g.beginPath(); g.moveTo(PX(1), y0); g.lineTo(PX(1), y1); g.stroke(); g.setLineDash([]); }
+    g.strokeStyle = st.wZc ? '#fff' : cCurve; g.globalAlpha = .6; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(PX(.5), y0); g.lineTo(PX(.5), y1); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
+    const ts = niceStep(I1 - I0, 4.5); g.font = `${fs * .9}px ${MONO}`; g.textAlign = 'left'; g.textBaseline = 'middle';
+    for (let v = Math.ceil(I0 / ts) * ts; v <= I1; v += ts) { if (Math.abs(v) < 1e-9) continue; g.strokeStyle = axc; g.beginPath(); g.moveTo(PX(0) - 3, PY(v)); g.lineTo(PX(0) + 3, PY(v)); g.stroke();
+      g.fillStyle = st.wZc ? '#fff' : dim; g.fillText(tickLab(v).replace('-', '−'), x0 + 3, PY(v)); }
+    const pr = 5 * K; g.strokeStyle = st.wZc ? '#fff' : ink; g.lineWidth = 2; g.beginPath(); g.moveTo(PX(1) - pr, PY(0) - pr); g.lineTo(PX(1) + pr, PY(0) + pr); g.moveTo(PX(1) + pr, PY(0) - pr); g.lineTo(PX(1) - pr, PY(0) + pr); g.stroke();
+    for (let t = -2; t >= R0 - 0.01; t -= 2) { g.lineWidth = 1.5; g.strokeStyle = st.wZc ? '#fff' : ink; g.beginPath(); g.arc(PX(t), PY(0), 4 * K, 0, 7); if (!st.wZc) { g.fillStyle = css('--bg'); g.fill(); } g.stroke(); }
+    const inView = ZEROS.filter(z => (z >= I0 && z <= I1) || (-z >= I0 && -z <= I1)).length;
+    const rd = Math.max(2, Math.min(4.5 * K, (y1 - y0) / 4 / Math.max(10, inView)));
+    for (let i = 0; i < ZEROS.length; i++) for (const s of [1, -1]) {
+      const v = s * ZEROS[i]; if (v < I0 || v > I1) continue;
+      const used = i < Kz, xx = PX(.5), yy = PY(v); g.beginPath(); g.arc(xx, yy, used ? Math.max(rd, 2.4) : rd * .8, 0, 7);
+      if (st.wZc) { g.lineWidth = used ? 2 : 1; g.strokeStyle = used ? '#fff' : 'rgba(255,255,255,.7)'; g.stroke(); }   // rings, so zeta's colour wheel shows inside
+      else if (used) { g.fillStyle = cCurve; g.fill(); } else { g.strokeStyle = dim; g.lineWidth = 1; g.stroke(); }
+      if (i === Kz - 1) { g.strokeStyle = st.wZc ? '#fff' : ink; g.lineWidth = 1.6; g.beginPath(); g.arc(xx, yy, Math.max(rd, 2.4) + 4 * K, 0, 7); g.stroke(); }
+    }
+    g.restore();
+    g.strokeStyle = rule; g.lineWidth = 1; g.strokeRect(x0, y0, x1 - x0, y1 - y0);
+    g.font = `${fs * .9}px ${MONO}`; g.fillStyle = dim; g.textAlign = 'center'; g.textBaseline = 'top';
+    const rs = niceStep(R1 - R0, 4); const rl = []; for (let v = Math.ceil(R0 / rs) * rs; v <= R1 + 1e-9; v += rs) rl.push([v, tickLab(v).replace('-', '−')]);
+    if (0.5 >= R0 && 0.5 <= R1 && !rl.some(([v]) => Math.abs(v - 0.5) < 1e-9)) rl.push([0.5, '½']);
+    let lastX = -1e9; for (const [v, t] of rl.sort((a, b) => a[0] - b[0])) { const xx = PX(v); if (xx - lastX < 18 * K) continue; g.fillText(t, xx, y1 + 4); lastX = xx; }
+    g.textAlign = 'right'; g.fillText('Re s', x1, y1 + 4 + fs * 1.05);
+    g.textAlign = 'right'; g.textBaseline = 'top'; if (PX(0) > x0 + 30 && PX(0) < x1) g.fillText('Im s', PX(0) - 5, y0 + 3);
+    g.font = `${fs}px ${MONO}`; g.textAlign = 'left'; g.textBaseline = 'middle';
+    { const T = 'zeros of ζ(s) ↗', tw = g.measureText(T).width; g.fillStyle = LINKC; g.fillText(T, x0, mt / 2);
+      g.fillRect(x0, mt / 2 + fs * .55, tw, Math.max(1, fs * .06)); wv.zLink = { x0, x1: x0 + tw, y0: mt / 2 - fs * .7, y1: mt / 2 + fs * .7 }; }
+  }
+  if (pending) { cancelAnimationFrame(wv.raf); wv.raf = requestAnimationFrame(drawWaves); }
+  wv.geo = { mt, mainBot, stripTop, stripH: showStrip ? stripH : 0, X, Y, sy, n, c, sum, wNew, legs, ins, ylo, yhi };
+  const h = wv.hov; let t;
+  if (h !== null && h >= 1.9) { const i = Math.max(0, Math.min(n - 1, Math.round((h - wv.lo) / (wv.hi - wv.lo) * (n - 1)))), x = c.xs[i];
+    t = `x = <b>${x.toFixed(2)}</b> &nbsp; primes up to x: <b>${piW(x)}</b> &nbsp; Riemann's curve: <b>${c.base[i].toFixed(3)}</b>` + (Kz ? ` &nbsp; with ${have} wave${have === 1 ? '' : 's'}: <b>${(c.base[i] + sum[i]).toFixed(3)}</b>` : ''); }
+  else t = Kz ? `${Kz} wave${Kz === 1 ? '' : 's'}: one for each zero ½ ± γ i with γ up to ${ZEROS[Kz - 1].toFixed(3)}. Hover a curve or a legend entry for its formula.` : `Riemann's curve alone. Press +1 to add the wave of the first zero. Hover a curve for its formula.`;
+  $('roW').innerHTML = t;
+  $('zK').textContent = `${Kz} wave${Kz === 1 ? '' : 's'}`; $('kR').value = Kz; if (document.activeElement !== $('kT')) $('kT').value = Kz;
+  $('zplay').textContent = wz.anim ? 'stop' : 'play'; $('wZcB').classList.toggle('on', st.wZc);
+  for (const [id, v] of [['wxa', wv.lo], ['wxb', wv.hi], ['wya', ylo], ['wyb', yhi]]) if (document.activeElement !== $(id)) $(id).value = +v.toPrecision(5);
+}
+const wz = { anim: 0 };
+const stopZ = () => { if (wz.anim) { cancelAnimationFrame(wz.anim); wz.anim = 0; } };
+const setKz = v => { st.Kz = Math.max(0, Math.min(ZEROS.length, v)); drawAll(); };
+$('zm').onclick = () => { stopZ(); setKz(st.Kz - 1); };
+$('zp').onclick = () => { stopZ(); setKz(st.Kz + 1); };
+$('zplay').onclick = () => { if (wz.anim) { stopZ(); drawAll(); return; } if (st.Kz >= ZEROS.length) st.Kz = 0; let last = 0;
+  const stepZ = t => { if (t - last > 260) { last = t; setKz(st.Kz + Math.max(1, Math.floor(st.Kz / 12))); } if (st.Kz >= ZEROS.length) { stopZ(); drawAll(); return; } wz.anim = requestAnimationFrame(stepZ); };
+  wz.anim = requestAnimationFrame(stepZ); drawAll(); };
+$('kR').addEventListener('input', e => { stopZ(); setKz(+e.target.value); });
+$('kT').addEventListener('change', e => { const v = Math.round(+e.target.value); if (v >= 0 && v <= ZEROS.length) { stopZ(); setKz(v); } });
+for (const k of ['wStrip', 'wPlane', 'wZc']) $(k).addEventListener('change', e => { st[k] = e.target.checked; drawAll(); });
+$('wZcB').onclick = () => { st.wZc = !st.wZc; drawAll(); };
+// range boxes in View
+const numIn = id => { const v = Number($(id).value); return isFinite(v) ? v : null; };
+for (const id of ['wxa', 'wxb']) $(id).addEventListener('change', () => { const a = numIn('wxa'), b = numIn('wxb'); if (a !== null && b !== null && b > a) { wv.lo = a; wv.hi = b; wClamp(); } drawAll(); });
+for (const id of ['wya', 'wyb']) $(id).addEventListener('change', () => { const a = numIn('wya'), b = numIn('wyb'); if (a !== null && b !== null && b > a) { wv.ylo = a; wv.yhi = b; } drawAll(); });
+$('wyAuto').onclick = () => { wv.ylo = wv.yhi = null; drawAll(); };
+// pointer: drag the x numbers to stretch x, the y numbers to stretch y, the plot to pan, the inset to pan the plane
+const cvW = $('cvW');
+function region(px, py) {
+  const G = wv.geo; if (!G) return 'none';
+  const I = G.ins; if (I && px >= I.x0 && px <= I.x1 && py >= I.y0 && py <= I.y1) return 'inset';
+  if (px < wv.ml && py >= G.mt && py <= G.mainBot) return 'yaxis';
+  if (px >= wv.ml && px <= wv.ml + wv.pw && py > G.mainBot && py <= G.mainBot + 30 * st.k) return 'xaxis';
+  if (px >= wv.ml && px <= wv.ml + wv.pw && py >= G.mt && py <= G.mainBot) return 'plot';
+  if (G.stripH && px >= wv.ml && px <= wv.ml + wv.pw && py >= G.stripTop && py <= G.stripTop + G.stripH) return 'strip';
+  if (py < G.mt) return 'legend';
+  return 'none';
+}
+const yAtW = py => { const G = wv.geo; return G.ylo + (G.mainBot - py) / (G.mainBot - G.mt) * (G.yhi - G.ylo); };
+const lockY = () => { if (wv.ylo === null) { wv.ylo = wv.geo.ylo; wv.yhi = wv.geo.yhi; } };
+cvW.addEventListener('wheel', e => { e.preventDefault(); const r = region(e.offsetX, e.offsetY), f = Math.exp(e.deltaY * 0.0015);
+  if (r === 'inset') { const I = wv.geo.ins, Z = wv.z || { R0: I.R0, R1: I.R1, I0: I.I0, I1: I.I1 };
+    const im = I.I1 - (e.offsetY - I.y0) / (I.y1 - I.y0) * (I.I1 - I.I0), re = I.R0 + (e.offsetX - I.x0) / (I.x1 - I.x0) * (I.R1 - I.R0);
+    Z.I0 = im - (im - Z.I0) * f; Z.I1 = im + (Z.I1 - im) * f; if (e.shiftKey) { Z.R0 = re - (re - Z.R0) * f; Z.R1 = re + (Z.R1 - re) * f; } wv.z = zClamp(Z); drawAll(); return; }
+  if (e.shiftKey || r === 'yaxis') { lockY(); const y = yAtW(e.offsetY); wv.ylo = y - (y - wv.ylo) * f; wv.yhi = y + (wv.yhi - y) * f; drawAll(); return; }
+  const x = wxAt(e.offsetX); wv.lo = x - (x - wv.lo) * f; wv.hi = x + (wv.hi - x) * f; wClamp(); drawAll(); }, { passive: false });
+cvW.addEventListener('pointerdown', e => { const r = region(e.offsetX, e.offsetY); if (r === 'none' || r === 'legend') return; hideTip();
+  if (r !== 'inset' && r !== 'xaxis') lockY();
+  const I = wv.geo.ins;
+  wv.drag = { r, x: e.offsetX, y: e.offsetY, lo: wv.lo, hi: wv.hi, ylo: wv.ylo, yhi: wv.yhi, ax: wxAt(e.offsetX), ay: r === 'yaxis' || r === 'plot' ? yAtW(e.offsetY) : 0,
+    z: I ? { ...(wv.z || { R0: I.R0, R1: I.R1, I0: I.I0, I1: I.I1 }) } : null, I };
+  cvW.setPointerCapture(e.pointerId); });
+cvW.addEventListener('pointermove', e => {
+  const D = wv.drag;
+  if (D) { const dx = e.offsetX - D.x, dy = e.offsetY - D.y;
+    if (D.r === 'xaxis') { const f = Math.exp(-dx / 200), a = D.ax; wv.lo = a - (a - D.lo) * f; wv.hi = a + (D.hi - a) * f; wClamp(); }
+    else if (D.r === 'yaxis') { const f = Math.exp(dy / 200), a = D.ay; wv.ylo = a - (a - D.ylo) * f; wv.yhi = a + (D.yhi - a) * f; }
+    else if (D.r === 'plot' || D.r === 'strip') { const d = dx / wv.pw * (D.hi - D.lo); wv.lo = D.lo - d; wv.hi = D.hi - d; wClamp();
+      if (D.r === 'plot') { const G = wv.geo, e2 = dy / (G.mainBot - G.mt) * (D.yhi - D.ylo); wv.ylo = D.ylo + e2; wv.yhi = D.yhi + e2; } }
+    else if (D.r === 'inset') { const I = D.I, Z = D.z, ur = dx / (I.x1 - I.x0) * (Z.R1 - Z.R0), ui = dy / (I.y1 - I.y0) * (Z.I1 - Z.I0);
+      wv.z = zClamp({ R0: Z.R0 - ur, R1: Z.R1 - ur, I0: Z.I0 + ui, I1: Z.I1 + ui }); }
+    wv.hov = null; drawAll(); return; }
+  const r = region(e.offsetX, e.offsetY);
+  cvW.style.cursor = r === 'xaxis' ? 'ew-resize' : r === 'yaxis' ? 'ns-resize' : '';
+  wv.hov = r === 'plot' || r === 'strip' ? wxAt(e.offsetX) : null;
+  const was = wv.hot; wv.hot = hitTip(e, r); if (wv.hot !== was || wv.hov !== null) drawWaves(); });
+cvW.addEventListener('pointerup', () => { wv.drag = null; });
+cvW.addEventListener('pointerleave', () => { if (!wv.drag) { wv.hov = null; wv.hot = null; hideTip(); drawWaves(); } });
+const wFit = () => { wv.lo = 1; wv.hi = 100; wv.ylo = wv.yhi = null; drawAll(); };
+const onZLink = e => { const L = wv.zLink; return L && e.offsetX >= L.x0 && e.offsetX <= L.x1 && e.offsetY >= L.y0 && e.offsetY <= L.y1; };
+cvW.addEventListener('click', e => { if (onZLink(e)) window.open(ZETA_LAB_URL, '_blank'); });
+cvW.addEventListener('pointermove', e => { if (onZLink(e)) cvW.style.cursor = 'pointer'; });
+cvW.addEventListener('dblclick', e => { if (region(e.offsetX, e.offsetY) === 'inset') { wv.z = null; drawAll(); } else wFit(); }); $('wFitB').onclick = () => { wv.z = null; wFit(); };
+// formulas on hover
+const tipEl = $('tip');
+function hideTip() { tipEl.style.display = 'none'; }
+function showTip(e, html) { tipEl.innerHTML = html; tipEl.style.display = 'block'; tipEl.style.maxWidth = '560px';
+  const w = tipEl.offsetWidth, h = tipEl.offsetHeight; let x = e.clientX + 16, y = e.clientY + 16;
+  if (x + w > innerWidth - 8) x = e.clientX - w - 16; if (y + h > innerHeight - 8) y = e.clientY - h - 16; tipEl.style.left = x + 'px'; tipEl.style.top = y + 'px'; }
+const F_R = `<b>Riemann's curve</b><br>R(x) = &Sigma;<sub>n&ge;1</sub> &mu;(n)/n &middot; li(x<sup>1/n</sup>)<br>&nbsp;&nbsp;&nbsp;= li(x) &minus; &frac12; li(x<sup>1/2</sup>) &minus; &frac13; li(x<sup>1/3</sup>) &minus; &frac15; li(x<sup>1/5</sup>) + &frac16; li(x<sup>1/6</sup>) &minus; ...<br><span style="color:var(--dim)">li(y) = &int;<sub>0</sub><sup>y</sup> dt / ln t; &mu;(n) is 0 if a square divides n, else (&minus;1)<sup>number of primes in n</sup></span>`;
+const F_PI = `<b>primes up to x</b><br>&pi;(x) = the number of primes p &le; x`;
+const F_K = K => `<b>Riemann's curve + ${K} wave${K === 1 ? '' : 's'}</b><br>R(x) &minus; &Sigma;<sub>first ${K} zero pair${K === 1 ? '' : 's'}</sub> 2 Re R(x<sup>&rho;</sup>) &minus; 1/ln x + (1/&pi;) arctan(&pi;/ln x)<br><span style="color:var(--dim)">With every zero &rho; this is exactly &pi;(x) (Riemann 1859; this form: Riesel and G&ouml;hl):<br>&pi;(x) = R(x) &minus; &Sigma;<sub>&rho;</sub> R(x<sup>&rho;</sup>) &minus; 1/ln x + (1/&pi;) arctan(&pi;/ln x)</span>`;
+const F_W = (k, x) => { const gm = ZEROS[k - 1]; return `<b>the wave of the zeros ½ ± ${gm.toFixed(6)} i</b> (zero pair ${k})<br>&minus;R(x<sup>&rho;</sup>) &minus; R(x<sup>&rho;&#773;</sup>) = &minus;2 Re R(x<sup>&rho;</sup>), &nbsp; &rho; = ½ + ${gm.toFixed(6)} i<br>&nbsp;&nbsp;&nbsp;= &minus;2 Re &Sigma;<sub>n&ge;1</sub> &mu;(n)/n &middot; li(x<sup>(½ + ${gm.toFixed(4)} i)/n</sup>)` + (x !== null ? `<br><span style="color:var(--dim)">at x = ${x.toFixed(2)}: ${zeroWave(Math.max(1.9, x), gm, wv.cache ? wv.cache.nmax : 10).toFixed(4)}</span>` : ''); };
+function hitTip(e, r) {
+  const G = wv.geo; if (!G) { hideTip(); return null; } const px = e.offsetX, py = e.offsetY;
+  if (r === 'legend') { const L = G.legs.find(l => px >= l.x0 - 4 && px <= l.x1 + 4); if (L) { showTip(e, L.kind === 'R' ? F_R : L.kind === 'K' ? F_K(st.Kz) : F_PI); return L.kind; } }
+  if (r === 'plot') { const i = Math.max(0, Math.min(G.n - 1, Math.round((wxAt(px) - wv.lo) / (wv.hi - wv.lo) * (G.n - 1)))), x = G.c.xs[i];
+    const dK = st.Kz ? Math.abs(G.Y(G.c.base[i] + G.sum[i]) - py) : 1e9, dR = Math.abs(G.Y(G.c.base[i]) - py), dP = Math.abs(G.Y(piW(x)) - py);
+    const m = Math.min(dK, dR, dP);
+    if (m < 9) { if (m === dK) { showTip(e, F_K(st.Kz)); return 'K'; } if (m === dR) { showTip(e, F_R); return 'R'; } showTip(e, F_PI); return null; } }
+  if (r === 'strip' && G.wNew) { showTip(e, F_W(Math.min(st.Kz, G.c.waves.length), wxAt(px))); return 'W'; }
+  if (r === 'inset') { const I = G.ins, im = I.I1 - (py - I.y0) / (I.y1 - I.y0) * (I.I1 - I.I0), re = I.R0 + (px - I.x0) / (I.x1 - I.x0) * (I.R1 - I.R0);
+    const pxPerIm = (I.y1 - I.y0) / (I.I1 - I.I0), pxPerRe = (I.x1 - I.x0) / (I.R1 - I.R0); let best = -1, bd = 10;
+    for (let i = 0; i < ZEROS.length; i++) for (const s of [1, -1]) { const d = Math.hypot((re - .5) * pxPerRe, (im - s * ZEROS[i]) * pxPerIm); if (d < bd) { bd = d; best = i; } }
+    if (best >= 0) { showTip(e, `<b>zero pair ${best + 1}</b>: ζ(½ ± ${ZEROS[best].toFixed(6)} i) = 0` + (best < st.Kz ? ' (its wave is in use)' : '') + `<br><span style="color:var(--dim)">its wave: &minus;2 Re R(x<sup>&rho;</sup>), &rho; = ½ + ${ZEROS[best].toFixed(4)} i</span>`); return null; }
+    const lw = zetaLog(re, im), z = Math.exp(lw[0]); showTip(e, `s = ${re.toFixed(3).replace('-', '−')} ${im < 0 ? '−' : '+'} ${Math.abs(im).toFixed(3)} i<br>|ζ(s)| = ${z.toPrecision(4)}, arg ζ(s) = ${(lw[1] / Math.PI * 180 - 360 * Math.round(lw[1] / (2 * Math.PI))).toFixed(1)}°<br><span style="color:var(--dim)">drag to move, scroll to zoom along the line (shift: both directions), double-click to reset</span>`); return null; }
+  hideTip(); return null;
+}
+
+// ======================= wiring =======================
+const CHECKS = ['y0'];
+function drawAll() {
+  document.body.dataset.tab = st.tab; document.body.style.setProperty('--k', st.k);
+  for (const b of $('tabs').children) b.classList.toggle('on', b.dataset.t === st.tab);
+  for (const b of $('ksz').children) b.classList.toggle('on', +b.dataset.k === st.k);
+  for (const b of $('nsz').children) b.classList.toggle('on', +b.dataset.n === st.N);
+  $('winB').classList.toggle('on', st.win);
+  for (const b of $('wkind').children) b.classList.toggle('on', b.dataset.w === st.wkind);
+  for (const b of $('xsc').children) b.classList.toggle('on', (b.dataset.s === 'log') === st.xlog);
+  for (const b of $('spd').children) b.classList.toggle('on', +b.dataset.v === st.speed);
+  for (const b of $('repS').children) b.classList.toggle('on', b.dataset.r === st.rep);
+  for (const b of $('colPre').children) b.classList.toggle('on', b.dataset.c === (st.colP ? st.colP + ',' + st.colC : ''));
+  for (const k of CHECKS) $(k).checked = st[k];
+  $('cols').value = st.cols; $('colsR').value = colsToR(st.cols); $('wS').value = st.wkind === 'ww' ? wToS(st.w) : eToS(st.ep);
+  $('winB').textContent = st.win ? 'window ✓' : 'window'; for (const b of $('cmp').querySelectorAll('button')) b.classList.toggle('on', st[b.dataset.o]);
+  if (st.win && st.tab === 'primes') ensureWx();
+  for (const k of ['wStrip', 'wPlane', 'wZc']) $(k).checked = st[k];
+  if (st.tab === 'waves') drawWaves(); else drawSieveTab();
+  try { history.replaceState(null, '', `#tab=${st.tab}&N=${st.N}&cols=${st.cols}` + (st.tab === 'waves' ? `&K=${st.Kz}` + (st.wZc ? '&zc=1' : '') : '') + (st.rep !== 'num' ? '&rep=' + st.rep : '') + (st.colP ? `&pc=${st.colP}&cc=${st.colC}` : '')); } catch (e) {}
+}
+const segClick = (id, fn) => $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (b) { fn(b.dataset); drawAll(); } });
+const maxCols = () => Math.max(4, Math.min(5000, st.N));
+const colsToR = c => Math.round(1000 * Math.log(c / 2) / Math.log(maxCols() / 2));
+const rToCols = v => Math.max(2, Math.round(2 * Math.pow(maxCols() / 2, v / 1000)));
+const niceCols = N => ({ 100: 10, 1000: 30, 10000: 100, 100000: 300, 1000000: 1000, 10000000: 3000 })[N] || Math.round(Math.sqrt(N));
+segClick('tabs', d => { if (st.playing) stopPlay(); stopSweep(); stopZ(); const was = st.tab; st.tab = d.t; if (d.t !== was && TABN[d.t]) useTab(d.t); });
+segClick('nsz', d => { stopPlay(); stopSweep(); st.N = +d.n; st.cols = niceCols(st.N); if (TABN[st.tab]) TABN[st.tab] = { N: st.N, cols: st.cols }; newSieve(); });
+$('winB').addEventListener('click', () => { st.win = !st.win; if (!st.win) stopSweep(); drawAll(); });
+$('sweepB').addEventListener('click', () => { st.sweeping ? stopSweep() : startSweep(); });
+$('cmp').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { st[b.dataset.o] = !st[b.dataset.o]; drawAll(); } });
+$('wS').addEventListener('input', e => { const v = +e.target.value; if (st.wkind === 'ww') st.w = sToW(v); else st.ep = sToE(v); if (st.wx !== null) st.wx = clampWx(st.wx); drawAll(); });
+segClick('wkind', d => { st.wkind = d.w; st.win = true; });
+segClick('xsc', d => { const lo = xAt(pv.ml), hi = xAt(pv.ml + pv.pw); st.xlog = d.s === 'log'; pv.ulo = T(Math.max(st.xlog ? 1 : 0, lo)); pv.uhi = T(hi); clampPlot(); });
+segClick('spd', d => st.speed = +d.v);
+segClick('ksz', d => st.k = +d.k);
+function applyColours() { const r = document.documentElement.style; if (st.colP) r.setProperty('--prime', '#' + st.colP); else r.removeProperty('--prime'); if (st.colC) r.setProperty('--comp', '#' + st.colC); else r.removeProperty('--comp');
+  $('colP').value = '#' + (st.colP || css('--prime').replace('#', '')); $('colC').value = '#' + (st.colC || css('--comp').replace('#', '')); }
+segClick('colPre', d => { const [a, b] = d.c ? d.c.split(',') : ['', '']; st.colP = a; st.colC = b; applyColours(); });
+$('colP').addEventListener('input', e => { st.colP = e.target.value.replace('#', '').toUpperCase(); applyColours(); drawAll(); });
+$('colC').addEventListener('input', e => { st.colC = e.target.value.replace('#', '').toUpperCase(); applyColours(); drawAll(); });
+segClick('repS', d => { const wasDone = done(); st.rep = d.r; DG.clear(); LG.clear(); if (SV) { if (wasDone) st.idx = NP() + 1; else { st.idx = Math.min(st.idx, NP()); st.frac = 0; } } });
+for (const k of CHECKS) $(k).addEventListener('change', e => { st[k] = e.target.checked; drawAll(); });
+$('colsR').addEventListener('input', e => { st.cols = rToCols(+e.target.value); sv.init = false; if (TABN[st.tab]) TABN[st.tab].cols = st.cols; drawAll(); });
+$('cols').addEventListener('change', e => { const v = Math.round(Number(e.target.value)); if (v >= 2 && v <= 20000) { st.cols = v; sv.init = false; if (TABN[st.tab]) TABN[st.tab].cols = v; } drawAll(); });
+$('aPlay').onclick = () => st.playing ? stopPlay() : startPlay();
+$('aSl').addEventListener('input', e => { if (st.playing) stopPlay(); const tot = NP() + 1, v = +e.target.value / 1000 * tot; if (v >= tot) { st.idx = tot; st.frac = 0; } else { st.idx = Math.floor(v); st.frac = v - st.idx; } drawSieveTab(); });
+const pops = [['viewB', 'viewP'], ['helpB', 'helpP']];
+for (const [b, p] of pops) $(b).addEventListener('click', e => { e.stopPropagation(); const was = !$(p).hidden; for (const [, q] of pops) $(q).hidden = true; $(p).hidden = was; });
+document.addEventListener('click', e => { if (!e.target.closest('.pop')) for (const [, q] of pops) $(q).hidden = true; });
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'Escape') { for (const [, q] of pops) $(q).hidden = true; st.marks = []; drawAll(); }
+  if (st.tab === 'sieve' && e.key === ' ') { e.preventDefault(); st.playing ? stopPlay() : startPlay(); }
+  if (st.tab === 'waves' && ['ArrowRight', 'ArrowLeft', '+', '-', '='].includes(e.key)) { e.preventDefault(); stopZ(); setKz(st.Kz + (e.key === 'ArrowLeft' || e.key === '-' ? -1 : 1)); }
+});
+window.addEventListener('motif', () => { applyColours(); drawAll(); });
+const lastSz = {};
+const bigChange = (id, v) => { const el = $(id), w = el.clientWidth, h = el.clientHeight, o = lastSz[id]; lastSz[id] = [w, h]; if (o && (Math.abs(o[0] - w) > 40 || Math.abs(o[1] - h) > 40)) v.init = false; };
+new ResizeObserver(() => { bigChange('sieveA', sv); drawAll(); }).observe($('wrap'));
+
+const q = k => { const m = new RegExp('[#&]' + k + '=([^&]+)').exec(location.hash); return m ? decodeURIComponent(m[1]) : undefined; };
+if (['sieve', 'primes', 'waves'].includes(q('tab'))) st.tab = q('tab');
+// a tab wrapper switches tabs by setting this page's hash (#tab=primes); keep the current N and state
+window.addEventListener('hashchange', () => { const t = q('tab'); if (['sieve', 'primes', 'waves'].includes(t) && t !== st.tab) document.querySelector(`#tabs button[data-t="${t}"]`).click(); });
+if (q('K') !== undefined && +q('K') >= 0) st.Kz = Math.min(300, Math.round(+q('K')));
+if (q('zc') === '1') st.wZc = true;
+if (['diag', 'log', 'lat', 'txt'].includes(q('rep'))) st.rep = q('rep');
+if (/^[0-9A-Fa-f]{6}$/.test(q('pc') || '') && /^[0-9A-Fa-f]{6}$/.test(q('cc') || '')) { st.colP = q('pc').toUpperCase(); st.colC = q('cc').toUpperCase(); }
+for (const k of ['N', 'cols']) { const v = Number(q(k)); if (q(k) !== undefined && isFinite(v)) st[k] = v; }
+if (TABN[st.tab] && q('N') === undefined) st.N = TABN[st.tab].N;
+if (![100, 1000, 10000, 100000, 1000000, 10000000].includes(st.N)) st.N = 100;
+if (q('cols') === undefined || !(st.cols >= 2 && st.cols <= 20000)) st.cols = niceCols(st.N);
+if (TABN[st.tab]) TABN[st.tab] = { N: st.N, cols: st.cols };
+newSieve();
+applyColours();
+if (q('fresh') === '1') st.idx = 0;
+if (q('zoom') && q('at')) sv.pend = { z: Math.max(4, Math.min(4000, +q('zoom'))), m: Math.max(1, +q('at') | 0) };
+if (q('idx') !== undefined) { st.idx = Math.min(NP(), +q('idx') | 0); st.frac = Math.min(.99, +(q('frac') || 0)); }
+drawAll();
+})();
+</script>
+</body>
+</html>
