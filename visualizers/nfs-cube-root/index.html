@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NFS Grid x³ − 2 v1</title>
+<style>
+:root {
+  --bg: #fbfbf8; --fg: #1d1d1f; --muted: #8a8a90; --grid: #e2e2e7; --panel: #ffffff; --border: #cfcfd6;
+  --rat: #2a9d4b; --alg: #2e86ab; --unit: #d1495b;
+  --sel: #e4572e; --selbg: rgba(228, 87, 46, 0.13); --ok: #2a9d4b; --okbg: rgba(42, 157, 75, 0.14); --bad: #d1495b;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #17181b; --fg: #ececef; --muted: #8b8b93; --grid: #2f3036; --panel: #222328; --border: #3d3e45;
+    --rat: #5fd17f; --alg: #5cb8e6; --unit: #ff6b7d;
+    --sel: #ff7a45; --selbg: rgba(255, 122, 69, 0.18); --ok: #5fd17f; --okbg: rgba(95, 209, 127, 0.16); --bad: #ff6b7d;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #17181b; --fg: #ececef; --muted: #8b8b93; --grid: #2f3036; --panel: #222328; --border: #3d3e45;
+  --rat: #5fd17f; --alg: #5cb8e6; --unit: #ff6b7d;
+  --sel: #ff7a45; --selbg: rgba(255, 122, 69, 0.18); --ok: #5fd17f; --okbg: rgba(95, 209, 127, 0.16); --bad: #ff6b7d;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--bg); color: var(--fg);
+  font: 20px/1.3 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  display: flex; flex-direction: column; overflow: hidden;
+}
+#bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px;
+  padding: 8px 16px; border-bottom: 1px solid var(--border); background: var(--panel);
+}
+#bar .ver { font-weight: 700; color: var(--muted); }
+#bar .title { font-weight: 600; }
+#bar label { display: inline-flex; align-items: center; gap: 6px; }
+#bar select, #bar button, #bar input, .pop select, .pop button {
+  font: inherit; padding: 2px 8px; border: 1px solid var(--border); border-radius: 6px;
+  background: var(--bg); color: var(--fg);
+}
+#bar button { cursor: pointer; }
+#bar input[type=number] { width: 4.2em; }
+#bar input#mIn { width: 5.4em; }
+.grp { display: inline-flex; align-items: center; gap: 10px; padding: 2px 10px 4px; border: 1px solid var(--border); border-radius: 8px; position: relative; }
+.grp > .lg { position: absolute; top: -10px; left: 8px; font-size: 13px; color: var(--muted); background: var(--panel); padding: 0 4px; }
+.spacer { flex: 1; }
+.pop { position: absolute; right: 16px; top: 56px; z-index: 5; background: var(--panel); border: 1px solid var(--border);
+  border-radius: 10px; padding: 12px 16px; box-shadow: 0 6px 24px rgba(0,0,0,.18); display: none; max-width: 560px; font-size: 18px; }
+.pop.open { display: block; }
+.pop div { margin: 6px 0; }
+.pop p { margin: 8px 0; }
+#main { flex: 1; display: flex; min-height: 0; }
+#gridWrap { flex: 1; min-width: 0; position: relative; padding: 8px; }
+#grid { width: 100%; height: 100%; display: block; }
+#side { width: 470px; border-left: 1px solid var(--border); background: var(--panel); padding: 12px 16px; overflow: auto; font-size: 18px; }
+#side h3 { margin: 4px 0 8px; font-size: 20px; }
+#side .blk { margin: 10px 0 14px; }
+#side .k { color: var(--muted); }
+#side .big { font-weight: 700; }
+#side .eq { margin: 4px 0; overflow-wrap: anywhere; }
+.chip { display: inline-block; padding: 1px 6px; margin: 2px 2px; border: 1px solid var(--border); border-radius: 5px; font-size: 16px; color: var(--muted); }
+.chip.ev { background: var(--okbg); color: var(--fg); }
+.chip.od { border-color: var(--bad); color: var(--bad); font-weight: 600; }
+.ok { color: var(--ok); font-weight: 700; }
+.bad { color: var(--bad); font-weight: 700; }
+svg text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+.col { cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="bar">
+  <span class="ver">v1</span>
+  <span class="title">NFS Grid: f(x) = x³ − 2</span>
+  <span class="grp"><span class="lg">number</span>
+    <label>m = <input id="mIn" type="number" min="3" max="2000" value="45"></label>
+    <span id="nShow"></span>
+  </span>
+  <span class="grp"><span class="lg">which pairs (a, b)</span>
+    <label>B = <select id="bSel"></select></label>
+    <label>a: ± <input id="aIn" type="number" min="1" max="99" value="20"></label>
+    <label>b: 1 .. <input id="bmIn" type="number" min="1" max="20" value="8"></label>
+  </span>
+  <span class="grp"><span class="lg">combine</span>
+    <button id="findBtn">find a combination</button>
+    <button id="clearBtn">clear</button>
+  </span>
+  <span class="spacer"></span>
+  <button id="viewBtn">View</button>
+  <button id="helpBtn">?</button>
+</div>
+<div class="pop" id="viewPop">
+  <div>theme <select id="theme"><option value="">auto</option><option value="light">light</option><option value="dark">dark</option></select></div>
+  <div>algebraic rows labelled by <select id="labSel"><option value="gen">generator (norm p)</option><option value="pr">(p, r) with r³ ≡ 2 mod p</option></select></div>
+  <div><label><input type="checkbox" id="hideEmpty"> hide rows with no entries</label></div>
+</div>
+<div class="pop" id="helpPop">
+  <p><b>Columns</b> are pairs (a, b) with gcd(a, b) = 1 where both a − b·m and a − bα are B-smooth. Here α³ = 2 and m³ ≡ 2 (mod N), so α ↦ m sends a − bα to a − b·m mod N.</p>
+  <p><b>Green rows</b>: a − b·m factored over −1 and the primes up to B.</p>
+  <p><b>Blue rows</b>: a − bα factored in ℤ[α]. One row for each prime p ≤ B and root r of x³ − 2 mod p; the element listed has norm p. The norm of a − bα is a³ − 2b³.</p>
+  <p><b>Red rows</b>: the unit part, −1 and ε = 1 + α + α² (a unit: (α − 1)ε = 1). Unlike i in ℤ[i], ε has infinite order, so its row holds any whole number.</p>
+  <p>Click a column to add or remove it. When every row sum is even on both sides, the panel takes the square roots and the gcd.</p>
+</div>
+<div id="main">
+  <div id="gridWrap"><svg id="grid"></svg></div>
+  <div id="side"></div>
+</div>
+<script>
+(function () {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const RT2 = Math.cbrt(2), EPS_R = 1 + RT2 + RT2 * RT2;
+  const st = { m: 45, B: 50, A: 20, Bm: 8, sel: new Set(), deps: [], depAt: -1, lab: "gen", hideEmpty: false };
+
+  // ---------- number theory ----------
+  const mod = (x, p) => ((x % p) + p) % p;
+  function gcd(x, y) { x = Math.abs(x); y = Math.abs(y); while (y) [x, y] = [y, x % y]; return x; }
+  function gcdB(x, y) { if (x < 0n) x = -x; if (y < 0n) y = -y; while (y) [x, y] = [y, x % y]; return x; }
+  function primesTo(B) { const out = []; for (let p = 2; p <= B; p++) { let ok = true; for (let q = 2; q * q <= p; q++) if (p % q === 0) { ok = false; break; } if (ok) out.push(p); } return out; }
+  // elements of Z[alpha] as [x, y, z] = x + y alpha + z alpha^2 (BigInt), alpha^3 = 2
+  function mul(u, v) {
+    const c = [0n, 0n, 0n, 0n, 0n];
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) c[i + j] += u[i] * v[j];
+    return [c[0] + 2n * c[3], c[1] + 2n * c[4], c[2]];
+  }
+  const ONE = [1n, 0n, 0n], EPS = [1n, 1n, 1n], EPSI = [-1n, 1n, 0n];
+  function pw(u, k) { let r = ONE; for (let i = 0; i < k; i++) r = mul(r, u); return r; }
+  function epsPow(k) { return k >= 0 ? pw(EPS, k) : pw(EPSI, -k); }
+  const eqE = (u, v) => u[0] === v[0] && u[1] === v[1] && u[2] === v[2];
+  const negE = u => [-u[0], -u[1], -u[2]];
+  function normN(x, y, z) { return x * x * x + 2 * y * y * y + 4 * z * z * z - 6 * x * y * z; }
+  function elStr(u) { // BigInt or Number triple
+    const t = []; const names = ["", "α", "α²"];
+    for (let i = 0; i < 3; i++) {
+      const c = BigInt(u[i]); if (c === 0n) continue;
+      const a = c < 0n ? -c : c, s = c < 0n ? "−" : "+";
+      const body = i === 0 ? String(a) : (a === 1n ? names[i] : a + names[i]);
+      t.push((t.length ? " " + s + " " : (s === "−" ? "−" : "")) + body);
+    }
+    return t.length ? t.join("") : "0";
+  }
+  function genFor(p, r) { // smallest x + y a + z a^2 of norm p in the ideal (p, a - r)
+    let best = null;
+    for (let R = 3; R <= 9 && !best; R += 3)
+      for (let x = -R; x <= R; x++) for (let y = -R; y <= R; y++) for (let z = -R; z <= R; z++) {
+        const n = normN(x, y, z);
+        if (Math.abs(n) !== p || mod(x + y * r + z * r * r, p) !== 0) continue;
+        const e = n < 0 ? [-x, -y, -z] : [x, y, z];
+        const key = [Math.abs(x) + Math.abs(y) + Math.abs(z), (z !== 0) + (y !== 0), -(e[0] > 0)];
+        if (!best || cmp(key, best.key) < 0) best = { key, e };
+      }
+    return best ? best.e : null;
+  }
+  function cmp(a, b) { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] - b[i]; return 0; }
+
+  // ---------- build the grid ----------
+  let P = [], ALG = [], COLS = [], N = 0n;
+  function build() {
+    N = BigInt(st.m) ** 3n - 2n;
+    P = primesTo(st.B);
+    ALG = [];
+    for (const p of P) for (let r = 0; r < p; r++) if (mod(r * r * r - 2, p) === 0) {
+      const g = genFor(p, r); ALG.push({ p, r, g: g.map(BigInt), gs: elStr(g) });
+    }
+    COLS = [];
+    for (let b = 1; b <= st.Bm; b++) for (let a = -st.A; a <= st.A; a++) {
+      const c = relation(a, b); if (c) COLS.push(c);
+    }
+    st.sel = new Set(); st.deps = depsOf(); st.depAt = -1;
+  }
+  function relation(a, b) {
+    if (gcd(a, b) !== 1 || a === b * st.m) return null;
+    const R = a - b * st.m;
+    const rv = [R < 0 ? 1 : 0]; let n = Math.abs(R);
+    for (const p of P) { let k = 0; while (n % p === 0) { n /= p; k++; } rv.push(k); }
+    if (n !== 1) return null;
+    const nn = a * a * a - 2 * b * b * b;
+    if (nn === 0) return null;
+    let q = Math.abs(nn); const av = []; let prod = ONE;
+    for (const I of ALG) {
+      let k = 0;
+      if (mod(a - b * I.r, I.p) === 0) while (q % I.p === 0) { q /= I.p; k++; }
+      av.push(k); if (k) prod = mul(prod, pw(I.g, k));
+    }
+    if (q !== 1) return null;
+    if (ALG.some(I => !I.g)) return null;
+    const el = [BigInt(a), BigInt(-b), 0n];
+    const ratio = (a - b * RT2) / (Number(prod[0]) + Number(prod[1]) * RT2 + Number(prod[2]) * RT2 * RT2);
+    const s = ratio < 0 ? 1 : 0, k = Math.round(Math.log(Math.abs(ratio)) / Math.log(EPS_R));
+    let chk = mul(prod, epsPow(k)); if (s) chk = negE(chk);
+    if (!eqE(chk, el)) { console.warn("unit check failed", a, b); return null; }
+    return { a, b, R, nn, rv, uv: [s, k], av };
+  }
+  const vecOf = c => c.rv.concat(c.uv, c.av);
+  function depsOf() { // GF(2) dependencies among the columns
+    const basis = new Map(), out = [];
+    COLS.forEach((c, i) => {
+      let v = 0n; vecOf(c).forEach((e, j) => { if (Math.abs(e) % 2) v |= 1n << BigInt(j); });
+      let t = 1n << BigInt(i);
+      while (v) {
+        const h = BigInt(v.toString(2).length - 1);
+        if (basis.has(h)) { const [bv, bt] = basis.get(h); v ^= bv; t ^= bt; }
+        else { basis.set(h, [v, t]); break; }
+      }
+      if (!v) { const S = []; for (let j = 0; j <= i; j++) if ((t >> BigInt(j)) & 1n) S.push(j); out.push(S); }
+    });
+    return out;
+  }
+  function sums() {
+    const L = COLS.length ? vecOf(COLS[0]).length : 1 + P.length + 2 + ALG.length;
+    const s = new Array(L).fill(0);
+    for (const i of st.sel) vecOf(COLS[i]).forEach((e, j) => s[j] += e);
+    return s;
+  }
+  function finish() {
+    const s = sums(), nr = 1 + P.length;
+    const ratEven = s.slice(0, nr).every(e => e % 2 === 0);
+    const algEven = s.slice(nr).every(e => e % 2 === 0);
+    const out = { s, ratEven, algEven };
+    if (!st.sel.size || !ratEven || !algEven) return out;
+    let X = 1n; P.forEach((p, j) => { X *= BigInt(p) ** BigInt(s[1 + j] / 2); });
+    let g = epsPow(s[nr + 1] / 2);
+    ALG.forEach((I, j) => { const e = s[nr + 2 + j]; if (e) g = mul(g, pw(I.g, e / 2)); });
+    let Pr = 1n, Pa = ONE;
+    for (const i of st.sel) { Pr *= BigInt(COLS[i].R); Pa = mul(Pa, [BigInt(COLS[i].a), BigInt(-COLS[i].b), 0n]); }
+    const M = BigInt(st.m);
+    const x = mod2(X, N), y = mod2(g[0] + g[1] * M + g[2] * M * M, N);
+    Object.assign(out, { X, g, Pr, Pa, x, y, sqOk: eqE(mul(g, g), Pa) && X * X === Pr,
+      cong: mod2(x * x - y * y, N) === 0n, g1: gcdB(x - y, N), g2: gcdB(x + y, N) });
+    return out;
+  }
+  const mod2 = (x, n) => ((x % n) + n) % n;
+
+  // ---------- drawing ----------
+  const NS = "http://www.w3.org/2000/svg";
+  function el(tag, at, txt) { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); if (txt != null) e.textContent = txt; return e; }
+  function rowsList(F) {
+    const s = F.s, rows = [];
+    const used = j => !st.hideEmpty || COLS.some(c => vecOf(c)[j] !== 0);
+    rows.push({ head: "a − " + st.m + "b", color: "var(--rat)" });
+    rows.push({ j: 0, lab: "−1", color: "var(--unit)" });
+    P.forEach((p, i) => { if (used(1 + i)) rows.push({ j: 1 + i, lab: String(p), color: "var(--rat)" }); });
+    const nr = 1 + P.length;
+    rows.push({ gap: true });
+    rows.push({ head: "a − bα", color: "var(--alg)" });
+    rows.push({ j: nr, lab: "−1", color: "var(--unit)" });
+    rows.push({ j: nr + 1, lab: "ε", color: "var(--unit)" });
+    ALG.forEach((I, i) => { if (used(nr + 2 + i)) rows.push({ j: nr + 2 + i, lab: st.lab === "gen" ? I.gs : "(" + I.p + ", " + I.r + ")", sub: st.lab === "gen" ? String(I.p) : "", color: "var(--alg)" }); });
+    return rows;
+  }
+  function draw() {
+    const F = finish(), svg = $("grid"); svg.innerHTML = "";
+    const rows = rowsList(F), nc = COLS.length;
+    const cw = 26, rh = 24, labW = 150, headH = 64, sumGap = 28;
+    const W = labW + nc * cw + sumGap + cw + 10, H = headH + rows.length * rh + 10;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    // selected column bands
+    COLS.forEach((c, i) => {
+      const x = labW + i * cw;
+      const g = el("g", { class: "col", "data-i": i });
+      g.appendChild(el("rect", { x, y: 0, width: cw, height: H, fill: st.sel.has(i) ? "var(--selbg)" : "transparent", stroke: st.sel.has(i) ? "var(--sel)" : "none", "stroke-width": 1.5, rx: 3 }));
+      const t = el("text", { x: x + cw / 2 + 4, y: headH - 6, "font-size": 12, fill: st.sel.has(i) ? "var(--sel)" : "var(--muted)", "font-weight": st.sel.has(i) ? 700 : 400, transform: `rotate(-90 ${x + cw / 2 + 4} ${headH - 6})` }, `(${c.a}, ${c.b})`);
+      g.appendChild(t);
+      g.addEventListener("click", () => toggle(i));
+      svg.appendChild(g);
+    });
+    svg.appendChild(el("text", { x: labW - 8, y: headH - 6, "font-size": 12, fill: "var(--muted)", "text-anchor": "end" }, "(a, b)"));
+    svg.appendChild(el("text", { x: labW + nc * cw + sumGap + cw / 2, y: headH - 6, "font-size": 13, fill: "var(--muted)", "text-anchor": "middle" }, "sum"));
+    rows.forEach((r, k) => {
+      const y = headH + k * rh;
+      if (r.gap) return;
+      if (r.head) { svg.appendChild(el("text", { x: 4, y: y + rh * 0.72, "font-size": 15, "font-weight": 700, fill: r.color }, r.head)); return; }
+      const lt = el("text", { x: labW - 8, y: y + rh * 0.7, "font-size": 15, fill: r.color, "text-anchor": "end" }, r.lab);
+      svg.appendChild(lt);
+      if (r.sub) svg.appendChild(el("text", { x: 6, y: y + rh * 0.7, "font-size": 12, fill: "var(--muted)" }, "norm " + r.sub));
+      svg.appendChild(el("line", { x1: labW, x2: labW + nc * cw, y1: y + rh, y2: y + rh, stroke: "var(--grid)", "stroke-width": 1 }));
+      COLS.forEach((c, i) => {
+        const e = vecOf(c)[r.j]; if (!e) return;
+        const x = labW + i * cw;
+        const odd = Math.abs(e) % 2 === 1;
+        const box = el("rect", { x: x + 3, y: y + 3, width: cw - 6, height: rh - 6, rx: 4, fill: odd ? r.color : "transparent", stroke: r.color, "stroke-width": 1.5, "pointer-events": "none" });
+        svg.appendChild(box);
+        svg.appendChild(el("text", { x: x + cw / 2, y: y + rh * 0.68, "font-size": 12, "text-anchor": "middle", fill: odd ? "var(--bg)" : r.color, "font-weight": 700, "pointer-events": "none" }, String(e)));
+      });
+      // sum column
+      const sv = F.s[r.j], sx = labW + nc * cw + sumGap;
+      if (st.sel.size) {
+        const odd = Math.abs(sv) % 2 === 1;
+        svg.appendChild(el("rect", { x: sx + 2, y: y + 2, width: cw - 4, height: rh - 4, rx: 4, fill: odd ? "var(--bad)" : (sv ? "var(--okbg)" : "transparent"), stroke: odd ? "var(--bad)" : "var(--border)" }));
+        svg.appendChild(el("text", { x: sx + cw / 2, y: y + rh * 0.68, "font-size": 12, "text-anchor": "middle", fill: odd ? "var(--bg)" : "var(--fg)", "font-weight": 700 }, String(sv)));
+      }
+    });
+    side(F);
+  }
+  function side(F) {
+    const S = $("side"), n = st.sel.size, nr = 1 + P.length;
+    const chosen = [...st.sel].sort((a, b) => a - b).map(i => `(${COLS[i].a}, ${COLS[i].b})`).join(" ");
+    let h = `<h3>chosen: ${n}</h3><div class="k">${chosen || "click columns, or find a combination"}</div>`;
+    const chips = (lo, hi, labf) => { let t = ""; for (let j = lo; j < hi; j++) { const v = F.s[j]; if (!v) continue; t += `<span class="chip ${Math.abs(v) % 2 ? "od" : "ev"}">${labf(j)} ${v}</span>`; } return t || '<span class="k">nothing yet</span>'; };
+    if (n) {
+      h += `<div class="blk"><div style="color:var(--rat)"><b>a − ${st.m}b</b> &nbsp; ${F.ratEven ? '<span class="ok">square in ℤ ✓</span>' : '<span class="bad">not a square in ℤ</span>'}</div>`
+        + chips(0, nr, j => j === 0 ? "−1" : P[j - 1]) + `</div>`;
+      h += `<div class="blk"><div style="color:var(--alg)"><b>a − bα</b> &nbsp; ${F.algEven ? '<span class="ok">square in ℤ[α] ✓</span>' : '<span class="bad">not a square in ℤ[α]</span>'}</div>`
+        + chips(nr, F.s.length, j => j === nr ? "−1" : j === nr + 1 ? "ε" : ALG[j - nr - 2].gs) + `</div>`;
+    }
+    if (F.X !== undefined) {
+      h += `<div class="blk">`
+        + `<div class="eq">∏ (a − ${st.m}b) = ${F.Pr} = X², &nbsp;<span class="big">X = ${F.X}</span></div>`
+        + `<div class="eq">∏ (a − bα) = ${elStr(F.Pa)} = γ²</div>`
+        + `<div class="eq big">γ = ${elStr(F.g)}</div>`
+        + `<div class="eq">x = X mod N = <b>${F.x}</b></div>`
+        + `<div class="eq">y = γ with α ↦ ${st.m}, mod N = <b>${F.y}</b></div>`
+        + `<div class="eq">x² ≡ y² (mod ${N}) ${F.cong && F.sqOk ? '<span class="ok">✓</span>' : '<span class="bad">✗</span>'}</div>`
+        + `<div class="eq">gcd(x − y, N) = <b class="${F.g1 > 1n && F.g1 < N ? "ok" : ""}">${F.g1}</b> &nbsp; gcd(x + y, N) = <b class="${F.g2 > 1n && F.g2 < N ? "ok" : ""}">${F.g2}</b></div>`
+        + `</div>`;
+    }
+    h += `<div class="k" style="margin-top:14px">${COLS.length} columns · ${1 + P.length} + ${2 + ALG.length} rows · ${st.deps.length} combinations exist</div>`;
+    S.innerHTML = h;
+  }
+  function toggle(i) { st.sel.has(i) ? st.sel.delete(i) : st.sel.add(i); draw(); }
+
+  // ---------- controls ----------
+  function readInputs() {
+    const cl = (v, lo, hi, d) => { v = parseInt(v, 10); return isNaN(v) ? d : Math.max(lo, Math.min(hi, v)); };
+    st.m = cl($("mIn").value, 3, 2000, 45); st.A = cl($("aIn").value, 1, 99, 20); st.Bm = cl($("bmIn").value, 1, 20, 8);
+    st.B = parseInt($("bSel").value, 10);
+  }
+  function showN() { const n = BigInt(st.m) ** 3n - 2n; $("nShow").textContent = `N = ${st.m}³ − 2 = ${n.toLocaleString("en-US")}`; }
+  function rebuild() { readInputs(); showN(); build(); draw(); }
+  $("bSel").innerHTML = [20, 30, 40, 50, 60, 80, 100].map(b => `<option value="${b}"${b === 50 ? " selected" : ""}>${b}</option>`).join("");
+  ["mIn", "aIn", "bmIn", "bSel"].forEach(id => $(id).addEventListener("change", rebuild));
+  $("findBtn").addEventListener("click", () => {
+    if (!st.deps.length) { $("side").querySelector("h3").textContent = "no combination yet: widen B, a or b"; return; }
+    st.depAt = (st.depAt + 1) % st.deps.length; st.sel = new Set(st.deps[st.depAt]); draw();
+  });
+  $("clearBtn").addEventListener("click", () => { st.sel = new Set(); draw(); });
+  function pop(btn, id) { $(btn).addEventListener("click", e => { e.stopPropagation(); const o = $(id).classList.toggle("open"); ["viewPop", "helpPop"].forEach(p => { if (p !== id) $(p).classList.remove("open"); }); }); }
+  pop("viewBtn", "viewPop"); pop("helpBtn", "helpPop");
+  document.addEventListener("click", e => { if (!e.target.closest(".pop")) ["viewPop", "helpPop"].forEach(p => $(p).classList.remove("open")); });
+  $("theme").addEventListener("change", e => { const v = e.target.value; if (v) document.documentElement.setAttribute("data-theme", v); else document.documentElement.removeAttribute("data-theme"); });
+  $("labSel").addEventListener("change", e => { st.lab = e.target.value; draw(); });
+  $("hideEmpty").addEventListener("change", e => { st.hideEmpty = e.target.checked; draw(); });
+
+  rebuild();
+  // self-test hook: ?selftest runs every combination and reports
+  if (/selftest/.test(location.search)) {
+    const rep = st.deps.map(S => { st.sel = new Set(S); const F = finish(); return `${S.length}:${F.sqOk && F.cong ? "ok" : "FAIL"}:${F.g1}`; });
+    if (/find=(\d+)/.test(location.search)) { const k = +RegExp.$1; st.sel = new Set(st.deps[k] || []); draw(); }
+    else { st.sel = new Set(); draw(); }
+    const pre = document.createElement("pre"); pre.id = "selftest"; pre.textContent = `cols=${COLS.length} alg=${ALG.length} deps=${st.deps.length} | ` + rep.join(" ");
+    pre.style.display = "none"; document.body.appendChild(pre);
+  }
+})();
+</script>
+</body>
+</html>
