@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QFT phase visualizer v1</title>
+<style>
+  :root { --ink: #222; --muted: #888; --arc: #d4a017; --cell: 54px; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.4 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; color: var(--ink); background: #fff; }
+  .toolbar { position: sticky; top: 0; z-index: 5; background: #fafafa; border-bottom: 1px solid #ddd; padding: 10px 16px; }
+  .tb { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; }
+  .title { font-weight: 600; font-size: 17px; }
+  .title .ver { font-weight: 400; color: var(--muted); font-size: 13px; margin-left: 4px; }
+  .field label { font-size: 16px; display: flex; align-items: center; gap: 6px; }
+  .field input { width: 54px; font-size: 17px; padding: 3px 6px; border: 1px solid #aaa; border-radius: 5px; }
+  .err { color: #b3261e; font-size: 13px; }
+  .qinfo { font-size: 15px; }
+  button { font: inherit; cursor: pointer; }
+  .small-btn { font-size: 13.5px; padding: 3px 10px; border: 1px solid #999; border-radius: 6px; background: #fff; }
+  .toggles { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; align-items: center; }
+  .toggles .lab { font-size: 14px; color: #555; margin-right: 6px; }
+  .tg { min-width: 34px; padding: 3px 0; border: 1.5px solid #bbb; border-radius: 6px; background: #fff; color: #999; font-variant-numeric: tabular-nums; font-size: 14px; }
+  .tg.on { color: #fff; font-weight: 600; }
+  .instate { margin-top: 8px; font-size: 15px; }
+  .page { padding: 12px 16px 40px; }
+  .scroller { overflow-x: auto; padding-bottom: 6px; }
+  .grid { display: grid; gap: 0; align-items: center; }
+  .rowlab { position: sticky; left: 0; background: #fff; z-index: 2; padding-right: 8px; font-size: 14px; line-height: 1.25; }
+  .rowlab b { font-size: 16px; }
+  .rowlab .step { color: var(--arc); font-size: 12.5px; }
+  .yhead { text-align: center; font-size: 13px; color: #555; font-variant-numeric: tabular-nums; padding-bottom: 2px; }
+  .cell { text-align: center; }
+  .cell svg { display: block; margin: 0 auto; }
+  .deg { font-size: 10.5px; color: #555; font-variant-numeric: tabular-nums; height: 14px; white-space: nowrap; }
+  .sep { grid-column: 1 / -1; border-top: 1px solid #ddd; margin: 10px 0 6px; }
+  .sectitle { font-weight: 600; font-size: 15px; margin: 14px 0 4px; }
+  .sub { color: #666; font-size: 13.5px; }
+  .comb .num { font-size: 10.5px; font-variant-numeric: tabular-nums; color: #333; white-space: nowrap; line-height: 1.25; }
+  .comb .p { font-size: 12px; font-variant-numeric: tabular-nums; }
+  .comb .p.hit { font-weight: 700; color: #000; }
+  .comb .p.zero { color: #aaa; }
+  #tests { font: 13px/1.5 Menlo, monospace; white-space: pre-wrap; border: 1px solid #ccc; padding: 10px; margin-top: 20px; }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="tb">
+    <div class="title">QFT phase visualizer <span class="ver">v1</span></div>
+    <div class="field"><label>N = <input id="inN" type="text" inputmode="numeric" value="4"> qubits</label></div>
+    <div class="qinfo" id="qinfo"></div>
+    <span class="err" id="errN"></span>
+  </div>
+  <div class="toggles" id="toggles"></div>
+  <div class="instate" id="instate"></div>
+</div>
+
+<div class="page">
+  <div class="sectitle">Output state, one row per input ket</div>
+  <div class="sub">Row |x&#x27E9; sends each y to the unit vector at angle 360&deg;&middot;x&middot;y/Q. The <span style="color:var(--arc);font-weight:600">gold arc</span> in each cell is the turn from y &minus; 1 to y, the same in every cell of a row.</div>
+  <div class="scroller"><div class="grid" id="rows"></div></div>
+
+  <div class="sectitle">Combination: add the rows for each y</div>
+  <div class="sub">Every colored arrow from above for that y, with the black arrow showing their average. Below it: the amplitude of |y&#x27E9; (including the normalizing factor) and its magnitude squared, the probability of measuring y.</div>
+  <div class="scroller"><div class="grid comb" id="comb"></div></div>
+  <div id="tests" hidden></div>
+</div>
+
+<script>
+/* ===================== Math (no DOM; tested by opening this page with ?test) ===================== */
+const QFTMath = (() => {
+  const MAXN = 5;
+  function checkN(s) {
+    s = String(s).trim();
+    if (!/^\d+$/.test(s)) return "Type a whole number of qubits.";
+    const N = Number(s);
+    if (N < 1 || N > MAXN) return `Pick N from 1 to ${MAXN} (Q = 2^N up to ${2 ** MAXN} columns).`;
+    return "";
+  }
+  // angle of row x at column y, in degrees, in [0, 360). Exact: uses (x*y mod Q).
+  function phaseDeg(x, y, Q) { return ((x * y) % Q) * 360 / Q; }
+  // turn from y-1 to y in row x
+  function stepDeg(x, Q) { return (x % Q) * 360 / Q; }
+  // QFT of the uniform superposition of the chosen xs.
+  // amplitude(y) = (1/sqrt(K Q)) * sum_x e^{2 pi i x y / Q}
+  function amplitude(y, xs, Q) {
+    let re = 0, im = 0;
+    for (const x of xs) { const t = 2 * Math.PI * ((x * y) % Q) / Q; re += Math.cos(t); im += Math.sin(t); }
+    const K = xs.length, c = K ? 1 / Math.sqrt(K * Q) : 0;
+    return { sumRe: re, sumIm: im, re: re * c, im: im * c, p: (re * re + im * im) * c * c };
+  }
+  function defaultInputs(Q) { const xs = []; for (let x = 0; x < Q; x += 4) xs.push(x); return xs; }
+  return { MAXN, checkN, phaseDeg, stepDeg, amplitude, defaultInputs };
+})();
+
+/* ===================== Display ===================== */
+// Color is fixed per input value x, so the row for |2> is always red whatever else is switched on.
+const PALETTE = ["#1f77b4", "#ff7f0e", "#d62728", "#2ca02c", "#9467bd", "#8c564b", "#e377c2", "#17becf",
+                 "#ad1457", "#7f7f7f", "#393b79", "#e6550d", "#31a354", "#756bb1", "#843c39", "#3182bd"];
+const PALETTE2 = ["#6d4c41", "#0277bd", "#c62828", "#558b2f", "#4527a0", "#00838f", "#6a1b9a", "#ef6c00",
+                  "#37474f", "#2e7d32", "#ad1457", "#283593", "#bf360c", "#00695c", "#880e4f", "#1565c0"];
+const colorOf = x => x < 16 ? PALETTE[x] : PALETTE2[(x - 16) % 16];
+const $ = id => document.getElementById(id);
+let N = 4, Q = 16, on = new Set(QFTMath.defaultInputs(16));
+
+function fmtDeg(d) { return (Number.isInteger(d) ? String(d) : d.toFixed(2).replace(/0+$/, "")) + "°"; }
+function fmtNum(v) { const r = Math.round(v * 1000) / 1000; return (Object.is(r, -0) ? 0 : r).toFixed(3).replace(/\.?0+$/, "") || "0"; }
+function fmtComplex(re, im) {
+  const a = fmtNum(re), b = fmtNum(Math.abs(im));
+  if (b === "0") return a;
+  if (a === "0") return (im < 0 ? "−" : "") + b + "i";
+  return `${a} ${im < 0 ? "−" : "+"} ${b}i`;
+}
+function arrow(cx, cy, len, deg, color, width) {
+  const t = deg * Math.PI / 180, x2 = cx + len * Math.cos(t), y2 = cy - len * Math.sin(t);
+  const h = Math.min(6, len * 0.35), a1 = t + Math.PI - 0.45, a2 = t + Math.PI + 0.45;
+  return `<line x1="${cx}" y1="${cy}" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}" stroke="${color}" stroke-width="${width}" stroke-linecap="round"/>` +
+    (len > 2 ? `<polygon points="${x2.toFixed(2)},${y2.toFixed(2)} ${(x2 + h * Math.cos(a1)).toFixed(2)},${(y2 - h * Math.sin(a1)).toFixed(2)} ${(x2 + h * Math.cos(a2)).toFixed(2)},${(y2 - h * Math.sin(a2)).toFixed(2)}" fill="${color}"/>` : "");
+}
+function arcPath(cx, cy, r, d0, sweep) { // counterclockwise from d0 by sweep degrees (math orientation)
+  if (sweep <= 0) return "";
+  if (sweep >= 359.999) return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--arc)" stroke-width="2"/>`;
+  const p = d => [cx + r * Math.cos(d * Math.PI / 180), cy - r * Math.sin(d * Math.PI / 180)];
+  const [x0, y0] = p(d0), [x1, y1] = p(d0 + sweep);
+  return `<path d="M${x0.toFixed(2)} ${y0.toFixed(2)} A${r} ${r} 0 ${sweep > 180 ? 1 : 0} 0 ${x1.toFixed(2)} ${y1.toFixed(2)}" fill="none" stroke="var(--arc)" stroke-width="2"/>`;
+}
+
+function drawToggles() {
+  let h = `<span class="lab">input x:</span>`;
+  for (let x = 0; x < Q; x++) {
+    const c = colorOf(x), isOn = on.has(x);
+    h += `<button class="tg ${isOn ? "on" : ""}" data-x="${x}" style="${isOn ? `background:${c};border-color:${c}` : ""}">${x}</button>`;
+  }
+  h += ` <button class="small-btn" id="defBtn">multiples of 4</button> <button class="small-btn" id="clrBtn">clear</button>`;
+  $("toggles").innerHTML = h;
+  $("toggles").querySelectorAll(".tg").forEach(b => b.addEventListener("click", () => {
+    const x = Number(b.dataset.x); on.has(x) ? on.delete(x) : on.add(x); drawAll();
+  }));
+  $("defBtn").addEventListener("click", () => { on = new Set(QFTMath.defaultInputs(Q)); drawAll(); });
+  $("clrBtn").addEventListener("click", () => { on = new Set(); drawAll(); });
+}
+
+function drawAll() {
+  const xs = [...on].sort((a, b) => a - b), K = xs.length;
+  $("qinfo").innerHTML = `Q = 2<sup>${N}</sup> = <b>${Q}</b>`;
+  drawToggles();
+  $("instate").innerHTML = K === 0 ? `input state: <span style="color:#999">switch on at least one x</span>` :
+    `input state: ${K > 1 ? "(" : ""}${xs.map(x => `<span style="color:${colorOf(x)};font-weight:600">|${x}&#x27E9;</span>`).join(" + ")}${K > 1 ? `) / &radic;${K}` : ""}`;
+
+  const cellW = 54, R = 19, cx = cellW / 2, cy = 23, H = 46;
+  const cols = `92px repeat(${Q}, ${cellW}px)`;
+  // rows
+  let g = `<div></div>` + Array.from({ length: Q }, (_, y) => `<div class="yhead">y = ${y}</div>`).join("");
+  for (const x of xs) {
+    const c = colorOf(x), st = QFTMath.stepDeg(x, Q);
+    g += `<div class="rowlab"><b style="color:${c}">|${x}&#x27E9;</b><br><span class="step">turns ${fmtDeg(st)}</span></div>`;
+    for (let y = 0; y < Q; y++) {
+      const d = QFTMath.phaseDeg(x, y, Q);
+      let s = `<svg width="${cellW}" height="${H}"><circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="#e4e4e4"/>`;
+      if (y > 0) s += arcPath(cx, cy, 8, QFTMath.phaseDeg(x, y - 1, Q), st);
+      s += arrow(cx, cy, R, d, c, 2) + `</svg>`;
+      g += `<div class="cell">${s}<div class="deg">${fmtDeg(d)}</div></div>`;
+    }
+  }
+  if (K === 0) g += `<div class="rowlab" style="color:#999">(no rows)</div>`;
+  $("rows").style.gridTemplateColumns = cols;
+  $("rows").innerHTML = g;
+
+  // combination
+  const CW = cellW, CR = 21, ccy = 25, CH = 50;
+  let h = `<div></div>` + Array.from({ length: Q }, (_, y) => `<div class="yhead">y = ${y}</div>`).join("");
+  h += `<div class="rowlab"><b>sum</b><br><span class="sub" style="font-size:12px">amplitude<br>|amp|&sup2;</span></div>`;
+  for (let y = 0; y < Q; y++) {
+    const a = QFTMath.amplitude(y, xs, Q);
+    let s = `<svg width="${CW}" height="${CH}"><circle cx="${cx}" cy="${ccy}" r="${CR}" fill="none" stroke="#e4e4e4"/>`;
+    for (const x of xs) s += arrow(cx, ccy, CR, QFTMath.phaseDeg(x, y, Q), colorOf(x), 1.4);
+    if (K) {
+      const mRe = a.sumRe / K, mIm = a.sumIm / K, len = Math.hypot(mRe, mIm) * CR;
+      if (len > 0.5) s += arrow(cx, ccy, len, Math.atan2(mIm, mRe) * 180 / Math.PI, "#000", 3);
+      else s += `<circle cx="${cx}" cy="${ccy}" r="2.5" fill="#000"/>`;
+    }
+    s += `</svg>`;
+    const p = a.p, cls = p > 1e-9 ? "hit" : "zero";
+    h += `<div class="cell">${s}<div class="num">${K ? fmtComplex(a.re, a.im) : "&ndash;"}</div><div class="p ${cls}">${K ? fmtNum(p) : ""}</div></div>`;
+  }
+  $("comb").style.gridTemplateColumns = cols;
+  $("comb").innerHTML = h;
+}
+
+function setN() {
+  const e = QFTMath.checkN($("inN").value);
+  $("errN").textContent = e;
+  if (e) return;
+  N = Number($("inN").value.trim()); Q = 2 ** N;
+  on = new Set(QFTMath.defaultInputs(Q));
+  drawAll();
+}
+$("inN").addEventListener("input", setN);
+const qs = new URLSearchParams(location.search);
+if (qs.get("N")) $("inN").value = qs.get("N");
+setN();
+
+/* ===================== Self-tests: open this page with ?test ===================== */
+function runTests() {
+  const M = QFTMath, out = []; let fails = 0;
+  const check = (name, cond, extra = "") => { if (!cond) fails++; out.push(`${cond ? "PASS" : "FAIL"}  ${name}${extra ? "  " + extra : ""}`); };
+  const near = (a, b, e = 1e-12) => Math.abs(a - b) < e;
+  // phases
+  { let ok = true;
+    for (const Qq of [2, 4, 8, 16, 32]) for (let x = 0; x < Qq; x++) for (let y = 0; y < Qq; y++) {
+      const want = ((360 * x * y / Qq) % 360 + 360) % 360;
+      if (!near(M.phaseDeg(x, y, Qq), want, 1e-9)) ok = false;
+    }
+    check("phase of row x at y = 360*x*y/Q mod 360 (Q = 2..32, all x, y)", ok);
+    check("row |4>, Q=16 turns 90 degrees per step", M.stepDeg(4, 16) === 90);
+  }
+  // sums to 1 for many input sets
+  { let worst = 0, n = 0;
+    for (const Qq of [2, 4, 8, 16, 32]) for (let mask = 1; mask < Math.min(2 ** Qq, 300); mask += 7) {
+      const xs = []; for (let x = 0; x < Qq; x++) if ((mask >> (x % 30)) & 1) xs.push(x);
+      if (!xs.length) continue;
+      let t = 0; for (let y = 0; y < Qq; y++) t += M.amplitude(y, xs, Qq).p;
+      worst = Math.max(worst, Math.abs(t - 1)); n++;
+    }
+    check(`probabilities sum to 1 (${n} input sets)`, worst < 1e-12, `max error ${worst.toExponential(2)}`);
+  }
+  // default comb: multiples of 4 -> peaks only at multiples of Q/4
+  for (const Qq of [4, 8, 16, 32]) {
+    const xs = M.defaultInputs(Qq); let ok = true;
+    for (let y = 0; y < Qq; y++) { const p = M.amplitude(y, xs, Qq).p, peak = y % (Qq / 4) === 0; if (peak ? !near(p, 0.25) : !near(p, 0)) ok = false; }
+    check(`Q=${Qq}, x = multiples of 4: P = 1/4 at multiples of Q/4, 0 elsewhere`, ok);
+  }
+  // single input -> uniform 1/Q
+  for (const [Qq, x] of [[8, 3], [16, 0], [16, 5], [32, 31]]) {
+    let ok = true; for (let y = 0; y < Qq; y++) if (!near(M.amplitude(y, [x], Qq).p, 1 / Qq)) ok = false;
+    check(`Q=${Qq}, only |${x}>: P = 1/Q for every y`, ok);
+  }
+  check("N=0 and N=6 rejected, N=4 accepted", M.checkN("0") && M.checkN("6") && M.checkN("4") === "");
+  const el = $("tests"); el.hidden = false;
+  el.textContent = `${fails === 0 ? "ALL PASS" : fails + " FAILED"}\n` + out.join("\n");
+}
+if (qs.has("test")) runTests();
+</script>
+</body>
+</html>
