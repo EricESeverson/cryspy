@@ -1,8 +1,9 @@
 from abc import ABC, abstractmethod
 import secrets
 
-from .groups import (SECP256K1, SECP256K1_A, SECP256K1_B, SECP256K1_G,
-                     SECP256K1_N, SECP256K1_P, EllipticCurve, Group, ZpStar)
+from .curves import (SECP256K1, SECP256K1_A, SECP256K1_B, SECP256K1_G,
+                     SECP256K1_N, SECP256K1_P, EllipticCurve)
+from .groups import Group, ZpStar
 from .hashes import sha256
 from .number_theory import gcd, is_prime_miller_rabin, mult_inverse
 from .stack import from_text, to_text

@@ -28,4 +28,5 @@ from .stack import Blocker, CryptoStack
 # already name the versions mod p.
 from .groups import Element, Group, Zn, ZpStar
 from .spaces import Bytes, Pair, Space
+from .curves import ECElGamalCipher, EllipticCurve, F2nElGamalCipher, F2nStar
 from . import discrete_log, factoring, group_dlog, group_protocols, groups, spaces, speedups
