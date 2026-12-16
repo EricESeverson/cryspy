@@ -17,7 +17,7 @@ import pathlib
 import random
 import time
 
-from cryspy.dlog import dlog_index_calculus
+from cryspy.discrete_log import dlog_index_calculus
 from cryspy.factoring import factor_quadratic_sieve
 from cryspy.number_theory import find_gen, next_prime
 from cryspy.speedups import dlog_index_calculus_fast, factor_qs_fast

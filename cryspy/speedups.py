@@ -1,6 +1,6 @@
 """Faster quadratic sieve and index calculus, one change at a time.
 
-The versions in factoring.py and dlog.py are the ones from the board. This
+The versions in factoring.py and discrete_log.py are the ones from the board. This
 module keeps their ideas and changes how the work is done, so that each
 change can be switched on and off and timed (issues #44, #45, #46):
 
@@ -632,7 +632,7 @@ def _ic_write_table(path, document):
 
 def _ic_collect(g, p, primes, order, config, cores, tries, step, seed, deadline,
                 started, log, connection, metrics=None):
-    from .dlog import EquationsMod
+    from .discrete_log import EquationsMod
 
     mode, width = config["mode"], config["sieve_size"]
     count = len(primes)
@@ -862,7 +862,7 @@ def dlog_index_calculus_fast(g: int, h: int, p: int, B: int | None = None,
     See index_calculus_table_fast for the collection options. If g is not
     a generator, build the table for a generator and solve for x afterwards.
     """
-    from .dlog import dlog_slow
+    from .discrete_log import dlog_slow
 
     started = time.monotonic()
     deadline = started + time_limit if time_limit is not None else math.inf

@@ -11,7 +11,8 @@ met them:
     dlog_rho                         Pollard rho, tortoise and hare       about sqrt(p) steps, no memory
     dlog_index_calculus              smooth relations, linear algebra     about L(p)^2
 
-    from cryspy.dlog import dlog_window, dlog_pohlig_hellman_recursive
+dlog(g, h, p) picks a method for you (see its docstring). Every method is
+also cryspy.<name>, for example cp.dlog_window(g, h, p).
 """
 import random
 
@@ -396,3 +397,32 @@ def dlog_index_calculus(g: int, h: int, p: int, B: int | None = None) -> int:
     if log_h % d != 0:
         return None                      # h is not a power of g
     return (log_h // d) * mult_inverse(log_g // d, n // d) % (n // d)
+
+
+# ---------------------------------------------------------------------------
+# The front door.
+# ---------------------------------------------------------------------------
+
+def dlog(g: int, h: int, p: int) -> int | None:
+    """Discrete log mod p, choosing the method.
+
+    Pohlig-Hellman (dlog_pohlig_hellman_iterative) when every prime of the
+    order of g is below 10^10, since each prime q then costs about sqrt(q)
+    steps. Otherwise index calculus (dlog_index_calculus_fast), whose cost
+    depends on the size of p rather than on the primes of p - 1.
+
+    Args:
+        g: log base
+        h: log value
+        p: prime modulus
+
+    Returns:
+        x with g^x = h mod p, or None if h is not a power of g
+    """
+    g, h = g % p, h % p
+    if g == 0 or h == 0:
+        return None
+    if max(prime_list(order_of(g, p)), default=1) < 10 ** 10:
+        return dlog_pohlig_hellman_iterative(g, h, p)
+    from .speedups import dlog_index_calculus_fast
+    return dlog_index_calculus_fast(g, h, p)

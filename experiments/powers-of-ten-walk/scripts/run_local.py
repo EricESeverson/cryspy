@@ -11,7 +11,7 @@ writes Visualizations/powers-of-ten-walk-data-SLUG.js
 import json, pathlib, signal, sys, time
 
 import cryspy as cp
-from cryspy import dlog
+from cryspy import discrete_log as dlog
 try:
     from cryspy.factoring import factor_quadratic_sieve
 except ImportError:

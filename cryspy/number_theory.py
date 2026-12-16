@@ -165,14 +165,14 @@ def isqrt(n: int) -> int:
 
 # Trial division, stopping at isqrt(n) (computed once, not squaring d
 # every step). When n is prime it returns n itself.
-def factor(n: int) -> int:
-    """Find a factor of n.
+def factor_trial(n: int) -> int:
+    """Find a factor of n by trial division: the smallest prime factor.
 
     Args:
-        n: an integer
+        n: an integer, at least 2
 
     Returns:
-        A factor of n.
+        The smallest prime factor of n (so n itself when n is prime).
     """
     r = isqrt(n)
     d = 2
@@ -462,7 +462,70 @@ def factor_diff_squares(n: int) -> int:
     return x - y
 
 
-# Small primes by trial division, then split what is left with rho,
+def _iroot(n: int, k: int) -> int:
+    """The integer k-th root of n: the biggest r with r^k <= n."""
+    lo, hi = 0, 1 << (n.bit_length() // k + 1)
+    while lo < hi:
+        mid = (lo + hi + 1) // 2
+        if mid ** k <= n:
+            lo = mid
+        else:
+            hi = mid - 1
+    return lo
+
+
+def _rho_steps(n: int, steps: int) -> int | None:
+    """Pollard rho (x -> x^2 + 1), giving up after this many steps."""
+    tortoise = hare = 2
+    for _ in range(steps):
+        tortoise = (tortoise * tortoise + 1) % n
+        hare = (hare * hare + 1) % n
+        hare = (hare * hare + 1) % n
+        d = gcd(tortoise - hare, n)
+        if d == n:
+            return None
+        if d > 1:
+            return d
+    return None
+
+
+def factor(n: int) -> int:
+    """Find a factor of n, choosing the method by the size of n.
+
+    In order: trial division by the primes below 10000; if what is left is
+    prime, n is prime; a perfect power m^k gives m; below 10^20, Pollard rho;
+    above that, a short run of p - 1 and of rho (quick when n has a smooth
+    or small factor), then the quadratic sieve (factor_qs_fast).
+
+    Every method also has its own name: factor_trial, factor_rho,
+    factor_p_minus_1, factor_quadratic_sieve, factor_qs_fast, ...
+
+    Args:
+        n: an integer, at least 2
+
+    Returns:
+        A factor d of n with 1 < d < n, or n itself when n is prime.
+    """
+    for p in SMALL_PRIMES:
+        if n % p == 0:
+            return p
+    if is_prime(n):
+        return n
+    for k in range(2, n.bit_length()):
+        r = _iroot(n, k)
+        if r < 2:
+            break
+        if r ** k == n:
+            return r
+    if n < 10 ** 20:
+        return factor_rho(n)
+    from .factoring import factor_p_minus_1
+    from .speedups import factor_qs_fast
+    d = factor_p_minus_1(n, bound=10 ** 4) or _rho_steps(n, 10 ** 5) or factor_qs_fast(n)
+    return d if d else factor_rho(n)
+
+
+# Small primes by trial division, then split what is left with factor(),
 # checking each piece with Miller-Rabin.
 def factorize(n: int) -> dict[int, int]:
     """Find the prime factorization of n.
@@ -489,7 +552,7 @@ def factorize(n: int) -> dict[int, int]:
         if is_prime(m):
             factors[m] = factors.get(m, 0) + 1
         else:
-            d = factor_rho(m)
+            d = factor(m)
             pieces += [d, m // d]
     return dict(sorted(factors.items()))
 

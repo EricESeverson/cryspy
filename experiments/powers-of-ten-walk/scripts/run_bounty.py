@@ -16,7 +16,7 @@ result, so the page fills in live. Two kinds of job, quick ones first:
 import copy, json, multiprocessing as mp, pathlib, signal, sys, time
 
 import cryspy as cp
-from cryspy import dlog
+from cryspy import discrete_log as dlog
 from cryspy.factoring import factor_p_minus_1, factor_quadratic_sieve
 
 LABEL, CAP, DLOG_CAP = sys.argv[1], float(sys.argv[2]), float(sys.argv[3])

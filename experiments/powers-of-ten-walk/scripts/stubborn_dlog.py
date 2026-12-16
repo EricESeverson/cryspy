@@ -14,7 +14,7 @@ base) to stubborn/d<D> index calculus table.json, then reads log 67 off it.
 import json, pathlib, sys, time
 
 import cryspy as cp
-from cryspy import dlog
+from cryspy import discrete_log as dlog
 
 D, METHOD = int(sys.argv[1]), sys.argv[2]
 H = 67
