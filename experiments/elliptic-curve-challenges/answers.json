@@ -1,0 +1,96 @@
+[
+ {
+  "name": "1 singular",
+  "weakness": "Nonsingularity: 4a^3 + 27b^2 = 0 mod p, so this is not an elliptic curve",
+  "k": 83066160659800877367678993812042799912,
+  "curve_order": 212202728054488912157573815001922357371,
+  "order_of_P": 212202728054488912157573815001922357371,
+  "order_of_P_factored": {
+   "212202728054488912157573815001922357371": 1
+  },
+  "embedding_degree": null,
+  "note": "Y^2 = X^3 has a cusp at (0, 0). Its other points form a group isomorphic to (F_p, +) by (X, Y) -> X / Y, so k = (X_Q / Y_Q) / (X_P / Y_P) mod p. The group of nonsingular points (with O) has p elements."
+ },
+ {
+  "name": "2 smooth order",
+  "weakness": "Pohlig-Hellman: #E has only prime factors below 2^20",
+  "k": 5112627553634171811902248504,
+  "curve_order": 69630568499204634868427776939,
+  "order_of_P": 9947224071314947838346825277,
+  "order_of_P_factored": {
+   "7": 1,
+   "79": 1,
+   "157": 1,
+   "193": 1,
+   "1801": 1,
+   "5563": 1,
+   "19381": 1,
+   "20533": 1,
+   "148891": 1
+  },
+  "embedding_degree": null,
+  "note": "Solve k mod q^e for each prime power in #E (baby-step giant-step, at most about 2^10 steps each) and combine with CRT."
+ },
+ {
+  "name": "3 small base point",
+  "weakness": "Base point order: #E has a large prime factor, but P has small order",
+  "k": 46092455,
+  "curve_order": 72799655725473441865591414108,
+  "order_of_P": 95582581,
+  "order_of_P_factored": {
+   "37": 1,
+   "367": 1,
+   "7039": 1
+  },
+  "embedding_degree": null,
+  "note": "#E = 382330324 * q with q a 68-bit prime, but P lies in the small subgroup of order dividing the cofactor, so baby-step giant-step on the order of P is enough."
+ },
+ {
+  "name": "4 small prime order",
+  "weakness": "Pollard rho: #E is prime, but only 44 bits",
+  "k": 2537462624529,
+  "curve_order": 12752448446443,
+  "order_of_P": 12752448446443,
+  "order_of_P_factored": {
+   "12752448446443": 1
+  },
+  "embedding_degree": null,
+  "note": "Nothing special about this curve except size: Pollard rho takes about sqrt(n) = 2^22 point additions."
+ },
+ {
+  "name": "5 supersingular",
+  "weakness": "MOV attack: embedding degree 2, since #E = p + 1 divides p^2 - 1",
+  "k": 33220876765736,
+  "curve_order": 339025999879482,
+  "order_of_P": 56504333313247,
+  "order_of_P_factored": {
+   "56504333313247": 1
+  },
+  "embedding_degree": 2,
+  "note": "Y^2 = X^3 + b with p = 2 mod 3 is supersingular with p + 1 points. The Weil (or Tate) pairing sends <P> into the order-q subgroup of F_(p^2)^*, where the discrete log is the easier problem. (At this size Pollard rho on the curve also works, about 2^23 steps; the point of the challenge is the transfer.)"
+ },
+ {
+  "name": "6 anomalous",
+  "weakness": "Special curves: #E = p (trace 1), weak to Smart's attack",
+  "k": 42062207315338936912510588902792953878,
+  "curve_order": 235854448047299321326502730261611090551,
+  "order_of_P": 235854448047299321326502730261611090551,
+  "order_of_P_factored": {
+   "235854448047299321326502730261611090551": 1
+  },
+  "embedding_degree": null,
+  "note": "An anomalous curve: #E(F_p) = p. Lift P and Q to the p-adic numbers (mod p^2 is enough) and the discrete log becomes a division mod p (Smart 1999; Semaev; Satoh-Araki)."
+ },
+ {
+  "name": "7 secure",
+  "weakness": "None known: secp256k1 (the Bitcoin curve), prime order of 256 bits",
+  "k": 38184844298825696948577697881498501423506513676690651406444573940408209563119,
+  "curve_order": 115792089237316195423570985008687907852837564279074904382605163141518161494337,
+  "order_of_P": 115792089237316195423570985008687907852837564279074904382605163141518161494337,
+  "order_of_P_factored": {
+   "115792089237316195423570985008687907852837564279074904382605163141518161494337": 1
+  },
+  "embedding_degree": null,
+  "note": "Nonsingular, prime order n of 256 bits (rho needs about 2^128 steps), not anomalous, embedding degree huge, P is the standard generator. Nobody can find k."
+ }
+]
