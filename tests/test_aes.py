@@ -98,6 +98,37 @@ def test_simplified_aes():
     assert stack.receive(stack.send("Hi there", "ok"), "ok") == "Hi there"
 
 
+def test_derive_key_lengths():
+    from cryspy.aes import derive_key
+    secret = 2 ** 300 + 12345
+    for bits in (16, 128, 192, 256):
+        key = derive_key(secret, bits)
+        assert len(key) == bits // 8
+        assert int.from_bytes(key, "big") == secret % 2 ** bits
+    assert derive_key(5, 128) == bytes(15) + bytes([5])   # short secret: zero bytes in front
+
+
+def test_diffie_hellman_then_aes():
+    """Alice and Bob agree on g^ab, derive the same key, and talk with AES."""
+    from cryspy import SimplifiedAESCipher, derive_key, next_prime
+    rng = random.Random(3)
+    p = next_prime(2 ** 300)
+    g = 5
+    a, b = rng.randrange(2, p - 1), rng.randrange(2, p - 1)
+    A, B = pow(g, a, p), pow(g, b, p)
+    alice_secret, bob_secret = pow(B, a, p), pow(A, b, p)
+    assert alice_secret == bob_secret
+    for bits in (128, 192, 256):
+        aes = AESCipher(bits)
+        stack = CryptoStack(TextEncoder(), aes.block_size, aes)
+        sent = stack.send("Attack at dawn", derive_key(alice_secret, bits))
+        assert stack.receive(sent, derive_key(bob_secret, bits)) == "Attack at dawn"
+    saes = SimplifiedAESCipher()
+    stack = CryptoStack(TextEncoder(), saes.block_size, saes)
+    sent = stack.send("Hi", derive_key(alice_secret, 16))
+    assert stack.receive(sent, derive_key(bob_secret, 16)) == "Hi"
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

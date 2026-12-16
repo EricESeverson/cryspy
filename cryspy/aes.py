@@ -291,6 +291,32 @@ def show_state(state) -> str:
     return "\n".join(" ".join(f"{b:02x}" for b in row) for row in state)
 
 
+KEY_BITS = (16, 128, 192, 256)
+
+
+def derive_key(shared_secret: int, key_bits: int = 128) -> bytes:
+    """Turn a Diffie-Hellman shared secret g^ab (mod p) into an AES key.
+
+    Returns key_bits / 8 bytes, ready to pass as the key to AESCipher(key_bits)
+    (128, 192 or 256) or to SimplifiedAESCipher (16). Both people compute
+    the same g^ab, so both get the same key.
+
+    For now this just truncates: it keeps the last key_bits bits of g^ab,
+    that is g^ab mod 2^key_bits. If g^ab is shorter than that, the key starts
+    with zero bytes. So p should have more bits than the key.
+
+    TODO: replace the truncation with HKDF-SHA256 (RFC 5869) once SHA-256 is
+    merged from its branch. HKDF hashes all of g^ab, so every bit of the
+    secret affects the key, and its output looks uniformly random even
+    though g^ab mod p does not.
+    """
+    if key_bits not in KEY_BITS:
+        raise ValueError(f"key_bits must be one of {KEY_BITS}")
+    if shared_secret < 0:
+        raise ValueError("shared_secret must be a nonnegative int")
+    return (shared_secret % 2 ** key_bits).to_bytes(key_bits // 8, "big")
+
+
 # ---------------------------------------------------------------------------
 # Simplified AES (Musa, Schaefer and Wedig, Cryptologia 2003): a toy with the
 # same shape, small enough to do by hand. The block is 16 bits, a 2 x 2 grid
