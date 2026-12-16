@@ -1,3 +1,4 @@
+"""Blocks and the crypto stack: encode, cut into blocks, encrypt each block, and back."""
 import base64
 import secrets
 

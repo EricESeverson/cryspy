@@ -11,7 +11,8 @@ met them:
     dlog_rho                         Pollard rho, tortoise and hare       about sqrt(p) steps, no memory
     dlog_index_calculus              smooth relations, linear algebra     about L(p)^2
 
-    from cryspy.dlog import dlog_window, dlog_pohlig_hellman_recursive
+dlog(g, h, p) picks a method for you (see its docstring). Every method is
+also cryspy.<name>, for example cp.dlog_window(g, h, p).
 """
 import random
 
@@ -24,8 +25,18 @@ from .number_theory import (crt, factorize, find_gen, gcd, is_gen, isqrt,
 # Brute force. Kept for timing comparisons.
 # ---------------------------------------------------------------------------
 
-def dlog_slow(g: int, h: int, p: int) -> int:
-    """returns log_g(h) mod p"""
+def dlog_slow(g: int, h: int, p: int) -> int | None:
+    """Discrete log mod p by trying x = 0, 1, 2, ..., multiplying by g each time.
+
+    Args:
+        g: log base
+        h: log value
+        p: modulus
+
+    Returns:
+        The smallest x with g^x = h mod p, or None if h is not a power of g
+    """
+    h %= p
     product = 1
     for i in range(p):
         if product == h:
@@ -35,8 +46,18 @@ def dlog_slow(g: int, h: int, p: int) -> int:
 
 
 # Recomputes g^i from scratch each time: slower than dlog_slow.
-def dlog_slowest(g: int, h: int, p: int) -> int:
-    """returns log_g(h) mod p"""
+def dlog_slowest(g: int, h: int, p: int) -> int | None:
+    """Discrete log mod p by trying x = 0, 1, 2, ..., computing each g^x from scratch.
+
+    Args:
+        g: log base
+        h: log value
+        p: modulus
+
+    Returns:
+        The smallest x with g^x = h mod p, or None if h is not a power of g
+    """
+    h %= p
     for i in range(p):
         if pow(g, i, p) == h:
             return i
@@ -396,3 +417,36 @@ def dlog_index_calculus(g: int, h: int, p: int, B: int | None = None) -> int:
     if log_h % d != 0:
         return None                      # h is not a power of g
     return (log_h // d) * mult_inverse(log_g // d, n // d) % (n // d)
+
+
+# ---------------------------------------------------------------------------
+# The front door.
+# ---------------------------------------------------------------------------
+
+def dlog(g: int, h: int, p: int) -> int | None:
+    """Discrete log mod p, choosing the method.
+
+    Pohlig-Hellman (dlog_pohlig_hellman_iterative) when every prime of the
+    order of g is below 10^10, since each prime q then costs about sqrt(q)
+    steps. Otherwise index calculus (dlog_index_calculus_fast), whose cost
+    depends on the size of p rather than on the primes of p - 1.
+
+    Args:
+        g: log base, not a multiple of p
+        h: log value
+        p: prime modulus
+
+    Returns:
+        x with g^x = h mod p, or None if h is not a power of g (or g or h
+        is a multiple of p)
+
+    Raises:
+        ValueError: if p - 1, or p itself, is too big for the methods here
+    """
+    g, h = g % p, h % p
+    if g == 0 or h == 0:
+        return None
+    if max(prime_list(order_of(g, p)), default=1) < 10 ** 10:
+        return dlog_pohlig_hellman_iterative(g, h, p)
+    from .speedups import dlog_index_calculus_fast
+    return dlog_index_calculus_fast(g, h, p)
