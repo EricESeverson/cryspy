@@ -58,6 +58,29 @@ def test_not_on_curve():
     assert False, "(1, 1) is not on the curve"
 
 
+def test_lift_x():
+    from cryspy import lift_x, sqrt_mod
+    for p in (97, 101, 113, 2**61 - 1, 2**127 - 1):    # 113 has p - 1 = 16 * 7
+        for n in range(1, 60):
+            y = sqrt_mod(n, p)
+            if y is None:
+                assert pow(n, (p - 1) // 2, p) == p - 1
+            else:
+                assert y * y % p == n and y <= p - y
+    count = 0
+    for x in range(P):
+        rhs = (x**3 + A*x + B) % P
+        has_point = any((y*y - rhs) % P == 0 for y in range(P))
+        try:
+            Q = lift_x(x, A, B, P)
+        except ValueError:
+            assert not has_point
+            continue
+        assert has_point and Q.X == x and Q == EllipticPoint.from_x(x, A, B, P)
+        count += 1
+    assert count > 0
+
+
 if __name__ == "__main__":
     test_group_laws()
     test_small_example()

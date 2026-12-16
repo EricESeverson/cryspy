@@ -1,0 +1,3 @@
+{"parameter": 28, "budget_seconds": 120, "p": "10000000000000000000000000331", "base": ["0", "2535170236350049965868860734"], "lower_bound": "9999999999999800000000000332", "upper_bound": "10000000000000200000000000332", "status": "timeout", "phase": "find_multiple", "seconds": 120.0133, "grind": false}
+{"parameter": 30, "budget_seconds": 120, "p": "1000000000000000000000000000099", "base": ["2", "59053743243014288902455672730"], "lower_bound": "999999999999998000000000000100", "upper_bound": "1000000000000002000000000000100", "status": "timeout", "phase": "find_multiple", "seconds": 120.01847, "grind": false}
+{"parameter": 30, "status": "running", "grind": true, "budget_seconds": 32519.658466}

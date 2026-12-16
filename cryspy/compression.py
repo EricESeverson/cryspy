@@ -1,3 +1,4 @@
+"""Compression encoders: LZ77, then a huffman code."""
 from collections import Counter
 from collections.abc import Hashable, Sequence
 

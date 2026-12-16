@@ -1,0 +1,15 @@
+{"parameter": 14, "p": "100000000000031", "base": ["0", "2519309913826"], "target": [58049723146141, 17136348343712], "bound": "100000020000032", "method": "setup", "status": "ready", "seconds": 0.007}
+{"parameter": 15, "p": "1000000000000091", "base": ["0", "181700033243888"], "target": [888510222650207, 378969012342649], "bound": "1000000063245645", "method": "setup", "status": "ready", "seconds": 0.001}
+{"parameter": 16, "p": "10000000000000079", "base": ["1", "4926625077323436"], "target": [9891539330395482, 8746810926441158], "bound": "10000000200000080", "method": "setup", "status": "ready", "seconds": 0.001}
+{"parameter": 17, "p": "100000000000000003", "base": ["1", "37264585867281950"], "target": [18148206176362189, 71268252827246889], "bound": "100000000632455536", "method": "setup", "status": "ready", "seconds": 0.002}
+{"parameter": 18, "p": "1000000000000000003", "base": ["1", "285039001911526536"], "target": [737823820704639176, 753396922389598794], "bound": "1000000002000000004", "method": "setup", "status": "ready", "seconds": 0.002}
+{"parameter": 14, "method": "baby-step giant-step", "budget_seconds": 5, "grind": false, "status": "timeout", "seconds": 5.0128}
+{"parameter": 15, "method": "baby-step giant-step", "budget_seconds": 5, "grind": false, "status": "timeout", "seconds": 5.0085}
+{"parameter": 16, "method": "baby-step giant-step", "budget_seconds": 5, "grind": false, "status": "timeout", "seconds": 5.009}
+{"parameter": 17, "method": "baby-step giant-step", "budget_seconds": 5, "grind": false, "status": "timeout", "seconds": 5.0093}
+{"parameter": 18, "method": "baby-step giant-step", "budget_seconds": 5, "grind": false, "status": "timeout", "seconds": 5.0065}
+{"parameter": 14, "method": "baby-step giant-step", "budget_seconds": 60, "grind": false, "status": "timeout", "seconds": 60.0097}
+{"parameter": 15, "method": "baby-step giant-step", "budget_seconds": 60, "grind": false, "status": "timeout", "seconds": 60.0082}
+{"parameter": 16, "method": "baby-step giant-step", "budget_seconds": 60, "grind": false, "status": "timeout", "seconds": 60.0075}
+{"parameter": 17, "method": "baby-step giant-step", "budget_seconds": 60, "grind": false, "status": "timeout", "seconds": 60.0095}
+{"parameter": 18, "method": "baby-step giant-step", "budget_seconds": 60, "grind": false, "status": "timeout", "seconds": 60.0058}

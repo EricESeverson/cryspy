@@ -1,4 +1,51 @@
+from .groups import Group
 from .number_theory import mult_inverse
+
+
+def sqrt_mod(n, p):
+	"""A square root of n mod an odd prime p, or None if n is not a square.
+
+	Returns y with y^2 = n mod p and y <= p - y (the smaller of the two roots;
+	the other one is p - y). Uses Tonelli-Shanks.
+	"""
+	n %= p
+	if n == 0:
+		return 0
+	if pow(n, (p - 1) // 2, p) != 1:    # Euler's criterion: n is not a square
+		return None
+	# write p - 1 = q * 2^s with q odd
+	q, s = p - 1, 0
+	while q % 2 == 0:
+		q //= 2
+		s += 1
+	z = 2    # any non-square
+	while pow(z, (p - 1) // 2, p) != p - 1:
+		z += 1
+	m, c, t, y = s, pow(z, q, p), pow(n, q, p), pow(n, (q + 1) // 2, p)
+	while t != 1:
+		i, t2 = 0, t    # find the least i with t^(2^i) = 1
+		while t2 != 1:
+			t2 = t2 * t2 % p
+			i += 1
+		b = pow(c, 2 ** (m - i - 1), p)
+		m, c, t, y = i, b * b % p, t * b * b % p, y * b % p
+	return min(y, p - y)
+
+
+def lift_x(X, a, b, p):
+	"""A point on Y^2 = X^3 + aX + b mod p with the given X coordinate.
+
+	Of the two possible Y values (Y and p - Y), this returns the point with
+	the smaller one; its negative -P is the other.
+
+	Raises:
+		ValueError: if X^3 + aX + b is not a square mod p, so no point has
+			this X coordinate.
+	"""
+	Y = sqrt_mod(X**3 + a*X + b, p)
+	if Y is None:
+		raise ValueError(f"no point with X = {X} on Y^2 = X^3 + {a}X + {b} mod {p}")
+	return EllipticPoint(X, Y, a, b, p)
 
 
 class EllipticPoint():
@@ -32,6 +79,12 @@ class EllipticPoint():
 	def infinity(cls, a, b, p):
 		"""The point at infinity O on Y^2 = X^3 + aX + b, mod p."""
 		return cls(None, None, a, b, p)
+
+	@classmethod
+	def from_x(cls, X, a, b, p):
+		"""The point with this X coordinate and the smaller of its two Y
+		values: the same as lift_x(X, a, b, p)."""
+		return lift_x(X, a, b, p)
 
 	def is_infinity(self):
 		"""True for the point at infinity O."""
@@ -114,3 +167,124 @@ class EllipticPoint():
 		if self.is_infinity():
 			return f"O, mod {self.p}"
 		return f"({self.X},{self.Y}), mod {self.p}"
+
+
+class EllipticCurve(Group):
+	"""The points of Y^2 = X^3 + aX + b mod p, as a Group (see groups.py).
+
+	The elements are EllipticPoint objects: op is P + Q, inv is -P, power is
+	k * P (EllipticPoint's double and add), and the identity is O. So
+	everything written once for groups runs on a curve:
+
+		from cryspy import EllipticCurve, ElGamalCipher, dlog, lift_x
+		E = EllipticCurve(2, 3, 97)
+		P = lift_x(0, 2, 3, 97)                 # (0, 10), a point of order 50
+		dlog(P, 20 * P, E)                      # 20, by Pohlig-Hellman in the group
+		ElGamalCipher(E, P)                     # ElGamal on the curve
+
+	The operation is written +, as for Zn: in the group code, power(P, k) is
+	the multiple kP, and E(P) wraps a point as an Element with + and *.
+
+	As a message space (Koblitz's embedding): the block number n is carried
+	by a point whose X coordinate is n * K + j, for the first j = 0, 1, ...
+	that puts a point there; unembed is X // K. About half of all X have a
+	point, so K = 32 tries fail with chance about 2^-32. This needs p > K.
+
+	Args:
+		a, b: the curve's coefficients.
+		p: the prime, other than 2 or 3.
+		order: the number of points #E, O included, if known. If not,
+			order() counts them, one square test per X: fine for p up to
+			about 10^6.
+	"""
+	additive = True
+	# the X coordinates tried for one block number
+	K = 32
+
+	def __init__(self, a: int, b: int, p: int, order: int | None = None) -> None:
+		self.a, self.b, self.p = a % p, b % p, p
+		self._order = order
+		self.identity = EllipticPoint.infinity(a, b, p)
+		# the blocks 0, ..., 2**bits - 1 use X below 2**bits * K <= p
+		self.bits = max((p // self.K).bit_length() - 1, 0)
+		# X + 1 and Y, each in this many bytes (X + 1 = 0 marks O)
+		self._half = (p.bit_length() + 7) // 8
+		self.nbytes = 2 * self._half
+
+	def op(self, P: "EllipticPoint", Q: "EllipticPoint") -> "EllipticPoint":
+		"""P + Q on the curve."""
+		return P + Q
+
+	def inv(self, P: "EllipticPoint") -> "EllipticPoint":
+		"""-P: P reflected across the X axis."""
+		return -P
+
+	def power(self, P: "EllipticPoint", k: int) -> "EllipticPoint":
+		"""kP, by EllipticPoint's double and add."""
+		return k * P
+
+	def order(self) -> int:
+		"""#E, the number of points with O: 1, plus 1 + (X^3 + aX + b | p) for each X."""
+		if self._order is None:
+			a, b, p = self.a, self.b, self.p
+			count = 1
+			for x in range(p):
+				r = (x**3 + a*x + b) % p
+				if r == 0:
+					count += 1                                  # one point, Y = 0
+				elif pow(r, (p - 1) // 2, p) == 1:
+					count += 2                                  # Y and p - Y
+			self._order = count
+		return self._order
+
+	def point(self, X: int, Y: int) -> "EllipticPoint":
+		"""The point (X, Y) on this curve. Raises ValueError if it is not on it."""
+		return EllipticPoint(X, Y, self.a, self.b, self.p)
+
+	def embed(self, n: int) -> "EllipticPoint":
+		"""A point carrying the block number n: X = n * K + j for the first j that works."""
+		for j in range(self.K):
+			try:
+				return lift_x(n * self.K + j, self.a, self.b, self.p)
+			except ValueError:
+				pass
+		raise ValueError(f"no point with X in [{n * self.K}, {(n + 1) * self.K}): try another curve")
+
+	def unembed(self, P: "EllipticPoint") -> int:
+		"""The block number carried by P: X // K. Undoes embed."""
+		return P.X // self.K
+
+	def to_bytes(self, P: "EllipticPoint") -> bytes:
+		"""X + 1 then Y, each in nbytes / 2 bytes, high byte first; O is all zeros."""
+		if P.is_infinity():
+			return bytes(self.nbytes)
+		return (P.X + 1).to_bytes(self._half, "big") + P.Y.to_bytes(self._half, "big")
+
+	def from_bytes(self, data: bytes) -> "EllipticPoint":
+		"""The point written by to_bytes."""
+		X1 = int.from_bytes(data[:self._half], "big")
+		if X1 == 0:
+			return self.identity
+		return self.point(X1 - 1, int.from_bytes(data[self._half:], "big"))
+
+	def __contains__(self, P) -> bool:
+		"""P in E: an EllipticPoint on this curve (EllipticPoint checks it is on it)."""
+		return isinstance(P, EllipticPoint) and P.curve() == (self.a, self.b, self.p)
+
+	def __iter__(self):
+		"""for P in E: O, then every point by X (small p only)."""
+		yield self.identity
+		for x in range(self.p):
+			try:
+				P = lift_x(x, self.a, self.b, self.p)
+			except ValueError:
+				continue
+			yield P
+			if P.Y != 0:
+				yield -P
+
+	def _key(self) -> tuple:
+		return (self.a, self.b, self.p)
+
+	def __repr__(self) -> str:
+		return f"EllipticCurve(a={self.a}, b={self.b}, p={self.p})"
