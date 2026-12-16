@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AES Explorer v3</title>
+<title>AES Explorer v4</title>
 <style>
 :root {
   --bg: #fafaf7; --panel: #ffffff; --ink: #1d1d1f; --muted: #6b6b70; --line: #d9d9de;
@@ -32,7 +32,7 @@ button:disabled { opacity: .35; cursor: default; }
 .seg button:last-child { border-radius: 0 8px 8px 0; }
 input.txt { font-family: ui-monospace, Menlo, monospace; font-size: 16px; padding: 4px 6px; border: 1px solid var(--line);
   border-radius: 6px; }
-#msg { width: 175px; } #key { width: 175px; }
+#msg { width: 130px; } #key { width: 130px; }
 .count { font-size: 13px; color: var(--muted); width: 62px; text-align: right; }
 .count.bad { color: var(--bad); font-weight: 600; }
 .spacer { flex: 1; }
@@ -107,12 +107,44 @@ table.grid.small.bits td { font-size: 9px; }
 table.grid td .k { position: absolute; top: 1px; left: 4px; font-size: 10px; color: #777; font-family: -apple-system, sans-serif; }
 #blocks .msgbytes { font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
 #blocks .msgbytes span.cur { background: var(--hibg); outline: 1px solid var(--hi); }
+/* ---------- bijections view ---------- */
+.tpart { display: flex; gap: 10px; align-items: center; }
+#bSide { flex: 0 0 380px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px;
+  font-size: 16px; line-height: 1.5; min-height: 460px; }
+#bSide h4 { margin: 0 0 6px; font-size: 17px; }
+#bSide .why { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+#bSide .hint { color: var(--muted); font-size: 14px; }
+#bSide table { border-collapse: collapse; font-family: ui-monospace, Menlo, monospace; font-size: 15px; }
+#bSide td { padding: 1px 6px; }
+.eq { display: flex; align-items: center; gap: 14px; justify-content: center; margin: 8px 0 18px; }
+.eqcol { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.eqcol .cap { font-size: 14px; color: var(--muted); height: 18px; white-space: nowrap; }
+.sym { font-size: 30px; color: var(--muted); }
+table.mat { border-collapse: separate; border-spacing: 4px; border-left: 3px solid #555; border-right: 3px solid #555; border-radius: 6px; padding: 0 3px; }
+table.mat td { width: 52px; height: 44px; text-align: center; font-family: ui-monospace, Menlo, monospace; font-size: 21px;
+  border: 2px solid var(--line); border-radius: 8px; background: #fff; line-height: 1.05; }
+table.mat td small { display: block; font-family: -apple-system, sans-serif; font-size: 11px; color: #555; }
+table.mat.grid { border-left: none; border-right: none; }
+table.mat.plain td { border-color: transparent; background: transparent; }
+table.mat tr.rowsel td { border-color: var(--hi); }
+table.mat td.sel { border-color: var(--hi); border-width: 4px; }
+table.mat td.pick { cursor: pointer; }
+table.mat td.pick:hover { border-color: var(--hi); }
+table.mat td.pending { color: #bbb; background: #fff !important; }
+table.mat td.changed { box-shadow: 0 0 0 3px var(--key); }
+.arrows { display: flex; flex-direction: column; gap: 4px; padding-top: 7px; }
+.arrows button { font-size: 11px; padding: 0 6px; height: 20px; line-height: 1; border-radius: 5px; }
+.arrows .slot { height: 48px; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
+.undo .cap { color: var(--good); }
+canvas#bPlot { background: #fff; border: 1px solid var(--line); border-radius: 10px; cursor: crosshair; }
 </style>
 </head>
 <body>
 <div id="toolbar">
   <div class="tline">
-    <span class="title">AES Explorer <span class="ver">v3</span></span>
+    <span class="title">AES Explorer <span class="ver">v4</span></span>
+    <span class="seg" id="viewSeg"><button data-v="x" class="on">explorer</button><button data-v="b">bijections</button></span>
+    <span class="tpart" id="tb1x">
     <fieldset><legend>what to do</legend>
       <span class="seg" id="modeSeg"><button data-v="enc" class="on">Encrypt</button><button data-v="dec">Decrypt</button></span>
       <span class="seg" id="sizeSeg"><button data-v="saes" class="on" title="Simplified AES: 16-bit block, 2 x 2 grid of 4-bit nibbles, 2 rounds">toy (16-bit)</button><button data-v="128">AES-128</button><button data-v="192">AES-192</button><button data-v="256">AES-256</button></span>
@@ -123,8 +155,18 @@ table.grid td .k { position: absolute; top: 1px; left: 4px; font-size: 10px; col
     <fieldset><legend id="keyLegend">key (text)</legend>
       <input id="key" class="txt" spellcheck="false"><span id="keyCount" class="count"></span>
     </fieldset>
+    </span>
+    <span class="tpart" id="tb1b" style="display:none">
+    <fieldset><legend>step</legend>
+      <span class="seg" id="bStepSeg"><button data-v="sub">SubBytes</button><button data-v="shift">ShiftRows</button><button data-v="mix" class="on">MixColumns</button></span>
+    </fieldset>
+    <fieldset><legend>size</legend>
+      <span class="seg" id="bSizeSeg"><button data-v="t2">2 × 2 toy (F₁₆)</button><button data-v="t3">3 × 3 (F₁₆)</button><button data-v="a4" class="on">4 × 4 AES (F₂₅₆)</button></span>
+    </fieldset>
+    </span>
   </div>
   <div class="tline">
+    <span class="tpart" id="tb2x" style="flex:1">
     <fieldset><legend>step through</legend>
       <button id="bFirst" title="start">|◀ start</button>
       <button id="bPrev" title="previous step (←)">◀ back</button>
@@ -163,10 +205,31 @@ table.grid td .k { position: absolute; top: 1px; left: 4px; font-size: 10px; col
         <p style="margin-bottom:0">Same code as <span class="mono">cryspy/aes.py</span>; checked against the FIPS-197 test vectors and the published Simplified AES example.</p>
       </div>
     </div>
+    </span>
+    <span class="tpart" id="tb2b" style="display:none;flex:1">
+    <fieldset><legend id="bColLegend">column v</legend>
+      <input id="bCol" class="txt" spellcheck="false" style="width:130px"><span id="bColCount" class="count"></span>
+    </fieldset>
+    <fieldset id="bShowSet"><legend>SubBytes: show</legend>
+      <span class="seg" id="bShowSeg"><button data-v="inv">x⁻¹</button><button data-v="aff">affine map</button><button data-v="sbox" class="on">S-box = affine(x⁻¹)</button></span>
+    </fieldset>
+    <button id="bPlayB" style="width:110px">play ▶</button>
+    <span class="spacer"></span>
+    <div class="pop" id="bHelpPop"><button>?</button>
+      <div class="panel">
+        <p style="margin-top:0">Every step of AES must be a <b>bijection</b>: it must be undone exactly, or decryption could not work. This view takes one step at a time and shows the map that undoes it.</p>
+        <p><b>MixColumns</b> treats a column of the grid as a vector over the field and multiplies it by a matrix M. Type the column v in the toolbar, or use ▲ ▼ on one entry.
+        Click an entry of M v to see how it is computed. <b>play</b> computes M v one row at a time.</p>
+        <p><b>SubBytes</b> plots S as a function: input across, output up. The entries of v are the labelled dots. Click a dot to see its two steps.</p>
+        <p><b>ShiftRows</b> moves positions only; the letters name the positions.</p>
+        <p style="margin-bottom:0"><b>Sizes.</b> 2 × 2 toy is Simplified AES (F₁₆ = F₂[x]/(x⁴ + x + 1)). 4 × 4 is AES (F₂₅₆ = F₂[x]/(x⁸ + x⁴ + x³ + x + 1)). 3 × 3 over F₁₆ is made up for this page; no real cipher uses it. Its matrix copies the AES pattern 2 1 1.</p>
+      </div>
+    </div>
+    </span>
   </div>
 </div>
 
-<main>
+<main id="mainX">
   <div id="timeline"></div>
   <div id="stepname"></div>
   <div id="stepdesc"></div>
@@ -192,6 +255,14 @@ table.grid td .k { position: absolute; top: 1px; left: 4px; font-size: 10px; col
   <div id="err"></div>
   <div id="blocks"></div>
   <div id="outrow"></div>
+</main>
+<main id="mainB" style="display:none">
+  <div id="bName" style="font-size:24px;font-weight:700;height:34px"></div>
+  <div id="bDesc" style="color:var(--muted);font-size:17px;min-height:26px;margin-bottom:10px"></div>
+  <div id="bWork" style="display:flex;gap:18px;align-items:flex-start">
+    <div id="bStage" style="flex:1;min-height:460px"></div>
+    <div id="bSide"></div>
+  </div>
 </main>
 <script>
 "use strict";
@@ -650,6 +721,7 @@ $("bPlay").onclick = () => {
 };
 document.addEventListener("keydown", e => {
   if (e.target.tagName === "INPUT") return;
+  if (bui.on) return;
   if (e.key === "ArrowRight") { stopPlay(); go(ui.step + 1); }
   if (e.key === "ArrowLeft") { stopPlay(); go(ui.step - 1); }
 });
@@ -722,6 +794,222 @@ document.querySelectorAll('input[name=inp]').forEach(i => i.onchange = () => {
   rebuild(true);
 });
 
+// ---------- bijections view (issue #120): why each step can be undone ----------
+// matrix inverse over the field by Gauss-Jordan; null if M is not invertible
+function matInv(M, mul, inv) {
+  const n = M.length, A = M.map((row, i) => row.concat(range(n).map(j => +(i === j))));
+  for (let c = 0; c < n; c++) {
+    let p = c; while (p < n && !A[p][c]) p++;
+    if (p === n) return null;
+    [A[c], A[p]] = [A[p], A[c]];
+    const iv = inv(A[c][c]); A[c] = A[c].map(x => mul(x, iv));
+    for (let r = 0; r < n; r++) if (r !== c && A[r][c]) { const f = A[r][c]; A[r] = A[r].map((x, j) => x ^ mul(f, A[c][j])); }
+  }
+  return A.map(row => row.slice(n));
+}
+const matVec = (M, v, mul) => M.map(row => row.reduce((t, m, k) => t ^ mul(m, v[k]), 0));
+function makeBSize(key, n, bits, red, M, def, sbox, affine) {
+  const S = {key, n, bits, red, M, def, sbox, affine, field: bits === 4 ? "F₁₆" : "F₂₅₆", N: 1 << bits};
+  S.mul = (a, b) => mulIn(a, b, bits, red);
+  S.inv = a => invIn(a, bits, red);
+  S.MI = matInv(M, S.mul, S.inv);
+  S.hex = v => v.toString(16).padStart(bits / 4, "0");
+  S.text = bits === 8;   // F_256 columns are typed as characters, F_16 columns as hex digits
+  return S;
+}
+const BSIZES = {
+  t2: makeBSize("t2", 2, 4, 0x13, [[1, 4], [4, 1]], "6f", CIPHERS.saes.sbox, affine4),
+  t3: makeBSize("t3", 3, 4, 0x13, [[2, 1, 1], [1, 2, 1], [1, 1, 2]], "4a7", CIPHERS.saes.sbox, affine4),
+  a4: makeBSize("a4", 4, 8, 0x11b, CIPHERS[128].MIX, "Mix!", CIPHERS[128].sbox, affine8),
+};
+const bui = { on: false, step: "mix", size: "a4", show: "sbox", sel: 0, x: null, shown: null, timer: null, changed: null, cols: {} };
+const bS = () => BSIZES[bui.size];
+const bColor = (S, v) => `hsl(${Math.round(v * 360 / S.N)}, 80%, 86%)`;
+
+function readCol() {
+  const S = bS(), t = $("bCol").value;
+  let v = null;
+  if (S.text) v = Array.from(enc.encode(t));
+  else if (/^[0-9a-fA-F]*$/.test(t)) v = [...t].map(ch => parseInt(ch, 16));
+  const c = $("bColCount");
+  if (!v) { c.textContent = "bad hex"; c.className = "count bad"; return null; }
+  c.textContent = `${v.length}/${S.n}`; c.className = "count" + (v.length === S.n ? "" : " bad");
+  return v.length === S.n ? v : null;
+}
+function writeCol(v) {
+  const S = bS();
+  $("bCol").value = S.text ? dec.decode(new Uint8Array(v)) : v.map(S.hex).join("");
+  bui.cols[bui.size] = $("bCol").value;
+}
+function matHTML(S, M, opts = {}) {
+  const {rowsel = -1, sel = -1, pick = false, pending = Infinity, changed = null, chars = false, plain = false, colored = true} = opts;
+  return `<table class="mat${plain ? " plain" : ""}">` + M.map((row, r) => `<tr class="${r === rowsel ? "rowsel" : ""}">` + row.map(x => {
+    const cls = [pick ? "pick" : "", r === sel ? "sel" : "", r >= pending ? "pending" : "", changed && changed[r] ? "changed" : ""].join(" ");
+    const bg = colored && r < pending ? ` style="background:${bColor(S, x)}"` : "";
+    const ch = chars && S.text ? `<small>${escapeHTML(showChar(x))}</small>` : "";
+    return `<td class="${cls}" data-r="${r}"${bg}>${r >= pending ? "?" : S.hex(x)}${ch}</td>`;
+  }).join("") + "</tr>").join("") + "</table>";
+}
+const col = v => v.map(x => [x]);
+function eqcol(cap, html, cls = "") { return `<div class="eqcol ${cls}"><div class="cap">${cap}</div>${html}</div>`; }
+
+function bRender() {
+  const S = bS();
+  setSeg("bStepSeg", bui.step); setSeg("bSizeSeg", bui.size); setSeg("bShowSeg", bui.show);
+  $("bShowSeg").querySelectorAll("button").forEach(b => b.disabled = bui.step !== "sub");
+  $("bCol").disabled = bui.step === "shift";
+  $("bPlayB").disabled = bui.step === "sub";
+  $("bColLegend").textContent = S.text ? `column v (${S.n} characters)` : `column v (${S.n} hex digits)`;
+  const v = readCol();
+  const stage = $("bStage"), side = $("bSide");
+  if (bui.step !== "shift" && !v) {
+    $("bName").textContent = ""; $("bDesc").textContent = S.text ? `Type ${S.n} characters: one column of the grid, one byte each.` : `Type ${S.n} hex digits: one column of the grid, one nibble each.`;
+    stage.innerHTML = ""; side.innerHTML = ""; return;
+  }
+  if (bui.step === "mix") renderMix(S, v); else if (bui.step === "sub") renderSub(S, v); else renderShift(S);
+}
+
+function renderMix(S, v) {
+  const w = matVec(S.M, v, S.mul), back = matVec(S.MI, w, S.mul);
+  const pending = bui.shown === null ? Infinity : bui.shown;
+  const sel = bui.shown === null ? bui.sel : Math.min(bui.shown, S.n - 1);
+  $("bName").textContent = `MixColumns: w = M v over ${S.field}`;
+  $("bDesc").textContent = `Each column of the grid is a vector v with ${S.n} entries in ${S.field}. MixColumns replaces it by M v.`;
+  const arrows = `<div class="eqcol"><div class="cap">&nbsp;</div><div class="arrows">${v.map((_, k) =>
+    `<div class="slot"><button data-up="${k}" title="add 1 to this entry">▲</button><button data-dn="${k}" title="subtract 1">▼</button></div>`).join("")}</div></div>`;
+  $("bStage").innerHTML =
+    `<div class="eq">` + eqcol(`M (${S.n} × ${S.n})`, matHTML(S, S.M, {rowsel: sel, colored: false, plain: false})) + `<div class="sym">·</div>` +
+    eqcol("v", matHTML(S, col(v), {chars: true})) + arrows + `<div class="sym">=</div>` +
+    eqcol("w = M v (click an entry)", matHTML(S, col(w), {pick: true, sel, pending, changed: bui.changed, chars: true})) + `</div>` +
+    `<div class="eq undo">` + eqcol("M⁻¹ undoes it", matHTML(S, S.MI, {colored: false})) + `<div class="sym">·</div>` +
+    eqcol("w", matHTML(S, col(w), {chars: true})) + `<div class="sym">=</div>` + eqcol("v again", matHTML(S, col(back), {chars: true})) + `</div>`;
+  // side: how the selected entry is computed, and why the whole map can be undone
+  const r = sel, terms = S.M[r].map((m, k) => ({m, x: v[k], p: S.mul(m, v[k])}));
+  const done = r < pending;
+  let html = `<h4>entry ${r} of w</h4><div class="mono">w<sub>${r}</sub> = ${terms.map((t, k) => `${S.hex(t.m)}·v<sub>${k}</sub>`).join(" ⊕ ")}</div>` +
+    `<table>${terms.map((t, k) => `<tr><td>${S.hex(t.m)} · ${S.hex(t.x)}</td><td>=</td><td>${S.hex(t.p)}</td></tr>`).join("")}` +
+    `<tr><td style="border-top:1px solid #999">⊕ of these</td><td style="border-top:1px solid #999">=</td><td style="border-top:1px solid #999">${done ? `<b>${S.hex(w[r])}</b>` : "?"}</td></tr></table>` +
+    `<div class="hint">· is multiplication in ${S.field} (polynomials mod ${S.bits === 4 ? "x⁴ + x + 1" : "x⁸ + x⁴ + x³ + x + 1"}); ⊕ is addition (XOR).</div>`;
+  const I = range(S.n).map(i => range(S.n).map(j => S.M[i].reduce((t, m, k) => t ^ S.mul(m, S.MI[k][j]), 0)));
+  const isId = I.every((row, i) => row.every((x, j) => x === +(i === j)));
+  html += `<div class="why"><h4>why it can be undone</h4>M has an inverse matrix M⁻¹ over ${S.field} (bottom row): M⁻¹ (M v) = v.` +
+    ` So two different columns never give the same w. <span class="hint">check: M · M⁻¹ = I ${isId ? "✓" : "✗"}</span></div>`;
+  if (bui.changed) {
+    const k = bui.changed.k, cnt = bui.changed.filter(Boolean).length;
+    html += `<div class="why"><h4>one entry changed</h4>You changed v<sub>${k}</sub> only. ${cnt} of the ${S.n} entries of w changed (outlined).</div>`;
+  } else html += `<div class="why hint">Use ▲ ▼ to change one entry of v, and watch w.</div>`;
+  $("bSide").innerHTML = html;
+}
+
+// SubBytes: S as a function on the field, drawn as a plot
+const bMaps = S => ({
+  inv: x => S.inv(x),
+  aff: x => S.affine(x),
+  sbox: x => S.sbox[x],
+});
+function renderSub(S, v) {
+  const f = bMaps(S)[bui.show];
+  const names = {inv: "x ↦ x⁻¹ (0 ↦ 0)", aff: "x ↦ affine(x)", sbox: "x ↦ S(x) = affine(x⁻¹)"};
+  $("bName").textContent = `SubBytes: ${names[bui.show]} on ${S.field}`;
+  $("bDesc").textContent = `Every entry is replaced by S(entry), the same map everywhere. Plotted: input x across, output up; one dot per x.`;
+  $("bStage").innerHTML = `<div style="display:flex;justify-content:center"><canvas id="bPlot"></canvas></div>`;
+  const cv = $("bPlot"), px = 480, dpr = window.devicePixelRatio || 1, pad = 38, top = 24, inner = px - pad - top;
+  cv.width = px * dpr; cv.height = px * dpr; cv.style.width = cv.style.height = px + "px";
+  const g = cv.getContext("2d"); g.scale(dpr, dpr);
+  const cell = inner / S.N, X = x => pad + (x + 0.5) * cell, Y = y => top + inner - (y + 0.5) * cell;
+  g.strokeStyle = "#ddd"; g.lineWidth = 1; g.strokeRect(pad, top, inner, inner);
+  const step = S.N === 16 ? 1 : 32;
+  g.fillStyle = "#666"; g.font = "12px ui-monospace, Menlo, monospace"; g.textAlign = "center";
+  for (let t = 0; t < S.N; t += step) {
+    g.fillText(S.hex(t), X(t), top + inner + 16);
+    g.textAlign = "right"; g.fillText(S.hex(t), pad - 5, Y(t) + 4); g.textAlign = "center";
+    if (S.N === 16) { g.strokeStyle = "#f1f1f1"; g.beginPath(); g.moveTo(X(t), top); g.lineTo(X(t), top + inner); g.moveTo(pad, Y(t)); g.lineTo(pad + inner, Y(t)); g.stroke(); }
+  }
+  const r0 = S.N === 16 ? 6 : 1.6;
+  g.fillStyle = "#555";
+  for (let x = 0; x < S.N; x++) { g.beginPath(); g.arc(X(x), Y(f(x)), r0, 0, 7); g.fill(); }
+  const mark = (x, color, label) => {
+    g.fillStyle = color; g.strokeStyle = "#1d1d1f"; g.lineWidth = 1.5;
+    g.beginPath(); g.arc(X(x), Y(f(x)), S.N === 16 ? 9 : 6, 0, 7); g.fill(); g.stroke();
+    if (label !== undefined) { g.fillStyle = "#1d1d1f"; g.font = "bold 13px -apple-system, sans-serif"; g.fillText(label, X(x) + 13, Y(f(x)) - 9); }
+  };
+  v.forEach((x, k) => mark(x, bColor(S, x), `v${k}`));
+  if (bui.x !== null && bui.x < S.N) { mark(bui.x, "#fff", undefined); g.strokeStyle = "#1f6fd1"; g.lineWidth = 3; g.beginPath(); g.arc(X(bui.x), Y(f(bui.x)), S.N === 16 ? 11 : 8, 0, 7); g.stroke(); }
+  cv.onclick = e => {
+    const rect = cv.getBoundingClientRect(), x = Math.floor((e.clientX - rect.left - pad) / cell);
+    if (x >= 0 && x < S.N) { bui.x = x; bRender(); }
+  };
+  const x = bui.x !== null && bui.x < S.N ? bui.x : v[0];
+  const xi = S.inv(x), s = S.affine(xi), bitsS = b => b.toString(2).padStart(S.bits, "0");
+  let html = `<h4>x = ${S.hex(x)}${bui.x === null ? " (v<sub>0</sub>)" : ""}</h4><table>` +
+    `<tr><td>x</td><td>${S.hex(x)}</td><td>${bitsS(x)}</td></tr>` +
+    `<tr><td>x⁻¹</td><td>${S.hex(xi)}</td><td>${bitsS(xi)}</td></tr>` +
+    `<tr><td>affine(x⁻¹)</td><td><b>${S.hex(s)}</b></td><td>${bitsS(s)}</td></tr></table>` +
+    `<div class="hint">${x ? `check: ${S.hex(x)} · ${S.hex(xi)} = ${S.hex(S.mul(x, xi))} in ${S.field}` : "0 has no inverse; it is sent to 0"}</div>` +
+    `<div class="hint">Click any dot to follow it.</div>` +
+    `<div class="why"><h4>the column v</h4><table>${v.map((y, k) => `<tr><td>v<sub>${k}</sub></td><td>${S.hex(y)}</td><td>↦</td><td>${S.hex(f(y))}</td></tr>`).join("")}</table></div>` +
+    `<div class="why"><h4>why it can be undone</h4>Every column and every row of the plot holds exactly one dot. ` +
+    `Undo S in two steps: undo the affine map (an invertible matrix over F₂ plus a constant), then invert again: (x⁻¹)⁻¹ = x.</div>`;
+  $("bSide").innerHTML = html;
+}
+
+// ShiftRows: positions only
+function renderShift(S) {
+  const n = S.n, letters = "abcdefghijklmnop";
+  const pos = range(n).map(r => range(n).map(c => r + n * c));
+  const after = shiftRows(pos), back = invShiftRows(after);
+  const pending = bui.shown === null ? Infinity : bui.shown;
+  const gridHTML = (G, pend = Infinity) => `<table class="mat grid">` + G.map((row, r) => `<tr>` + row.map(k =>
+    `<td class="${r >= pend ? "pending" : ""}" style="${r < pend ? `background:hsl(${Math.round(k * 360 / (n * n))},80%,86%)` : ""}">${r >= pend ? "?" : letters[k]}</td>`).join("") + "</tr>").join("") + "</table>";
+  $("bName").textContent = "ShiftRows: slide row r left by r places";
+  $("bDesc").textContent = `Only positions move; the letters name the ${n * n} positions of the grid, whatever is in them.`;
+  $("bStage").innerHTML = `<div class="eq">` + eqcol("before", gridHTML(pos)) + `<div class="sym">→</div>` + eqcol("after ShiftRows", gridHTML(after, pending)) +
+    `<div class="sym">→</div>` + eqcol("slide back: row r right by r", gridHTML(back), "undo") + `</div>`;
+  $("bSide").innerHTML = `<h4>where each row goes</h4><table>${range(n).map(r => `<tr><td>row ${r}</td><td>left by ${r}</td></tr>`).join("")}</table>` +
+    `<div class="why"><h4>why it can be undone</h4>ShiftRows is a permutation of the ${n * n} positions: each position goes to exactly one place, and sliding each row back puts every entry where it was.</div>`;
+}
+
+function bStop() { if (bui.timer) { clearInterval(bui.timer); bui.timer = null; } bui.shown = null; $("bPlayB").textContent = "play ▶"; }
+$("bPlayB").onclick = () => {
+  if (bui.timer) { bStop(); bRender(); return; }
+  bui.changed = null; bui.shown = 0; $("bPlayB").textContent = "stop"; bRender();
+  bui.timer = setInterval(() => { bui.shown++; if (bui.shown > bS().n) { bStop(); } bRender(); }, 900);
+};
+function bSetSize(k) {
+  bStop(); bui.cols[bui.size] = $("bCol").value; bui.size = k; bui.sel = 0; bui.x = null; bui.changed = null;
+  $("bCol").value = bui.cols[k] !== undefined ? bui.cols[k] : BSIZES[k].def; bRender();
+}
+$("bSizeSeg").onclick = e => { const b = e.target.closest("button"); if (b) bSetSize(b.dataset.v); };
+$("bStepSeg").onclick = e => { const b = e.target.closest("button"); if (b) { bStop(); bui.step = b.dataset.v; bui.changed = null; bRender(); } };
+$("bShowSeg").onclick = e => { const b = e.target.closest("button"); if (b && !b.disabled) { bui.show = b.dataset.v; bRender(); } };
+$("bCol").oninput = () => { bStop(); bui.changed = null; bui.x = null; bui.cols[bui.size] = $("bCol").value; bRender(); };
+$("bStage").addEventListener("click", e => {
+  const S = bS(), up = e.target.closest("[data-up]"), dn = e.target.closest("[data-dn]");
+  if (up || dn) {
+    bStop();
+    const v = readCol(); if (!v) return;
+    const k = +(up || dn).dataset[up ? "up" : "dn"], old = matVec(S.M, v, S.mul);
+    let x = (v[k] + (up ? 1 : S.N - 1)) % S.N;
+    if (S.text) while (x < 32 || x > 126) x = (x + (up ? 1 : S.N - 1)) % S.N;   // stay on printable characters
+    v[k] = x; writeCol(v);
+    const neu = matVec(S.M, v, S.mul);
+    bui.changed = neu.map((y, i) => y !== old[i]); bui.changed.k = k;
+    bRender(); return;
+  }
+  const td = e.target.closest("td.pick");
+  if (td) { bStop(); bui.sel = +td.dataset.r; bRender(); }
+});
+$("viewSeg").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  bui.on = b.dataset.v === "b"; setSeg("viewSeg", b.dataset.v);
+  if (bui.on) stopPlay(); else bStop();
+  $("tb1x").style.display = $("tb2x").style.display = $("mainX").style.display = bui.on ? "none" : "";
+  $("tb1b").style.display = $("tb2b").style.display = bui.on ? "flex" : "none";
+  $("mainB").style.display = bui.on ? "" : "none";
+  if (bui.on) bRender();
+};
+$("bCol").value = BSIZES.a4.def;
+
 // ---------- self-test (open with ?selftest) ----------
 function selfTest() {
   const res = [], A = CIPHERS;
@@ -741,6 +1029,26 @@ function selfTest() {
   res.push(`toy ${t === "0738" ? "PASS" : "FAIL " + t}`);
   res.push(`toy decrypt ${toHex(decryptBlock(A.saes, [0x07, 0x38], [0xa7, 0x3b])) === "6f6b" ? "PASS" : "FAIL"}`);
   res.push(`toy sbox ${A.saes.sbox.join(",") === "9,4,10,11,13,1,8,5,6,2,0,3,12,14,15,7" ? "PASS" : "FAIL " + A.saes.sbox}`);
+  for (const S of Object.values(BSIZES)) {
+    const I = range(S.n).every(i => range(S.n).every(j => S.M[i].reduce((t, m, k) => t ^ S.mul(m, S.MI[k][j]), 0) === +(i === j)));
+    res.push(`bijections ${S.key}: M M^-1 = I ${I ? "PASS" : "FAIL"}; S-box onto ${new Set(S.sbox).size === S.N ? "PASS" : "FAIL"}`);
+  }
+  res.push(`MixColumns FIPS column ${toHex(matVec(BSIZES.a4.M, [0xdb, 0x13, 0x53, 0x45], BSIZES.a4.mul)) === "8e4da1bc" ? "PASS" : "FAIL"}`);
+  res.push(`toy inverse matrix ${JSON.stringify(BSIZES.t2.MI) === JSON.stringify(CIPHERS.saes.INV_MIX) ? "PASS" : "FAIL"}; AES ${JSON.stringify(BSIZES.a4.MI) === JSON.stringify(CIPHERS[128].INV_MIX) ? "PASS" : "FAIL"}`);
+  { // blending: change one entry of v, every entry of w changes
+    $("viewSeg").querySelector('[data-v="b"]').click();
+    let ok = true;
+    for (const k of ["t2", "t3", "a4"]) {
+      bSetSize(k); bui.step = "mix"; bRender();
+      for (let i = 0; i < BSIZES[k].n; i++) {
+        $("bStage").querySelector(`[data-up="${i}"]`).click();
+        if (bui.changed.filter(Boolean).length !== BSIZES[k].n) ok = false;
+      }
+      bui.cols[k] = undefined;
+    }
+    res.push(`blending (one entry changed -> all of w changed) ${ok ? "PASS" : "FAIL"}`);
+    bSetSize("a4"); $("viewSeg").querySelector('[data-v="x"]').click();
+  }
   const pre = document.createElement("pre"); pre.id = "selftest"; pre.textContent = res.join("\n"); document.body.appendChild(pre);
 }
 setMode("enc");
@@ -752,6 +1060,8 @@ rebuild(false);
 if (location.search.includes("selftest")) selfTest();
 { const m = location.search.match(/step=(\d+)/); if (m) go(+m[1]); }
 { const m = location.search.match(/cell=(\d),(\d)/); if (m) selectAt(ui.step, +m[1], +m[2]); }
+{ const m = location.search.match(/view=b(?:&bstep=(\w+))?(?:&bsize=(\w+))?/);
+  if (m) { if (m[1]) bui.step = m[1]; if (m[2]) { bui.size = m[2]; $("bCol").value = BSIZES[m[2]].def; } $("viewSeg").querySelector('[data-v="b"]').click(); } }
 </script>
 </body>
 </html>
