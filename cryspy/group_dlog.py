@@ -20,9 +20,9 @@ ZpStar(p) goes to the integer methods, any other group comes here.
     dlog_pohlig_hellman(G, 2, G.power(2, 500))      # 500
 """
 
-import random
 
 from .number_theory import factorize, isqrt
+from . import prng
 
 
 def dlog_bsgs(G, g, h, n: int | None = None) -> int | None:
@@ -86,7 +86,7 @@ def dlog_rho(G, g, h, n: int) -> int | None:
 
     # a walk can end in a useless collision (B = b); then start again elsewhere
     while True:
-        a, b = random.randrange(n), random.randrange(n)
+        a, b = prng.randrange(n), prng.randrange(n)
         x = G.op(G.power(g, a), G.power(h, b))
         X, A, B = x, a, b
         # tortoise x takes one step, hare X takes two, until they meet

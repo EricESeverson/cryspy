@@ -1,5 +1,5 @@
 """Number theory primitives."""
-import random
+from . import prng
 
 
 def _gcd(a: int, b: int) -> int:
@@ -398,7 +398,7 @@ def is_prime_miller_rabin(n: int, k: int = 100) -> bool:
 
     # catches M-R fails
     for _ in range(k):
-        if not _mr(n, random.randint(2, n - 1), exp, d):
+        if not _mr(n, prng.randint(2, n - 1), exp, d):
             return False
     return True  # probably prime
 
@@ -448,13 +448,13 @@ def factor_rho(n: int) -> int:
         A factor of n bigger than 1.
     """
     add = 1
-    seed = random.randint(0, n)
+    seed = prng.randint(0, n)
     while (factor := _rho(n, add, seed)):
         # we might get unlucky with our seed/add value
         if factor != -1:
             return factor
         add += 1
-        seed = random.randint(0, n)
+        seed = prng.randint(0, n)
 
 
 def _rho(n: int, add: int, seed: int) -> int:

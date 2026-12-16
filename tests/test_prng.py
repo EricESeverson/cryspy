@@ -1,12 +1,8 @@
 """Tests for prng.py, checked against published values where they exist."""
 
 import hashlib
-import os
-import sys
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-from prng import (
+from cryspy.prng import (
     blum_blum_shub,
     chacha20,
     chacha20_block,
@@ -16,8 +12,7 @@ from prng import (
     mersenne_twister,
 )
 
-from sequence_analysis import find_period
-
+from cryspy.sequence_analysis import find_period
 
 
 def test_lfsr_maximal_period():
