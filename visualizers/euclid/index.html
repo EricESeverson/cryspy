@@ -1,0 +1,893 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Euclid Visualization</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/dreampulse/computer-modern-web-font@master/font/Serif/cmun-serif.css">
+<style>
+/* Eric's handout style, as in the Complex Analysis Labs: Computer Modern, Proof indigo,
+   lavender strips, hairline rules, a box's left bar */
+:root { --bg: #FFFFFF; --panel: #F3F3F8; --tint: #E3E3F0; --line: #DCDBEA; --line-strong: #A9A7C9;
+  --ink: #1C1B2E; --dim: #55546E; --faint: #8E8DA6; --accent: #3B397B; --err: #A3322A;
+  --box: #EDEDF5; --box-line: #C7C6DC; --box-rule: #B9B8D3;
+  --serif: "Computer Modern Serif", "Latin Modern Roman", Georgia, serif; color-scheme: light; }
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); overflow: hidden; display: flex; flex-direction: column;
+  font: 15px/1.4 var(--serif); }
+header { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; padding: 7px 14px;
+  border-bottom: 1px solid var(--line-strong); }
+.brand { font-size: calc(17px * var(--ti, 1)); font-weight: 700; }
+.seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 4px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; border-right: 1px solid var(--line); padding: 4px 16px; font-size: calc(15.5px * var(--ti, 1)); }
+.seg button:last-child { border-right: 0; }
+.seg button.on { box-shadow: inset 0 -2px 0 var(--accent); }
+.desk { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 10px var(--sw, 340px); padding: 10px; background: var(--panel); }
+.desk.noside { grid-template-columns: minmax(0, 1fr); }
+.desk.noside .side, .desk.noside .divider { display: none; }
+/* the border between the main window and the side panel drags; the side panel's text grows with its width */
+.divider { position: relative; touch-action: none; outline: none; cursor: col-resize; }
+.divider::after { content: ""; position: absolute; border-radius: 2px; background: var(--line-strong); top: 42%; bottom: 42%; left: 4px; width: 2px; }
+.divider:hover::after, .divider:focus-visible::after, .divider.dragging::after { top: 0; bottom: 0; background: var(--accent); }
+.win { border: 1px solid var(--box-line); border-radius: 6px; overflow: hidden; background: var(--bg);
+  display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.wbar { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 5px 8px 5px 11px;
+  background: var(--box); border-bottom: 1px solid var(--box-rule); }
+.wt { font-size: calc(16.5px * var(--ti, 1)); font-weight: 700; margin-right: 6px; }
+.sp { flex: 1; }
+.side { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: auto; container-type: inline-size; }
+.side .win { flex: none; }
+.wbody { padding: 6px 6px 8px; font-size: calc(4.41cqi * var(--eq, 1)); }
+button { font: inherit; font-size: 14.5px; padding: 2px 10px; border: 1px solid var(--line-strong); border-radius: 4px;
+  background: var(--bg); color: var(--ink); cursor: pointer; }
+button.on { background: var(--tint); color: var(--accent); font-weight: 700; border-color: var(--box-rule); }
+header .grp { font-size: calc(15px * var(--ti, 1)); }
+input[type=text] { font: inherit; font-size: 1em; width: 6.5em; padding: 1px 5px; border: 1px solid var(--line-strong);
+  border-radius: 4px; background: var(--bg); color: var(--ink); }
+input[type=range] { width: 100px; accent-color: var(--accent); }
+.grp { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.zoomonly, .fixedonly { display: contents; }
+#cv, #cvR { flex: 1; width: 100%; min-height: 0; display: block; touch-action: none; }
+#cvR { display: none; }
+.step { padding: 4px 8px; border-radius: 4px; cursor: pointer; }
+.step.on { background: var(--tint); box-shadow: inset 3px 0 0 var(--accent); }
+.step div { overflow-wrap: anywhere; }
+.step .v { font-size: 0.97em; }
+.head { color: var(--dim); font-size: 0.93em; }
+#err { color: var(--err); font-size: 14px; }
+.setwrap { position: relative; }
+#setP { position: absolute; right: 0; top: calc(100% + 6px); z-index: 10; display: grid; gap: 8px; padding: 10px 14px 12px;
+  background: var(--bg); border: 1px solid var(--line-strong); border-left: 4px solid var(--accent); border-radius: 6px; min-width: 230px; }
+#setP[hidden] { display: none; }
+#setB { font-size: 17px; padding: 0 8px; line-height: 1.4; }
+#setP input[type=range] { width: 120px; }
+#setP label { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#setP label.chk { justify-content: flex-start; gap: 6px; }
+#setP button { justify-self: start; }
+/* the Blocks tab is euclid-blocks.html in a frame; the frame brings its own controls */
+#blk, #ht { display: none; flex: 1; min-height: 0; width: 100%; border: 0; }
+body.blk #blk, body.ht #ht { display: block; }
+body.blk header > .grp, body.blk #err, body.blk header > .setwrap, body.blk main.desk,
+body.ht header > .grp, body.ht #err, body.ht header > .setwrap, body.ht main.desk { display: none; }
+#lg { width: 100%; height: auto; aspect-ratio: 340 / 280; display: block; cursor: crosshair; touch-action: none; }
+</style>
+</head>
+<body>
+<header>
+  <span class="brand">Euclid Visualization</span>
+  <span class="seg"><button id="vRect">Rectangles</button><button id="vLat">Lattice</button><button id="vHt">Heights</button><button id="vBlk">Blocks</button></span>
+  <span class="grp"><i>n</i> <input type="text" id="n" value="256"><span class="fixedonly"><input type="range" id="nR" min="2" max="600" value="256"></span></span>
+  <span class="grp"><i>a</i> <input type="text" id="a" value="37"><span class="fixedonly"><input type="range" id="aR" min="1" max="255" value="37"></span></span>
+  <span id="err"></span>
+  <span class="sp"></span>
+  <span class="setwrap"><button id="setB" title="display settings" aria-label="display settings">⚙</button>
+    <div id="setP" hidden>
+      <label data-v="graph lat">points <input type="range" data-k="pt" min="0.5" max="4" step="0.1"></label>
+      <label data-v="rect graph lat">labels <input type="range" data-k="txt" min="0.7" max="2.2" step="0.05"></label>
+      <label data-v="lat">lines <input type="range" data-k="ln" min="0.5" max="3" step="0.1"></label>
+      <label data-v="rect graph lat" title="the division steps panel">equations <input type="range" data-k="eq" min="0.8" max="2" step="0.05"></label>
+      <label data-v="rect graph lat" title="page title, tabs and window titles">titles <input type="range" data-k="ti" min="0.8" max="2" step="0.05"></label>
+      <label data-v="graph" class="chk"><input type="checkbox" data-k="grid"> gridlines</label>
+      <button id="setReset">defaults</button>
+    </div></span>
+</header>
+<main class="desk">
+  <section class="win">
+    <div class="wbar">
+      <span class="wt" id="wTitle">Lattice</span>
+      <span class="grp latonly"><button id="zoomB">log zoom</button><span class="zoomonly"><button id="rand">random a</button></span></span>
+      <span class="grp latonly"><button id="shearB">shear</button><span id="shearNav" style="display:none"><input type="range" id="shearS" min="0" max="1000" value="0"></span></span>
+      <span class="sp"></span>
+      <button id="reset">reset view</button>
+    </div>
+    <canvas id="cv"></canvas>
+    <canvas id="cvR"></canvas>
+  </section>
+  <div class="divider" id="dv" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Resize the main window and the side panel"></div>
+  <aside class="side">
+    <section class="win zoomcard"><div class="wbar"><span class="wt">Scale</span></div><canvas id="lg"></canvas></section>
+    <section class="win latcard"><div class="wbar"><span class="wt">Division steps</span></div><div class="wbody" id="steps"></div></section>
+    <section class="win rectcard" style="display:none"><div class="wbar"><span class="wt">Division steps</span></div><div class="wbody" id="stepsR"></div></section>
+  </aside>
+</main>
+<iframe id="ht" title="Euclid Heights"></iframe>
+<iframe id="blk" title="Euclid Blocks"></iframe>
+<!-- BLOCKS:BEGIN generated by Experiments/Euclid Visualization/embed_blocks.py from euclid-blocks.html; edit that file, not this -->
+<script>const BLOCKS_SRC = "\u003c!doctype html>\n\u003chtml lang=\"en\">\n\u003chead>\n\u003cmeta charset=\"utf-8\">\n\u003cmeta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n\u003ctitle>Euclid Blocks\u003c/title>\n\u003clink rel=\"stylesheet\" href=\"https://cdn.jsdelivr.net/gh/dreampulse/computer-modern-web-font@master/font/Serif/cmun-serif.css\">\n\u003cstyle>\n/* Eric's handout style, as in Euclid Visualization and the Complex Analysis Labs */\n:root { --bg: #FFFFFF; --panel: #F3F3F8; --tint: #E3E3F0; --line: #DCDBEA; --line-strong: #A9A7C9;\n  --ink: #1C1B2E; --dim: #55546E; --faint: #8E8DA6; --accent: #3B397B;\n  --box: #EDEDF5; --box-line: #C7C6DC; --box-rule: #B9B8D3;\n  --serif: \"Computer Modern Serif\", \"Latin Modern Roman\", Georgia, serif; color-scheme: light; }\n* { box-sizing: border-box; }\nhtml, body { height: 100%; margin: 0; }\nbody { background: var(--bg); color: var(--ink); overflow: hidden; display: flex; flex-direction: column; font: 15px/1.4 var(--serif); }\nheader { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; padding: 7px 14px; border-bottom: 1px solid var(--line-strong); }\n.brand { font-size: 17px; font-weight: 700; }\n.seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 4px; overflow: hidden; }\n.seg button { border: 0; border-radius: 0; border-right: 1px solid var(--line); padding: 4px 16px; font-size: 15.5px; }\n.seg button:last-child { border-right: 0; }\n.seg button.on { box-shadow: inset 0 -2px 0 var(--accent); background: var(--bg); color: var(--ink); font-weight: 400; }\n.desk { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 10px var(--sw, 300px); padding: 10px; background: var(--panel); }\n.desk.noside { grid-template-columns: minmax(0, 1fr); }\n.desk.noside .side, .desk.noside .divider { display: none; }\n/* the border between the main window and the side panel drags; the side panel's text grows with its width */\n.divider { position: relative; touch-action: none; outline: none; cursor: col-resize; }\n.divider::after { content: \"\"; position: absolute; border-radius: 2px; background: var(--line-strong); top: 42%; bottom: 42%; left: 4px; width: 2px; }\n.divider:hover::after, .divider:focus-visible::after, .divider.dragging::after { top: 0; bottom: 0; background: var(--accent); }\n.win { border: 1px solid var(--box-line); border-radius: 6px; overflow: hidden; background: var(--bg); display: flex; flex-direction: column; min-height: 0; min-width: 0; }\n.wbar { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 5px 8px 5px 11px; background: var(--box); border-bottom: 1px solid var(--box-rule); }\n.wt { font-size: 16.5px; font-weight: 700; margin-right: 6px; }\n.sp { flex: 1; }\n.side { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: auto; container-type: inline-size; }\n.side .win { flex: none; }\n.wbody { padding: 6px 6px 8px; }\nbutton { font: inherit; font-size: 14.5px; padding: 2px 10px; border: 1px solid var(--line-strong); border-radius: 4px; background: var(--bg); color: var(--ink); cursor: pointer; }\nbutton:disabled { opacity: 0.4; cursor: default; }\nbutton.on { background: var(--tint); color: var(--accent); font-weight: 700; border-color: var(--box-rule); }\nbutton.round { width: 30px; height: 30px; border-radius: 50%; padding: 0; font-size: 12px; }\nbutton.main { background: var(--accent); border-color: var(--accent); color: #fff; }\n.grp, label { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }\ninput[type=text], select { font: inherit; font-size: 1em; padding: 1px 5px; border: 1px solid var(--line-strong); border-radius: 4px; background: var(--bg); color: var(--ink); }\ninput[type=text] { width: 6.5em; }\ninput[type=range] { accent-color: var(--accent); }\n.scrubwrap { position: relative; flex: 1 1 260px; min-width: 160px; padding-bottom: 15px; }\n#scrub { width: 100%; margin: 0; }\n.parts { position: absolute; left: 8px; right: 8px; bottom: 0; height: 14px; font-size: 12.5px; color: var(--faint); }\n.parts span { position: absolute; transform: translateX(-50%); white-space: nowrap; }\n.parts span.on { color: var(--accent); font-weight: 700; }\n.stage { position: relative; flex: 1; min-height: 0; }\ncanvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }\n#gv { pointer-events: none; }\n#wl { position: static; display: block; width: 100%; height: auto; aspect-ratio: 300 / 230; cursor: default; }\n#wallTxt { font-size: 4.67cqi; color: var(--dim); }\n#wallTxt b { color: var(--ink); }\n#cap { color: var(--dim); font-size: 14px; }\n#tip { position: absolute; pointer-events: none; background: var(--bg); color: var(--ink); border: 1px solid var(--line-strong); border-left: 3px solid var(--accent);\n  padding: 3px 8px; border-radius: 4px; font-size: 14px; white-space: nowrap; transform: translate(-50%, calc(-100% - 12px)); }\n.setwrap { position: relative; }\n#setP { position: absolute; right: 0; top: calc(100% + 6px); z-index: 10; display: grid; gap: 8px; padding: 10px 14px 12px; background: var(--bg);\n  border: 1px solid var(--line-strong); border-left: 4px solid var(--accent); border-radius: 6px; min-width: 260px; }\n#setP label { justify-content: space-between; gap: 12px; }\n#setP label.chk { justify-content: flex-start; gap: 6px; }\n#setP input[type=range] { width: 120px; }\n#setB { font-size: 17px; padding: 0 8px; line-height: 1.4; }\n.pair { padding: 4px 8px 6px; border-bottom: 1px solid var(--line); }\n.pair:last-child { border-bottom: 0; }\n.pair .head { color: var(--dim); font-size: 0.93em; margin-bottom: 2px; }\n.step { padding: 1px 6px; border-radius: 4px; font-size: 5cqi; }\n.pair .head { font-size: 4.6cqi; }\n.pair .sw { display: inline-block; width: 0.8em; height: 0.8em; border: 1.5px solid var(--ink); border-radius: 2px; margin-right: 6px; vertical-align: -1px; }\n.pair.hov { background: var(--panel); }\n.step.on { background: var(--tint); box-shadow: inset 3px 0 0 var(--accent); }\n.step.done { color: var(--faint); }\n[hidden] { display: none !important; }\n\u003c/style>\n\u003c/head>\n\u003cbody>\n\u003cheader>\n  \u003cspan class=\"brand\">Euclid Blocks\u003c/span>\n  \u003cspan class=\"seg\">\u003cbutton id=\"vOne\">One block\u003c/button>\u003cbutton id=\"vAll\" class=\"on\">All blocks\u003c/button>\u003cbutton id=\"vHuge\">Huge N\u003c/button>\u003c/span>\n  \u003cspan class=\"grp\" id=\"oneIn\" hidden>\u003ci>n\u003c/i> \u003cinput type=\"text\" id=\"inA\" value=\"256\"> \u003ci>a\u003c/i> \u003cinput type=\"text\" id=\"inB\" value=\"37\">\u003c/span>\n  \u003cspan class=\"grp\" id=\"allIn\">\u003cselect id=\"startSet\" title=\"which pairs start\">\u003coption value=\"tri\" selected>every pair a ≤ n ≤ N\u003c/option>\u003coption value=\"col\">one column: n = N, every a\u003c/option>\u003c/select> \u003ci>N\u003c/i> \u003cinput type=\"text\" id=\"inN\" value=\"30\" inputmode=\"numeric\">\u003cselect id=\"inExp\" hidden title=\"N, the bound on n: a million random pairs below it, or every pair when N = 1000\">\u003coption value=\"2\">10^2\u003c/option>\u003coption value=\"3\">10^3\u003c/option>\u003coption value=\"4\">10^4\u003c/option>\u003coption value=\"5\">10^5\u003c/option>\u003coption value=\"6\">10^6\u003c/option>\u003coption value=\"7\">10^7\u003c/option>\u003coption value=\"8\">10^8\u003c/option>\u003coption value=\"9\">10^9\u003c/option>\u003coption value=\"10\">10^10\u003c/option>\u003coption value=\"11\">10^11\u003c/option>\u003coption value=\"12\">10^12\u003c/option>\u003coption value=\"13\">10^13\u003c/option>\u003coption value=\"14\">10^14\u003c/option>\u003coption value=\"15\" selected>10^15\u003c/option>\u003c/select> \u003cbutton id=\"ratB\" title=\"between steps: the ratio plot b/a of every running pair, standing on the far edge of the floor\">ratios\u003c/button> \u003clabel id=\"wallNav\" hidden title=\"slide every block from where it rests to its cell in the ratio plot\">to the wall \u003cinput type=\"range\" id=\"wallS\" min=\"0\" max=\"1000\" value=\"0\">\u003c/label>\u003c/span>\n  \u003cspan class=\"grp\" id=\"trackIn\">\u003clabel title=\"clicking a block also picks every multiple of it: its whole ray\">\u003cinput type=\"checkbox\" id=\"mult\"> pick multiples\u003c/label> \u003clabel>\u003cinput type=\"checkbox\" id=\"fade\"> fade others\u003c/label>\u003c/span>\n  \u003cspan class=\"sp\">\u003c/span>\n  \u003cspan class=\"setwrap\">\u003cbutton id=\"setB\" title=\"display settings\" aria-label=\"display settings\">⚙\u003c/button>\n    \u003cdiv id=\"setP\" hidden>\n      \u003clabel data-v=\"all huge\" title=\"how blocks are coloured\">colour \u003cselect id=\"colorBy\">\u003coption value=\"dir\" selected>starting direction a/n\u003c/option>\u003coption value=\"life\">number of steps\u003c/option>\u003c/select>\u003c/label>\n      \u003clabel data-v=\"one all huge\" title=\"how the view rescales from one step to the next\">camera \u003cselect id=\"cam\">\u003coption value=\"worst\" selected>zoom to the largest n\u003c/option>\u003coption value=\"phi\">zoom by φ each step\u003c/option>\u003coption value=\"fixed\">fixed\u003c/option>\u003c/select>\u003c/label>\n      \u003clabel data-v=\"one all huge\" title=\"how tall each block is drawn: turn down to see tall piles\">block height \u003cinput type=\"range\" id=\"thick\" min=\"0.01\" max=\"1.5\" step=\"0.01\" value=\"0.8\">\u003c/label>\n      \u003clabel data-v=\"all huge\" title=\"right: linear, every block the same height. Left: logarithmic, each block thinner than the one above, so a pile's height grows like log(count). Applies to the piles and to the ratio plot\">pile scale \u003cspan style=\"font-size:0.85em;color:var(--faint)\">log\u003c/span>\u003cinput type=\"range\" id=\"lam\" min=\"0\" max=\"1\" step=\"0.05\" value=\"1\">\u003cspan style=\"font-size:0.85em;color:var(--faint)\">linear\u003c/span>\u003c/label>\n      \u003clabel data-v=\"one all huge\" title=\"how strongly the floor is shaded\">floor \u003cinput type=\"range\" id=\"floorA\" min=\"0\" max=\"1\" step=\"0.05\" value=\"0.8\">\u003c/label>\n      \u003clabel class=\"chk\" data-v=\"all\" title=\"write how many pairs sit in each pile\">\u003cinput type=\"checkbox\" id=\"counts\"> pile counts\u003c/label>\n      \u003clabel class=\"chk\" data-v=\"one all\" title=\"a dotted path through where each tracked block rested after earlier steps\">\u003cinput type=\"checkbox\" id=\"trails\" checked> trails of tracked blocks\u003c/label>\n    \u003c/div>\u003c/span>\n\u003c/header>\n\u003cmain class=\"desk\" id=\"desk\">\n  \u003csection class=\"win\">\n    \u003cdiv class=\"wbar\">\n      \u003cbutton class=\"round\" id=\"rplay\" title=\"Play backward\">◀\u003c/button>\n      \u003cbutton class=\"round main\" id=\"play\" title=\"Play or pause (space)\">▶\u003c/button>\n      \u003cselect id=\"speed\" title=\"Speed\">\u003coption value=\"0.25\">¼×\u003c/option>\u003coption value=\"0.5\">½×\u003c/option>\u003coption value=\"1\" selected>1×\u003c/option>\u003coption value=\"2\">2×\u003c/option>\u003coption value=\"4\">4×\u003c/option>\u003c/select>\n      \u003cbutton id=\"stepBack\" title=\"Back one step (shift ←)\">⏮\u003c/button>\n      \u003cbutton id=\"partBack\" title=\"Back one part (←)\">◀\u003c/button>\n      \u003cdiv class=\"scrubwrap\">\u003cinput type=\"range\" id=\"scrub\" min=\"0\" max=\"1000\" value=\"0\">\u003cdiv class=\"parts\" id=\"parts\">\u003c/div>\u003c/div>\n      \u003cbutton id=\"partFwd\" title=\"Forward one part (→)\">▶\u003c/button>\n      \u003cbutton id=\"stepFwd\" title=\"Forward one step (shift →)\">⏭\u003c/button>\n    \u003c/div>\n    \u003cdiv class=\"stage\">\u003ccanvas id=\"cv\">\u003c/canvas>\u003ccanvas id=\"gv\" hidden>\u003c/canvas>\u003cdiv id=\"tip\" hidden>\u003c/div>\u003c/div>\n    \u003cdiv class=\"wbar\" style=\"border-top:1px solid var(--box-rule);border-bottom:0\">\u003cspan id=\"cap\">\u003c/span>\u003c/div>\n  \u003c/section>\n  \u003cdiv class=\"divider\" id=\"dv\" role=\"separator\" aria-orientation=\"vertical\" tabindex=\"0\" aria-label=\"Resize the main window and the side panel\">\u003c/div>\n  \u003caside class=\"side\">\n    \u003csection class=\"win\" id=\"wallWin\">\u003cdiv class=\"wbar\">\u003cspan class=\"wt\">Ratios a/n\u003c/span>\u003c/div>\u003ccanvas id=\"wl\">\u003c/canvas>\u003cdiv class=\"wbody\" id=\"wallTxt\">\u003c/div>\u003c/section>\n    \u003csection class=\"win\" id=\"stepsWin\">\u003cdiv class=\"wbar\">\u003cspan class=\"wt\">Division steps\u003c/span>\u003c/div>\u003cdiv class=\"wbody\" id=\"steps\">\u003c/div>\u003c/section>\n  \u003c/aside>\n\u003c/main>\n\u003cscript>\n'use strict';\nconst $ = s => document.querySelector(s);\nconst lerp = (a, b, t) => a + (b - a) * t;\nconst clamp = (x, a, b) => x \u003c a ? a : x > b ? b : x;\nconst ease = t => t \u003c 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;\nconst PHI = (1 + Math.sqrt(5)) / 2;\n// a = q·b + r, as on the boards: dividend red, quotient purple, divisor blue, remainder green\nconst ROLE = { p: '#c0392b', g: '#6a2c91', b: '#2f5fb3', r: '#2e8b3e' };\nconst INK = '#1C1B2E', FAINT = '#8E8DA6', SERIF = \"'Computer Modern Serif', Georgia, serif\";\n\n/* One Euclid step, (a, b) → (b, a mod b) with q = ⌊a/b⌋ and r = a − q b, as rigid moves of blocks.\n   Between steps every pile stands on the floor, so its height shows how many pairs sit at that point.\n   Sink     each pile slides straight down until only its top square is left at the floor\n   Lower    terrace q (q b ≤ a \u003c (q+1) b of row b) sinks just below the terraces before it\n   Push in  each terrace slides left by q b, all the way to the b-axis: the block reaches (r, b), the far\n            corner of its r × b strip pushed flush into the corner (r = 0, dividing exactly, gives (0, b))\n   Stack    blocks that met at one point close up under the floor into one pile\n   Flip     the whole upper half turns over the diagonal y = x as one rigid page, hinged on the floor:\n            every pile swings up out of the floor and over, (r, b) → (b, r), and lands standing on the floor.\n            This is the swap of a and b, the one move that reverses orientation.\n   Zoom     the camera changes scale (if it is not fixed)\n   A pair that divides exactly (r = 0) has no rectangle left: it fades out at (0, b) during the Stack.\n   For a lone pair this is exactly the path of the far corner of its Euclid rectangle. */\n// One block has no pile, so it has no Sink: that part takes no time there.\nconst PH_ALL = [['Sink', 0, 0.1], ['Lower', 0.1, 0.22], ['Push in', 0.22, 0.4], ['Stack', 0.4, 0.48], ['Flip', 0.48, 0.86], ['Zoom', 0.86, 1]];\nconst PH_ONE = [['Sink', 0, 0], ['Lower', 0, 0.14], ['Push in', 0.14, 0.34], ['Stack', 0.34, 0.42], ['Flip', 0.42, 0.85], ['Zoom', 0.85, 1]];\n// Huge N: the piles are one smooth surface, moved as the piles are (no terraces, so no Lower or Stack)\nconst PH_HUGE = [['Sink', 0, 0.12], ['Lower', 0.12, 0.12], ['Push in', 0.12, 0.4], ['Stack', 0.4, 0.4], ['Flip', 0.4, 0.86], ['Zoom', 0.86, 1]];\nlet PH = PH_ALL, PART_START = [], PART_END = [];\nfunction setParts() {\n  PH = V.mode === 'one' ? PH_ONE : V.mode === 'huge' ? PH_HUGE : PH_ALL;\n  const shown = PH.filter(([, a, b]) => b > a);\n  PART_START = shown.map(p => p[1]); PART_END = shown.map(p => p[2]);\n  $('#parts').innerHTML = PH.map(([name, a, b]) => b > a ? `\u003cspan style=\"left:${(a + b) / 2 * 100}%\">${name}\u003c/span>` : '\u003cspan hidden>\u003c/span>').join('');\n}\nconst phases = e => PH.map(([, a, b]) => b > a ? ease(clamp((e - a) / (b - a), 0, 1)) : 1);\n\nconst V = {\n  mode: 'all', colorBy: 'dir', dir: 1, step: 0, anim: 1, running: false, playing: false, wait: 0, speed: 1, dur: 9,\n  cam: 'worst', thick: 0.8, lam: 1, floorA: 0.8, counts: false, unit: 0.8, yaw: -0.55, pitch: 0.95, zoom: 1, panX: 0, panY: 0,\n  focus: [], ray: new Set(), rayKey: '', mult: false, fade: false, wallT: 0, wallHist: false, hover: null, n: 0, S0: 1, S1: 1, Sfull: 1, view: null, hits: [],\n};\n\n/* ---------- colour: hue from the starting direction b/a, a little lightness from the starting size ---------- */\nconst STOPS = [[47, 95, 208], [21, 152, 166], [127, 182, 54], [235, 154, 37], [210, 63, 110]];\nfunction gradient(t) {\n  t = clamp(t, 0, 1) * (STOPS.length - 1);\n  const k = Math.min(STOPS.length - 2, Math.floor(t)), u = t - k;\n  return STOPS[k].map((v, j) => Math.round(lerp(v, STOPS[k + 1][j], u)));\n}\n// colour by the starting direction b/a (a little lighter for small pairs), or by how many steps the pair takes\nfunction startColor(i) {\n  if (V.colorBy === 'life') return gradient(V.Lmax > 1 ? (V.life[i] - 1) / (V.Lmax - 1) : 0);\n  const c = gradient(V.b0[i] / V.a0[i]);\n  const w = V.mode === 'all' && $('#startSet').value === 'tri' ? 0.28 * (1 - V.a0[i] / V.Sfull) : 0;\n  return c.map(v => lerp(v, 255, w));\n}\nconst rgb = (c, f) => `rgb(${Math.round(c[0] * f)},${Math.round(c[1] * f)},${Math.round(c[2] * f)})`;\n\n/* ---------- state ---------- */\nfunction init() {\n  if (V.mode === 'huge') { hugeInit(); return; }\n  const A = [], B = [];\n  if (V.mode === 'one') {\n    const a = Number($('#inA').value), b = Number($('#inB').value);\n    if (!(Number.isInteger(a) && Number.isInteger(b) && b >= 1 && a >= b && a \u003c= 1e12)) return;\n    A.push(a); B.push(b);\n  } else {\n    const col = $('#startSet').value === 'col', N = clamp(Math.floor(Number($('#inN').value) || 30), 2, col ? 3000 : 200);\n    $('#inN').value = N;\n    if (col) for (let b = 1; b \u003c= N; b++) { A.push(N); B.push(b); }\n    else for (let a = 1; a \u003c= N; a++) for (let b = 1; b \u003c= a; b++) { A.push(a); B.push(b); }\n  }\n  const n = A.length, F = () => new Float64Array(n), I = () => new Int32Array(n);\n  Object.assign(V, {\n    n, step: 0, anim: 1, running: false, playing: false, wait: 0, hover: null,\n    a: Float64Array.from(A), b: Float64Array.from(B), a0: Float64Array.from(A), b0: Float64Array.from(B),\n    oa: F(), ob: F(), oq: F(), or: F(), zl: F(), off: F(), lvOld: I(), lvRest: I(), lv: I(), lvNew: I(), kk: I(), KK: I(), fin: I(), pile: I(),\n    cols: new Map(), alive: n,\n  });\n  V.focus = V.mode === 'one' ? [0] : V.focus.filter(i => i \u003c n);\n  V.pile.fill(1);\n  V.Sfull = V.S0 = V.S1 = Math.max(...A);\n  V.life = Float64Array.from({ length: n }, (_, i) => lifeOf(A[i], B[i])); V.Lmax = Math.max(1, ...V.life);\n  V.colors = Array.from({ length: n }, (_, i) => startColor(i));\n  dirty = true; chrome();\n}\nfunction camScale(stepNo) {\n  if (V.cam === 'phi') return V.Sfull / Math.pow(PHI, stepNo);\n  if (V.cam === 'worst') { let m = 0; for (let i = 0; i \u003c V.n; i++) if (!V.fin[i] && V.b[i] > 0 && V.a[i] > m) m = V.a[i]; return m || V.S1; }\n  return V.Sfull;\n}\nfunction doStep() {\n  if (V.mode === 'huge') { hugeStep(); return; }\n  if (!V.alive) { V.playing = false; return; }\n  // the lift: in each row b, terrace q rises just clear of terraces 1 .. q − 1 of that row\n  const terr = new Map();\n  for (let i = 0; i \u003c V.n; i++) {\n    if (V.fin[i]) continue;\n    const B = V.b[i], q = Math.floor(V.a[i] / B), key = B + ',' + q;\n    terr.set(key, Math.max(terr.get(key) || 0, V.pile[i] - V.lv[i]));\n  }\n  const rows = new Map();\n  for (const [key, h] of terr) { const [B, q] = key.split(',').map(Number); let r = rows.get(B); if (!r) rows.set(B, r = []); r.push([q, h]); }\n  const base = new Map();\n  for (const [B, list] of rows) { list.sort((x, y) => x[0] - y[0]); let s = 0; for (const [q, h] of list) { base.set(B + ',' + q, s); s += h; } }\n  const piles = new Map();\n  let tallest = 1;\n  for (let i = 0; i \u003c V.n; i++) {\n    if (V.fin[i]) continue;\n    const A = V.a[i], B = V.b[i], q = Math.floor(A / B), r = A - q * B;\n    V.oa[i] = A; V.ob[i] = B; V.oq[i] = q; V.or[i] = r;\n    V.lvRest[i] = V.lv[i]; V.lvOld[i] = V.pile[i] - 1 - V.lv[i];   // standing level → hanging level after the sink\n    V.zl[i] = V.lvOld[i] + base.get(B + ',' + q);\n    tallest = Math.max(tallest, V.zl[i] + 1);\n    const key = B + ',' + r;\n    let g = piles.get(key); if (!g) piles.set(key, g = []); g.push(i);\n  }\n  // new piles keep the lift's order (quotient, then old level), so blocks close up without passing\n  V.cols = new Map();\n  let maxPile = 1;\n  for (const g of piles.values()) {\n    g.sort((i, j) => (V.oq[i] - V.oq[j]) || (V.lvOld[i] - V.lvOld[j]) || (V.a0[i] - V.a0[j]) || (V.b0[i] - V.b0[j]));\n    g.forEach((i, k) => { V.lvNew[i] = k; V.pile[i] = g.length; });\n    maxPile = Math.max(maxPile, g.length);\n    const B = V.ob[g[0]];\n    if (V.or[g[0]] === 0) continue;               // divides exactly: no strip, the pair is done\n    let c = V.cols.get(B); if (!c) V.cols.set(B, c = { rs: [], ps: [] });\n    c.rs.push(V.or[g[0]]); c.ps.push(g.length);\n  }\n  // the layer each block rises to while its column crosses itself: remainder r above all smaller remainders\n  for (const [B, c] of V.cols) {\n    const ord = c.rs.map((r, k) => k).sort((x, y) => c.rs[x] - c.rs[y]);\n    c.rs = ord.map(k => c.rs[k]); c.ps = ord.map(k => c.ps[k]);\n    c.off = []; let s = 0;\n    for (let k = 0; k \u003c c.rs.length; k++) { c.off.push(s); s += c.ps[k]; }\n    c.total = s;\n  }\n  for (let i = 0; i \u003c V.n; i++) {\n    if (V.fin[i] || V.or[i] === 0) continue;\n    const c = V.cols.get(V.ob[i]), k = c.rs.indexOf(V.or[i]);\n    V.off[i] = c.off[k];\n  }\n  let stillRunning = 0;\n  for (let i = 0; i \u003c V.n; i++) {\n    if (V.fin[i]) continue;\n    V.a[i] = V.ob[i]; V.b[i] = V.or[i]; V.lv[i] = V.lvNew[i];\n    if (V.or[i] === 0) V.fin[i] = V.step + 1; else stillRunning++;\n  }\n  V.alive = stillRunning;\n  // after the flip a pile is upside down: the block ranked k of p rests at level p − 1 − k\n  V.step++;\n  V.S0 = V.S1; V.S1 = camScale(V.step);\n  let restPile = 1;\n  for (let i = 0; i \u003c V.n; i++) if (!V.fin[i]) restPile = Math.max(restPile, V.pile[i]);\n  V.tallest = tallest;\n  V.anim = 0; V.running = true; V.hover = null;\n  chrome();\n}\nfunction restart() {\n  if (V.mode === 'huge') { hugeReset(); return; }\n  const keep = { focus: V.focus.slice() };\n  init(); V.focus = keep.focus.filter(i => i \u003c V.n);\n}\n/* The timeline: V.step is the step on screen and V.anim how far through it (0 = its start, which is also\n   the end of the step before). The next step is loaded as soon as one is asked for, so the slider always works. */\nfunction loadNext() { if (!V.alive) return false; doStep(); V.running = false; V.anim = 0; return true; }\nfunction fresh() { leaveWall(); setParts(); V.ray = new Set(); V.rayKey = ''; init(); loadNext(); dirty = true; chrome(); }\nfunction goTo(stepNo, anim) {\n  const keep = { playing: V.playing, dir: V.dir };\n  restart();\n  Object.assign(V, keep);\n  V.quiet = true;                                // huge N: upload to the GPU only once, at the end\n  for (let k = 1; k \u003c= stepNo; k++) doStep();\n  V.quiet = false;\n  if (V.mode === 'huge' && V.step) hugeUpload();\n  V.running = false; V.anim = anim; dirty = true; chrome();\n}\n// the ratio plot exists only between steps: any step control takes it down and the blocks back off the wall\nfunction leaveWall() { V.wallHist = false; V.wallT = 0; }\nconst atRest = () => !V.running && (V.anim \u003c= 0 || V.anim >= 1);\nfunction stepFwd() {\n  leaveWall(); V.dir = 1; V.playing = false; V.running = false;\n  if (V.anim \u003c 1) V.anim = 1; else if (loadNext()) V.anim = 1;\n  dirty = true; chrome();\n}\nfunction stepBack() {\n  leaveWall(); V.playing = false; V.running = false;\n  if (V.anim > 0) V.anim = 0; else if (V.step > 1) goTo(V.step - 1, 0);\n  dirty = true; chrome();\n}\nfunction partFwd() {                             // plays the next part; pressed mid-part, finishes it and plays the next\n  leaveWall(); V.dir = 1; V.playing = false;\n  if (V.running) V.anim = V.stopAt ?? 1;\n  V.running = false;\n  if (V.anim >= 1 && !loadNext()) { dirty = true; chrome(); return; }\n  V.stopAt = PART_END.find(b => b > V.anim + 1e-6) ?? 1; V.running = true;\n  dirty = true; chrome();\n}\nfunction partBack() {                            // jumps to the start of the part before\n  leaveWall(); V.playing = false; V.running = false;\n  const t = [...PART_START].reverse().find(a => a \u003c V.anim - 1e-6);\n  if (t != null) V.anim = t;\n  else if (V.step > 1) goTo(V.step - 1, PART_START[PART_START.length - 1]);\n  dirty = true; chrome();\n}\n\n// a pair that divides exactly (r = 0) has no rectangle left: pushed to (0, b), it fades out during the Stack\nfunction visibleInStep(i, ph, moving) { return !(moving && V.fin[i] === V.step && ph[3] >= 1); }\n\n/* ---------- where a block is: { x, y, zc, hz, flip } in lattice units ----------\n   Pile levels count down from the floor: level 0 is the top square. Fz(L) is how deep level L begins.\n   Stack scale λ: 1 keeps every block the same height; toward 0 deeper blocks thin out like a deck of cards. */\nfunction Fz(L) {\n  const u = V.unit, l = V.lam;\n  return u * (l > 0.999 ? L : l \u003c 0.001 ? Math.log1p(L) / Math.log(2) : (Math.pow(1 + L, l) - 1) / (Math.pow(2, l) - 1));\n}\nconst hang = L => V.mode === 'one' ? [0, V.unit / 2] : [-(Fz(L) + Fz(L + 1)) / 2, (Fz(L + 1) - Fz(L)) / 2];   // centre and half height, below the floor\nconst stand = L => V.mode === 'one' ? [0, V.unit / 2] : [(Fz(L) + Fz(L + 1)) / 2, (Fz(L + 1) - Fz(L)) / 2];   // the same, standing on it (one block: centred on the floor)\n/* To the wall (All blocks, ratio plot shown): the slider moves each block in one smooth motion, roughly out\n   along its ray, to its cell in the ratio plot on the far edge a = S, changing size on the way. V.wallT, 0 → 1. */\n// The ratio plot: K columns of x = b/a; in each column the pairs stack in order of their starting direction\n// (their colour), bluest at the bottom. Heights in units of the floor's side: one cell is dz tall.\nconst KW = 40;\nconst gL = L => Fz(L) / V.unit;                  // the pile scale, in blocks: gL(1) = 1; linear gives gL(L) = L\nfunction ratioColumns(xs, ids) {\n  const cols = Array.from({ length: KW }, () => []);\n  ids.forEach((i, j) => cols[Math.min(KW - 1, Math.floor(xs[j] * KW))].push(i));\n  for (const c of cols) c.sort((p, q) => V.b0[p] / V.a0[p] - V.b0[q] / V.a0[q]);\n  const M = Math.max(4, ...cols.map(c => c.length));\n  return { cols, M, dz: Math.min(0.9 / KW, 0.75 / gL(M)) };\n}\n// who is running, and where: at the start of the step on screen while it moves, at its end once it has landed\nfunction ratioData() {\n  const moving = V.anim \u003c 1, xs = [], ids = [];\n  let shrink = 0, ones = 0, m = 0;\n  for (let i = 0; i \u003c V.n; i++) {\n    const inStep = V.fin[i] === 0 || V.fin[i] === V.step;\n    if (inStep && V.step > 0 && V.ob[i] > 0) { shrink += Math.log(V.oa[i] / V.ob[i]); ones += V.oq[i] === 1; m++; }\n    if (moving) { if (inStep) { xs.push(V.ob[i] / V.oa[i]); ids.push(i); } }\n    else if (!V.fin[i] && V.b[i] > 0) { xs.push(V.b[i] / V.a[i]); ids.push(i); }\n  }\n  const pct = v => (100 * v).toFixed(1) + '%';\n  const txt = `${xs.length.toLocaleString()} pairs` + (m ? `; step ${V.step}: mean shrink ×${Math.exp(shrink / m).toFixed(3)}, q = 1 for ${pct(ones / m)}` : '');\n  return { xs, ids, txt };\n}\nfunction wallLayout(S, items) {\n  const { cols, dz } = ratioColumns(items.map(b => b.y / b.x), items.map(b => b.i)), at = new Map(items.map(b => [b.i, b]));\n  cols.forEach((c, k) => c.forEach((i, j) => {\n    const b = at.get(i); b.wy = (k + 0.5) * S / KW; b.wz = (gL(j) + gL(j + 1)) / 2 * dz * S; b.whz = (gL(j + 1) - gL(j)) / 2 * dz * S; b.wh = 0.45 * S / KW;\n  }));\n}\nfunction toWall(b, S, half, t) {                 // one smooth move, straight to its cell in the wall plot\n  const u = ease(t);\n  b.x = lerp(b.x, S, u); b.y = lerp(b.y, b.wy, u); b.zc = lerp(b.zc, b.wz, u); b.hz = lerp(b.hz, b.whz, u); b.h = lerp(half, b.wh, u);\n}\nfunction blockAt(i, ph) {\n  if ((!V.running && V.anim >= 1) || (V.fin[i] && V.fin[i] \u003c V.step)) { const [zc, hz] = stand(V.lv[i]); return { x: V.a[i], y: V.b[i], zc, hz, flip: 0 }; }\n  const A = V.oa[i], B = V.ob[i], q = V.oq[i], [k, l, p, s, f] = ph;\n  let x = A - q * B * p, y = B, L = lerp(V.lvOld[i], V.zl[i], l), flip = 0;\n  if (s > 0) L = lerp(V.zl[i], V.lvNew[i], s);\n  let [zc, hz] = hang(L);\n  if (k \u003c 1) {                                  // the sink: standing pile slides down until its top is at the floor\n    const [z0, h0] = stand(V.lvRest[i]), [z1, h1] = hang(V.lvOld[i]);\n    return { x, y, zc: lerp(z0, z1, k), hz: lerp(h0, h1, k), flip: 0 };\n  }\n  if (V.or[i] === 0) return { x, y, zc, hz, flip: 0 };   // divides exactly: it stops at (0, b) and fades\n  if (f > 0) {                                  // one rigid page turn over y = x, hinged on the floor\n    const phi = Math.PI * f, d = (y - x) / Math.SQRT2, al = (x + y) / Math.SQRT2;\n    const d2 = d * Math.cos(phi) - zc * Math.sin(phi), w2 = d * Math.sin(phi) + zc * Math.cos(phi);\n    x = (al - d2) / Math.SQRT2; y = (al + d2) / Math.SQRT2; zc = w2; flip = phi;\n  }\n  return { x, y, zc, hz, flip };\n}\n\n/* =====================================================================\n   HUGE N: the same step, each pair drawn as one GPU point (WebGL)\n   ===================================================================== */\n/* Every pair moves exactly as a lone block does: pushed in by q b to (r, b), then turned over the diagonal\n   as one rigid page to (b, r); a pair that divides exactly fades out at (0, b). Points at the same place\n   simply overlap, so a pile reads as a denser, darker spot. Arithmetic is exact (doubles, a \u003c 2^53).\n   For N up to EVERY_MAX every pair b ≤ a ≤ N is used; beyond that a uniform random sample of SAMPLE pairs. */\nconst EVERY_MAX = 3000, SAMPLE = 1000000;\nconst HG = { gl: null, prog: null, buf: null, m: 0, loc: {} };\nfunction gcdOf(a, b) { while (b) [a, b] = [b, a % b]; return a; }\nfunction lifeOf(a, b) { let k = 0; while (b > 0) { const r = a % b; a = b; b = r; k++; } return k; }\nfunction hugeInit() {\n  const N = Math.pow(10, Number($('#inExp').value));\n  let n, A, B;\n  V.col = $('#startSet').value === 'col';\n  if (V.col) {                                   // one column a = N: every b, or a uniform random sample of b\n    n = N \u003c= SAMPLE ? N : SAMPLE; A = new Float64Array(n).fill(N); B = new Float64Array(n);\n    for (let k = 0; k \u003c n; k++) B[k] = N \u003c= SAMPLE ? k + 1 : 1 + Math.floor(Math.random() * N);\n    V.sampled = N > SAMPLE;\n  } else if (N \u003c= EVERY_MAX) {\n    n = N * (N + 1) / 2; A = new Float64Array(n); B = new Float64Array(n);\n    let k = 0; for (let a = 1; a \u003c= N; a++) for (let b = 1; b \u003c= a; b++) { A[k] = a; B[k] = b; k++; }\n    V.sampled = false;\n  } else {\n    n = SAMPLE; A = new Float64Array(n); B = new Float64Array(n);\n    for (let k = 0; k \u003c n; k++) {                // P(a) ∝ a: uniform over the lattice points of the triangle\n      const a = clamp(Math.ceil(N * Math.sqrt(Math.random())), 1, N);\n      A[k] = a; B[k] = 1 + Math.floor(Math.random() * a);\n    }\n    V.sampled = true;\n  }\n  const life = new Uint16Array(n); let Lmax = 1;\n  for (let i = 0; i \u003c n; i++) { const L = lifeOf(A[i], B[i]); life[i] = L; if (L > Lmax) Lmax = L; }\n  Object.assign(V, {\n    n, N, a: A, b: B, a0: Float64Array.from(A), b0: Float64Array.from(B), life, Lmax,\n    oa: new Float64Array(n), ob: new Float64Array(n), oq: new Float64Array(n), or: new Float64Array(n),\n    fin: new Int32Array(n), pile: new Int32Array(n).fill(1), lv: new Int32Array(n),\n    step: 0, anim: 1, running: false, playing: false, wait: 0, hover: null, alive: n, focus: [],\n  });\n  V.Sfull = V.S0 = V.S1 = N;\n  hugeColors();\n  dirty = true; chrome();\n}\nfunction hugeReset() {                           // back to the starting pairs, keeping the same sample\n  V.a.set(V.a0); V.b.set(V.b0); V.fin.fill(0);\n  Object.assign(V, { step: 0, anim: 1, running: false, alive: V.n });\n  V.S0 = V.S1 = V.Sfull;\n}\nfunction hugeColors() {\n  const n = V.n, c = new Uint8Array(3 * n);\n  for (let i = 0; i \u003c n; i++) {\n    const t = V.colorBy === 'life' ? (V.Lmax > 1 ? (V.life[i] - 1) / (V.Lmax - 1) : 0) : V.b0[i] / V.a0[i];\n    const col = gradient(t);\n    c[3 * i] = col[0]; c[3 * i + 1] = col[1]; c[3 * i + 2] = col[2];\n  }\n  V.rgb = c;\n  if (V.step) hugeUpload();\n}\nfunction hugeStep() {\n  if (!V.alive) { V.playing = false; return; }\n  let still = 0;\n  for (let i = 0; i \u003c V.n; i++) {\n    if (V.fin[i]) continue;\n    const A = V.a[i], B = V.b[i], q = Math.floor(A / B), r = A - q * B;\n    V.oa[i] = A; V.ob[i] = B; V.oq[i] = q; V.or[i] = r;\n    V.a[i] = B; V.b[i] = r;\n    if (r === 0) V.fin[i] = V.step + 1; else still++;\n  }\n  V.alive = still; V.step++;\n  V.S0 = V.S1; V.S1 = camScale(V.step);\n  if (!V.quiet) hugeUpload();\n  V.anim = 0; V.running = true; V.hover = null;\n  chrome();\n}\n/* Per point, at the start of the step and in units of S0: x, y, the push q b, whether it finishes, colour, and\n   its spot in the ratio plot on the wall (units of the floor's side): height b/a, and how far up its column it\n   stacks. With every point stacked dz above the one below, a column's height is the density there (×0.3), so the\n   filled shape is the density. In a column the points stack by starting direction, bluest at the bottom. */\nfunction hugeUpload() {\n  const n = V.n, S0 = V.S0, data = new Float32Array(n * 9), landed = V.anim >= 1;\n  const ratio = i => landed ? V.b[i] / V.a[i] : V.ob[i] / V.oa[i];\n  const K = 100, SUB = 64, cnt = new Uint32Array(K * SUB), cell = new Uint32Array(n);\n  let live = 0;\n  for (let i = 0; i \u003c n; i++) {\n    if (V.fin[i] && V.fin[i] \u003c= V.step && (landed || V.fin[i] \u003c V.step)) continue;\n    const c = Math.min(K - 1, Math.floor(ratio(i) * K)) * SUB + Math.min(SUB - 1, Math.floor(V.b0[i] / V.a0[i] * SUB));\n    cell[i] = c; cnt[c]++; live++;\n  }\n  const at = new Uint32Array(K * SUB);           // where each (column, colour) run starts in its column\n  for (let k = 0; k \u003c K; k++) { let t = 0; for (let j = 0; j \u003c SUB; j++) { at[k * SUB + j] = t; t += cnt[k * SUB + j]; } }\n  const dz = live ? 0.3 * K / live : 0;\n  let m = 0;\n  for (let i = 0; i \u003c n; i++) {\n    if (V.fin[i] && V.fin[i] \u003c V.step) continue;\n    const o = 9 * m++, fin = V.fin[i] === V.step;\n    data[o] = V.oa[i] / S0; data[o + 1] = V.ob[i] / S0; data[o + 2] = V.oq[i] * V.ob[i] / S0;\n    data[o + 3] = fin ? 1 : 0;\n    data[o + 4] = V.rgb[3 * i] / 255; data[o + 5] = V.rgb[3 * i + 1] / 255; data[o + 6] = V.rgb[3 * i + 2] / 255;\n    if (fin && landed) { data[o + 7] = 0; data[o + 8] = 0; }\n    else { data[o + 7] = ratio(i); data[o + 8] = (at[cell[i]]++ + 0.5) * dz; }\n  }\n  const gl = hugeGL();\n  gl.bindBuffer(gl.ARRAY_BUFFER, HG.buf);\n  gl.bufferData(gl.ARRAY_BUFFER, data.subarray(0, 9 * m), gl.DYNAMIC_DRAW);\n  HG.m = m;\n}\nfunction hugeGL() {\n  if (HG.gl) return HG.gl;\n  const c = $('#gv'), gl = c.getContext('webgl', { antialias: false, premultipliedAlpha: false, alpha: true });\n  const vs = `\n    attribute vec3 aP; attribute float aFin; attribute vec3 aCol; attribute vec2 aW;\n    uniform float uWall, uPush, uFlip, uZoom, uSc, uCx, uCy, uCt, uSt, uCp, uSp, uW, uH, uSize, uAlpha;\n    varying vec4 vCol;\n    void main() {\n      float x = aP.x - aP.z * uPush, y = aP.y, z = 0.0;\n      if (aFin \u003c 0.5 && uFlip > 0.0) {              // the page turn over y = x\n        float d = (y - x) * 0.70710678, al = (x + y) * 0.70710678, ph = 3.14159265 * uFlip;\n        float d2 = d * cos(ph); z = d * sin(ph);\n        x = (al - d2) * 0.70710678; y = (al + d2) * 0.70710678;\n      }\n      x *= uZoom; y *= uZoom; z *= uZoom;\n      x = mix(x, 1.0, uWall); y = mix(y, aW.x, uWall); z = mix(z, aW.y, uWall);   // to the wall\n      x -= 0.5; y -= 0.5;\n      float yr = x * uSt + y * uCt;\n      float px = uCx + uSc * (x * uCt - y * uSt), py = uCy - uSc * (z * uCp + yr * uSp);\n      gl_Position = vec4(px / uW * 2.0 - 1.0, 1.0 - py / uH * 2.0, 0.0, 1.0);\n      gl_PointSize = uSize;\n      vCol = vec4(aCol, uAlpha * (aFin > 0.5 ? 1.0 - uPush : 1.0));\n      if (aFin > 0.5 && uWall > 0.0) vCol.a = 0.0;\n    }`;\n  const fs = `precision mediump float; varying vec4 vCol; void main() { gl_FragColor = vCol; }`;\n  const sh = (t, src) => { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };\n  const p = gl.createProgram();\n  gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);\n  gl.useProgram(p);\n  HG.gl = gl; HG.prog = p; HG.buf = gl.createBuffer();\n  for (const u of ['uWall', 'uPush', 'uFlip', 'uZoom', 'uSc', 'uCx', 'uCy', 'uCt', 'uSt', 'uCp', 'uSp', 'uW', 'uH', 'uSize', 'uAlpha']) HG.loc[u] = gl.getUniformLocation(p, u);\n  for (const a of ['aP', 'aFin', 'aCol', 'aW']) HG.loc[a] = gl.getAttribLocation(p, a);\n  return gl;\n}\n/* The piles of Huge N: a G × G grid on the floor (units of the camera scale S), each cell a column whose\n   height is the density of pairs there in the view on screen, relative to the starting triangle (which is 1\n   everywhere: a flat slab), through the pile scale. Colour: the mean colour of the pairs in the cell.\n   A step moves the whole surface exactly as All blocks moves its piles: it sinks until it hangs below the\n   floor, the hanging density pushes in, then turns over y = x as one rigid page and lands standing. */\nfunction binField(S, pos, oneSide) {\n  // a cell spans at least 10 lattice points when every pair is used (N ≤ 3000), so the lattice does not alias\n  const G = V.sampled ? 100 : clamp(Math.floor(V.N / 10), 5, 100);\n  const cnt = new Float64Array(G * G), col = new Float64Array(3 * G * G);\n  for (let i = 0; i \u003c V.n; i++) {\n    const q = pos(i); if (!q) continue;\n    const [x, y, wt] = q; if (!(wt > 0)) continue;\n    const gx = Math.floor((x - 0.5) / S * G), gy = Math.floor((y - 0.5) / S * G);\n    if (gx \u003c 0 || gy \u003c 0 || gx >= G || gy >= G) continue;\n    const c = gy * G + gx; cnt[c] += wt; col[3 * c] += wt * V.rgb[3 * i]; col[3 * c + 1] += wt * V.rgb[3 * i + 1]; col[3 * c + 2] += wt * V.rgb[3 * i + 2];\n  }\n  // density in the view on screen: the starting triangle is 1 everywhere, one column 1 along its line.\n  // With every pair on one side of the diagonal, a diagonal cell is only part floor: about half, or\n  // w(w + 1)/2 of w² lattice points\n  const per = V.col ? G / V.n : G * G / (2 * V.n), w = S / G, diag = oneSide ? (V.sampled ? 2 : 2 * w / (w + 1)) : 1, cells = [];\n  for (let c = 0; c \u003c G * G; c++) if (cnt[c] > 1e-9) cells.push({ x: (c % G) / G, y: Math.floor(c / G) / G, w: 1 / G,\n    up: oneSide === 'above', rel: cnt[c] * per * (c % G === Math.floor(c / G) ? diag : 1), rgb: [col[3 * c] / cnt[c], col[3 * c + 1] / cnt[c], col[3 * c + 2] / cnt[c]] });\n  return cells;\n}\nconst HF = new Map();\nfunction fieldOf(kind) {                          // start (S0), pushed in (S0, before the turn), landed (S1)\n  const key = [kind, V.step, V.S0, V.S1, V.colorBy].join('|');\n  if (!HF.has(key)) {\n    if (HF.size > 6) HF.clear();\n    const live = i => !V.fin[i] || V.fin[i] === V.step;\n    HF.set(key, kind === 'start' ? binField(V.S0, i => live(i) ? [V.oa[i] || V.a[i], V.ob[i] || V.b[i], 1] : null, true)\n      : kind === 'pushed' ? binField(V.S0, i => live(i) && V.fin[i] !== V.step ? [V.or[i], V.ob[i], 1] : null, 'above')\n      : binField(V.S1, i => !V.fin[i] && V.b[i] > 0 ? [V.a[i], V.b[i], 1] : null, true));\n  }\n  return HF.get(key);\n}\n// prisms over the cells, z from zr(c)[0] to zr(c)[1], every corner moved by T, faces drawn back to front\nfunction drawPrisms(ctx, cells, zr, T, P3, view) {\n  const faces = [];\n  for (const c of cells) {\n    const [z0, z1] = zr(c); if (z1 - z0 \u003c 1e-6) continue;\n    const x0 = c.x, x1 = c.x + c.w, y0 = c.y, y1 = c.y + c.w;\n    // a diagonal cell holds only the triangle on its pairs' side of y = x (below it, or above it before the turn)\n    const foot = Math.abs(x0 - y0) > 1e-9 ? [[x0, y0], [x1, y0], [x1, y1], [x0, y1]] : c.up ? [[x0, y0], [x1, y1], [x0, y1]] : [[x0, y0], [x1, y0], [x1, y1]];\n    const quads = [foot.map(([x, y]) => [x, y, z1]), foot.slice().reverse().map(([x, y]) => [x, y, z0])];   // counterclockwise seen from outside\n    foot.forEach((p, k) => { const q = foot[(k + 1) % foot.length]; quads.push([[p[0], p[1], z0], [q[0], q[1], z0], [q[0], q[1], z1], [p[0], p[1], z1]]); });\n    for (const f of quads) {\n      const t = f.map(v => T(...v)), a = t[0], b = t[1], d = t[2];\n      const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - b[0], d[1] - b[1], d[2] - b[2]];\n      const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], L = Math.hypot(...n) || 1;\n      if (n[0] * view[0] + n[1] * view[1] + n[2] * view[2] \u003c= 0) continue;\n      const pts = t.map(v => P3(...v)), dep = pts.reduce((s, p) => s + p[2], 0) / pts.length;\n      faces.push([dep, pts, rgb(c.rgb, Math.min(1, 0.62 + 0.38 * Math.max(0, n[2] / L) + 0.1 * Math.abs(n[1] / L)))]);\n    }\n  }\n  faces.sort((p, q) => p[0] - q[0]);\n  for (const [, pts, fill] of faces) {\n    ctx.beginPath(); pts.forEach((p, k) => k ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath();\n    ctx.fillStyle = fill; ctx.fill(); ctx.strokeStyle = fill; ctx.lineWidth = 0.6; ctx.stroke();\n  }\n}\n// the turn over y = x by angle φ, hinged on the floor (the same move as a block's Flip)\nfunction turn(x, y, z, phi) {\n  const d = (y - x) / Math.SQRT2, al = (x + y) / Math.SQRT2, c = Math.cos(phi), s = Math.sin(phi);\n  const d2 = d * c - z * s, w2 = d * s + z * c;\n  return [(al - d2) / Math.SQRT2, (al + d2) / Math.SQRT2, w2];\n}\nfunction drawHuge() {\n  // the floor, axes and labels on the 2D canvas underneath; the points on the GL canvas on top\n  const { ctx, W, H } = fit();\n  ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, W, H);\n  const moving = V.anim \u003c 1, e = moving ? V.anim : 1, ph = phases(e);\n  const S = !moving ? V.S1 : lerp(V.S0, V.S1, ph[5]);\n  const ct = Math.cos(V.yaw), st = Math.sin(V.yaw), cp = Math.cos(V.pitch), sp = Math.sin(V.pitch);\n  const raw = (X, Y, Z) => { const x = X - 0.5, y = Y - 0.5; return [x * ct - y * st, -(Z * cp + (x * st + y * ct) * sp)]; };\n  let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;\n  for (const X of [-0.05, 1.05]) for (const Y of [-0.05, 1.05]) for (const Z of [-0.15, 0.15]) {\n    const [u, v] = raw(X, Y, Z); u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v);\n  }\n  const sc = V.zoom * Math.min((W - 30) / (u1 - u0), (H - 30) / (v1 - v0));\n  const cx = W / 2 - sc * (u0 + u1) / 2 + V.panX, cy = H / 2 - sc * (v0 + v1) / 2 + V.panY;\n  V.view = { W, H, sc, cx, cy, ub: (u0 + u1) / 2, vb: (v0 + v1) / 2 };\n  const P = (X, Y, Z) => { const x = X - 0.5, y = Y - 0.5, yr = x * st + y * ct; return [cx + sc * (x * ct - y * st), cy - sc * (Z * cp + yr * sp)]; };\n  const poly = (pts, fill, stroke) => { ctx.beginPath(); pts.forEach((p, k) => k ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.strokeStyle = stroke; ctx.stroke(); } };\n  const line = (a, b, c, lw = 1) => { ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.stroke(); };\n  // the piles as one surface; the points show only while they slide to the wall\n  const P3 = (X, Y, Z) => { const x = X - 0.5, y = Y - 0.5, yr = x * st + y * ct; return [cx + sc * (x * ct - y * st), cy - sc * (Z * cp + yr * sp), -yr * cp + Z * sp]; };\n  const view = [-st * cp, -ct * cp, sp], wallF = V.wallHist ? V.wallT : 0;\n  const Hz = rel => 0.0075 * V.thick * gL(rel), id = (x, y, z) => [x, y, z];\n  const [, , pushB] = PH[2], [, flipA, flipB] = PH[4];\n  const drawPiles = () => {\n  if (V.step) {\n    if (!moving) drawPrisms(ctx, fieldOf('landed'), c => [0, Hz(c.rel) * (1 - wallF)], id, P3, view);\n    else if (V.anim \u003c PH[0][2]) {                // Sink: the standing surface slides down until it hangs below the floor\n      const k = ph[0]; drawPrisms(ctx, fieldOf('start'), c => [-Hz(c.rel) * k, Hz(c.rel) * (1 - k)], id, P3, view);\n    } else if (V.anim \u003c pushB) {                 // Push in: the hanging density, with every pair pushed in by q b · p\n      const p = ph[2], live = i => !V.fin[i] || V.fin[i] === V.step;\n      const cells = binField(V.S0, i => live(i) ? [V.oa[i] - V.oq[i] * V.ob[i] * p, V.ob[i], V.fin[i] === V.step ? 1 - p : 1] : null, p \u003c= 0);\n      drawPrisms(ctx, cells, c => [-Hz(c.rel), 0], id, P3, view);\n    } else if (V.anim \u003c flipB) {                 // Flip: the hanging density turns over y = x as one page and lands standing\n      const phi = Math.PI * ph[4]; drawPrisms(ctx, fieldOf('pushed'), c => [-Hz(c.rel), 0], (x, y, z) => turn(x, y, z, phi), P3, view);\n    } else {                                     // Zoom: the camera magnifies by m, so the density in the view falls by m²\n      const m = V.S0 / S; drawPrisms(ctx, fieldOf('pushed'), c => [-Hz(c.rel / (m * m)), 0], (x, y, z) => { const t = turn(x, y, z, Math.PI); return [t[0] * m, t[1] * m, t[2]]; }, P3, view);\n    }\n  }\n  };\n  // a hanging surface is under the floor: seen from above, draw it first; the turn brings it up through the floor\n  const hanging = moving && (V.anim \u003c PH[4][1] || (V.anim \u003c PH[4][2] && ph[4] \u003c 0.5));\n  if (hanging === (sp > 0)) drawPiles();\n  ctx.lineWidth = 1;\n  ctx.globalAlpha = V.floorA; poly([P(0, 0, 0), P(1, 0, 0), P(1, 1, 0), P(0, 1, 0)], '#F3F3F8', '#DCDBEA'); poly([P(0, 0, 0), P(1, 0, 0), P(1, 1, 0)], '#E3E3F0', null); ctx.globalAlpha = 1;\n  for (let q = 2; q \u003c= 6; q++) line(P(0, 0, 0), P(1, 1 / q, 0), '#DCDBEA');\n  line(P(0, 0, 0), P(1, 1, 0), '#A9A7C9', 1.2);\n  const fmt = v => v >= 1e6 ? v.toExponential(2).replace('e+', ' × 10^') : v >= 100 ? Math.round(v).toLocaleString() : String(Number(v.toPrecision(3)));\n  ctx.fillStyle = FAINT; ctx.font = `italic 14px ${SERIF}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';\n  let lp = P(0.5, -0.06, 0); ctx.fillText('n', lp[0], lp[1]); lp = P(-0.06, 0.5, 0); ctx.fillText('a', lp[0], lp[1]);\n  lp = P(1, -0.045, 0); ctx.fillText(fmt(S), lp[0], lp[1]); lp = P(-0.03, -0.03, 0); ctx.fillText('0', lp[0], lp[1]);\n  if (V.wallHist) {                              // the ratio plot on the far edge: the share in each of 100 columns\n    const { xs } = ratioData(), K = 100, hh = new Float64Array(K);\n    for (const x of xs) hh[Math.min(K - 1, Math.floor(x * K))]++;\n    ctx.globalAlpha = 0.5; poly([P(1, 0, 0), P(1, 1, 0), P(1, 1, 0.8), P(1, 0, 0.8)], '#F7F7FB', '#DCDBEA'); ctx.globalAlpha = 1;\n    ctx.beginPath();\n    for (let k = 0; k \u003c K; k++) { const z = xs.length ? hh[k] * K / xs.length * 0.3 : 0, p0 = P(1, k / K, z), p1 = P(1, (k + 1) / K, z); ctx.lineTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); }\n    ctx.strokeStyle = '#3B397B'; ctx.lineWidth = 1.6; ctx.stroke();\n    ctx.fillStyle = FAINT; ctx.font = `13px ${SERIF}`;\n    for (const [x, t] of [[0, '0'], [1 / 3, '1/3'], [1 / 2, '1/2'], [1, '1']]) { const q = P(1.05, x, 0); ctx.fillText(t, q[0], q[1]); }\n  }\n\n  if (hanging !== (sp > 0)) drawPiles();\n  const pointA = wallF > 0 ? Math.min(1, 4 * wallF) : 0;\n\n  const gv = $('#gv'), dpr = window.devicePixelRatio || 1;\n  const w = Math.round(W * dpr), h = Math.round(H * dpr);\n  if (gv.width !== w || gv.height !== h) { gv.width = w; gv.height = h; }\n  const gl = hugeGL(), L = HG.loc;\n  gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);\n  if (!HG.m) return;\n  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);\n  gl.bindBuffer(gl.ARRAY_BUFFER, HG.buf);\n  gl.enableVertexAttribArray(L.aP); gl.vertexAttribPointer(L.aP, 3, gl.FLOAT, false, 36, 0);\n  gl.enableVertexAttribArray(L.aFin); gl.vertexAttribPointer(L.aFin, 1, gl.FLOAT, false, 36, 12);\n  gl.enableVertexAttribArray(L.aCol); gl.vertexAttribPointer(L.aCol, 3, gl.FLOAT, false, 36, 16);\n  gl.enableVertexAttribArray(L.aW); gl.vertexAttribPointer(L.aW, 2, gl.FLOAT, false, 36, 28);\n  // a point covers its lattice cell when that is more than a couple of pixels; otherwise a faint dot\n  const cell = sc / S * 0.85, size = clamp(cell, 2, 40), alpha = clamp(cell * cell / 2, 0.55, 1);\n  const set = (u, v) => gl.uniform1f(L[u], v);\n  set('uWall', V.wallHist ? V.wallT : 0); set('uPush', ph[2]); set('uFlip', ph[4]); set('uZoom', V.S0 / S);\n  set('uSc', sc); set('uCx', cx); set('uCy', cy); set('uCt', ct); set('uSt', st); set('uCp', cp); set('uSp', sp);\n  set('uW', W); set('uH', H); set('uSize', size * dpr); set('uAlpha', alpha * pointA);\n  if (!moving) { set('uPush', 1); set('uFlip', 1); set('uZoom', V.S0 / V.S1); }\n  gl.drawArrays(gl.POINTS, 0, HG.m);\n}\n\n/* ---------- drawing ---------- */\nconst cv = $('#cv');\nlet dirty = true;\nfunction fit() {\n  const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;\n  const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);\n  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }\n  const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);\n  return { ctx, W: r.width, H: r.height };\n}\nfunction draw() {\n  if (V.mode === 'huge') { V.hits = []; drawHuge(); return; }\n  const { ctx, W, H } = fit();\n  ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, W, H);\n  if (!V.n) return;\n  const moving = V.anim \u003c 1, e = moving ? V.anim : 1, ph = phases(e);\n  const S = !moving ? V.S1 : lerp(V.S0, V.S1, ph[5]);\n  const one = V.mode === 'one';\n  V.unit = one ? 0.026 * S : V.thick;           // block height in lattice units\n  const half = one ? 0.013 * S : 0.4;           // half the block's width in lattice units\n\n  // camera: orthographic, fitted to the floor, then zoom and pan\n  const ct = Math.cos(V.yaw), st = Math.sin(V.yaw), cp = Math.cos(V.pitch), sp = Math.sin(V.pitch);\n  const raw = (X, Y, Z) => { const x = X - 0.5, y = Y - 0.5; return [x * ct - y * st, -(Z * cp + (x * st + y * ct) * sp)]; };\n  let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;\n  for (const X of [-0.05, 1.05]) for (const Y of [-0.05, 1.05]) for (const Z of [-0.15, 0.15]) {\n    const [u, v] = raw(X, Y, Z); u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v);\n  }\n  const sc = V.zoom * Math.min((W - 30) / (u1 - u0), (H - 30) / (v1 - v0));\n  const cx = W / 2 - sc * (u0 + u1) / 2 + V.panX, cy = H / 2 - sc * (v0 + v1) / 2 + V.panY;\n  V.view = { W, H, sc, cx, cy, ub: (u0 + u1) / 2, vb: (v0 + v1) / 2 };\n  const P = (X, Y, Z) => { const x = X - 0.5, y = Y - 0.5, yr = x * st + y * ct; return [cx + sc * (x * ct - y * st), cy - sc * (Z * cp + yr * sp), -yr * cp + Z * sp]; };\n  const view = [-st * cp, -ct * cp, sp];        // toward the viewer\n  const poly = (pts, fill, stroke, lw = 1) => {\n    ctx.beginPath(); pts.forEach((p, k) => k ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath();\n    if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }\n  };\n  const line = (a, b, color, lw = 1, dash) => { ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.setLineDash(dash || []); ctx.stroke(); ctx.setLineDash([]); };\n  const fmt = v => v >= 100 ? Math.round(v).toLocaleString() : String(Number(v.toPrecision(3)));\n\n  // blocks, split by which side of the floor their centre is on\n  const below = [], above = [];\n  for (let i = 0; i \u003c V.n; i++) {\n    if (V.fin[i] && (V.fin[i] \u003c V.step || !moving)) continue;   // finished pairs leave at the end of their step\n    if (one && !V.focus.includes(i)) continue;\n    if (!visibleInStep(i, ph, moving)) continue;\n    const b = blockAt(i, ph);\n    if (V.wallT > 0 && !(b.x > 0)) continue;\n    if (b.x / S > 1.2 || b.y / S > 1.2) continue;\n    b.i = i; b.alpha = V.fin[i] === V.step && moving ? 1 - ph[3] : 1;\n    if (V.fade && (V.focus.length || V.ray.size) && !V.focus.includes(i) && !V.ray.has(i)) b.alpha *= 0.12;\n    b.d = P(b.x / S, b.y / S, b.zc / S)[2];\n    (b.zc \u003c 0 ? below : above).push(b);\n  }\n  if (V.wallT > 0) {\n    const all = below.concat(above); wallLayout(S, all);\n    for (const b of all) { toWall(b, S, half, V.wallT); b.d = P(b.x / S, b.y / S, b.zc / S)[2]; }\n    below.length = 0; above.length = 0; for (const b of all) (b.zc \u003c 0 ? below : above).push(b);\n  }\n  below.sort((p, q) => p.d - q.d); above.sort((p, q) => p.d - q.d);\n  const hits = [];\n  const drawSet = set => { for (const b of set) { drawBlock(b, b.h ?? half, S, P, poly, view, ctx); const t = P(b.x / S, b.y / S, (b.zc + b.hz) / S); hits.push({ i: b.i, u: t[0], v: t[1], d: b.d }); } };\n\n  const floorFirst = sp \u003c 0;                    // seen from below, the floor is behind the hanging piles\n  const drawFloor = () => {\n    ctx.globalAlpha = V.floorA;\n    poly([P(0, 0, 0), P(1, 0, 0), P(1, 1, 0), P(0, 1, 0)], '#F3F3F8', '#DCDBEA');\n    poly([P(0, 0, 0), P(1, 0, 0), P(1, 1, 0)], '#E3E3F0', null);\n    ctx.globalAlpha = 1;\n    for (let q = 2; q \u003c= 6; q++) line(P(0, 0, 0), P(1, 1 / q, 0), '#DCDBEA');\n    line(P(0, 0, 0), P(1, 1, 0), '#A9A7C9', 1.2);\n    ctx.fillStyle = FAINT; ctx.font = `italic 14px ${SERIF}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';\n    let lp = P(0.5, -0.06, 0); ctx.fillText('n', lp[0], lp[1]); lp = P(-0.06, 0.5, 0); ctx.fillText('a', lp[0], lp[1]);\n    lp = P(1, -0.045, 0); ctx.fillText(fmt(S), lp[0], lp[1]); lp = P(-0.03, -0.03, 0); ctx.fillText('0', lp[0], lp[1]);\n  };\n  const drawSquares = () => {                   // the square each hanging pile shows at the floor\n    for (const b of below) {\n      if (b.flip || Math.abs(b.zc + b.hz) > 1e-6 * Math.max(1, V.unit)) continue;\n      const c = V.colors[b.i], X = b.x / S, Y = b.y / S, h = half / S;\n      ctx.globalAlpha = b.alpha;\n      poly([P(X - h, Y - h, 0), P(X + h, Y - h, 0), P(X + h, Y + h, 0), P(X - h, Y + h, 0)], rgb(c, 1), V.focus.includes(b.i) || V.ray.has(b.i) ? INK : 'rgba(255,255,255,0.4)', V.focus.includes(b.i) || V.ray.has(b.i) ? 1.6 : 0.6);\n      ctx.globalAlpha = 1;\n    }\n  };\n  const N = (x, y, z = 0) => P(x / S, y / S, z);\n  const drawTrails = () => {                     // where each tracked block rested after each earlier step\n    if (V.mode !== 'all' || !$('#trails').checked) return;\n    const done = moving ? V.step - 1 : V.step;\n    for (const i of V.focus) {\n      let a = V.a0[i], b = V.b0[i]; const pts = [[a, b]];\n      for (let k = 0; k \u003c done && b > 0; k++) { [a, b] = [b, a % b]; if (b > 0) pts.push([a, b]); }\n      ctx.globalAlpha = 0.75;\n      for (let k = 1; k \u003c pts.length; k++) line(N(...pts[k - 1]), N(...pts[k]), INK, 1.2, [2, 3]);\n      for (const p of pts) { const c = N(...p); ctx.beginPath(); ctx.arc(c[0], c[1], 2.6, 0, 7); ctx.fillStyle = INK; ctx.fill(); }\n      ctx.globalAlpha = 1;\n    }\n  };\n  const drawWallHist = () => {                  // the ratio plot standing on the far edge a = S\n    if (!V.wallHist) return;\n    const { xs, ids } = ratioData(), { cols, dz } = ratioColumns(xs, ids), w = 0.86 / KW;\n    ctx.globalAlpha = 0.5; poly([P(1, 0, 0), P(1, 1, 0), P(1, 1, 0.8), P(1, 0, 0.8)], '#F7F7FB', '#DCDBEA'); ctx.globalAlpha = 1;\n    for (let q = 2; q \u003c= 5; q++) line(P(1, 1 / q, 0), P(1, 1 / q, 0.8), '#DCDBEA');\n    cols.forEach((c, k) => {\n      const y = (k + 0.5) / KW;\n      c.forEach((i, j) => {\n        const picked = V.focus.includes(i) || V.ray.has(i);\n        const z0 = gL(j) * dz, z1 = lerp(z0, gL(j + 1) * dz, 0.92);\n        poly([P(1, y - w / 2, z0), P(1, y + w / 2, z0), P(1, y + w / 2, z1), P(1, y - w / 2, z1)],\n          rgb(V.colors[i], 1), picked ? INK : null, 1.4);\n      });\n    });\n    ctx.fillStyle = FAINT; ctx.font = `13px ${SERIF}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';\n    for (const [x, t] of [[0, '0'], [1 / 3, '1/3'], [1 / 2, '1/2'], [1, '1']]) { const lp = P(1.05, x, 0); ctx.fillText(t, lp[0], lp[1]); }\n  };\n  const drawRay = () => {\n    if (V.wallT > 0) {                            // the rays of the tracked blocks, out to the wall\n      ctx.globalAlpha = Math.min(1, 3 * V.wallT);\n      for (const i of V.focus) if (!V.fin[i] && V.b[i] > 0) line(P(0, 0, 0), P(1, V.b[i] / V.a[i], 0), INK, 1.4, [6, 4]);\n      ctx.globalAlpha = 1; return;\n    }\n    if (!V.ray.size || (moving && ph[4] > 0 && ph[4] \u003c 1)) return;\n    for (const i of V.ray) {\n      if (V.fin[i] && (V.fin[i] \u003c V.step || !moving)) continue;\n      const b = blockAt(i, ph), m = Math.max(b.x, b.y);\n      if (m \u003c= 0) continue;\n      line(P(0, 0, 0), P(1.06 * b.x / m, 1.06 * b.y / m, 0), INK, 1.6, [6, 4]);\n      return;\n    }\n  };\n  if (floorFirst) { drawFloor(); drawWallHist(); drawTrails(); drawRay(); if (!V.wallT) for (const i of V.focus) drawRect(i, ctx, N, poly, line, moving, ph, S); drawSet(below); drawSet(above); }\n  else { drawSet(below); drawFloor(); drawWallHist(); drawTrails(); drawRay(); if (!V.wallT) for (const i of V.focus) drawRect(i, ctx, N, poly, line, moving, ph, S); drawSquares(); drawSet(above); }\n\n  // pile counts on the floor squares\n  if (V.counts && !moving) {\n    ctx.font = `bold 12px ${SERIF}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = INK;\n    const tops = above.filter(b => V.lv[b.i] === V.pile[b.i] - 1 && V.pile[b.i] > 1).sort((p, q) => V.pile[q.i] - V.pile[p.i]), used = new Set();\n    for (const b of tops) {                      // biggest piles first; a label that would overlap one already written is skipped\n      const t = P(b.x / S, b.y / S, (b.zc + b.hz) / S), gx = Math.floor(t[0] / 22), gy = Math.floor(t[1] / 14);\n      let hit = false; for (let dx = -1; dx \u003c= 1 && !hit; dx++) for (let dy = -1; dy \u003c= 1; dy++) if (used.has((gx + dx) + ',' + (gy + dy))) { hit = true; break; }\n      if (hit) continue;\n      used.add(gx + ',' + gy); ctx.fillText(String(V.pile[b.i]), t[0], t[1] - 2);\n    }\n  }\n  V.hits = hits;\n  if (V.hover != null) {\n    const h = hits.find(k => k.i === V.hover), tip = $('#tip');\n    if (h && !moving) {\n      tip.hidden = false; tip.style.left = h.u + 'px'; tip.style.top = h.v + 'px';\n      tip.textContent = `(${fmt(V.a[h.i])}, ${fmt(V.b[h.i])}) from (${V.a0[h.i]}, ${V.b0[h.i]})` + (V.pile[h.i] > 1 ? `, pile of ${V.pile[h.i]}` : '');\n    } else tip.hidden = true;\n  } else $('#tip').hidden = true;\n}\n\n// A block: a box of half width h and half height b.hz, turned by b.flip about the diagonal direction (1, 1, 0)/√2.\nfunction drawBlock(b, h, S, P, poly, view, ctx) {\n  const u = [Math.SQRT1_2, Math.SQRT1_2, 0], c = Math.cos(b.flip), s = Math.sin(b.flip);\n  const rot = v => { const d = u[0] * v[0] + u[1] * v[1], cr = [u[1] * v[2], -u[0] * v[2], u[0] * v[1] - u[1] * v[0]];\n    return [v[0] * c + cr[0] * s + u[0] * d * (1 - c), v[1] * c + cr[1] * s + u[1] * d * (1 - c), v[2] * c + cr[2] * s]; };\n  const ext = [h, h, b.hz * 0.92], col = V.colors[b.i], focused = V.focus.includes(b.i) || V.ray.has(b.i);\n  const corner = (sx, sy, sz) => { const v = rot([sx * ext[0], sy * ext[1], sz * ext[2]]); return P((b.x + v[0]) / S, (b.y + v[1]) / S, (b.zc + v[2]) / S); };\n  const faces = [[[0, 0, 1], [[-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]]], [[0, 0, -1], [[-1, -1, -1], [-1, 1, -1], [1, 1, -1], [1, -1, -1]]],\n    [[1, 0, 0], [[1, -1, -1], [1, 1, -1], [1, 1, 1], [1, -1, 1]]], [[-1, 0, 0], [[-1, -1, -1], [-1, -1, 1], [-1, 1, 1], [-1, 1, -1]]],\n    [[0, 1, 0], [[-1, 1, -1], [-1, 1, 1], [1, 1, 1], [1, 1, -1]]], [[0, -1, 0], [[-1, -1, -1], [1, -1, -1], [1, -1, 1], [-1, -1, 1]]]];\n  ctx.globalAlpha = b.alpha;\n  for (const [n, cs] of faces) {\n    const nn = rot(n);\n    if (nn[0] * view[0] + nn[1] * view[1] + nn[2] * view[2] \u003c= 0) continue;\n    const shade = 0.62 + 0.38 * Math.max(0, nn[2]) + 0.1 * Math.abs(nn[1]);\n    poly(cs.map(([a, bb, d]) => corner(a, bb, d)), rgb(col, Math.min(1, shade)), focused ? INK : 'rgba(255,255,255,0.25)', focused ? 1.4 : 0.5);\n  }\n  ctx.globalAlpha = 1;\n}\n\n// The rectangle [0, a] × [0, b] whose far corner is the block. During a step: its q squares are counted and\n// marked (Lift), lifted away while the r × b strip slides flush into the corner (Push in), and the strip turns\n// over the diagonal like a page (Flip), landing at the origin as the next rectangle with its block at (b, r).\nfunction drawRect(i, ctx, N, poly, line, moving, ph, S) {\n  const rect = (x0, y0, x1, y1, z = 0) => [N(x0, y0, z), N(x1, y0, z), N(x1, y1, z), N(x0, y1, z)];\n  const inStep = moving && !(V.fin[i] && V.fin[i] \u003c V.step);\n  if (!inStep) {\n    if (V.fin[i]) return;\n    const a = V.a[i], b = V.b[i];\n    if (!b) return;\n    ctx.globalAlpha = 0.08; poly(rect(0, 0, a, b), ROLE.p, null); ctx.globalAlpha = 1;\n    poly(rect(0, 0, a, b), null, ROLE.p, 2.5);\n    const q = Math.floor(a / b);\n    for (let k = 1; k \u003c= Math.min(q, 200); k++) line(N(k * b, 0), N(k * b, b), ROLE.b, 1, [4, 4]);\n    return;\n  }\n  const A = V.oa[i], B = V.ob[i], q = V.oq[i], R = V.or[i], [, l, p, , t] = ph;\n  if (l \u003c 1) {                                   // the rectangle as it was at rest, fading as the cut begins\n    ctx.globalAlpha = 0.08 * (1 - l); poly(rect(0, 0, A, B), ROLE.p, null);\n    ctx.globalAlpha = 1 - l; poly(rect(0, 0, A, B), null, ROLE.p, 2.5);\n    for (let k = 1; k \u003c= Math.min(q, 200); k++) line(N(k * B, 0), N(k * B, B), ROLE.b, 1, [4, 4]);\n    ctx.globalAlpha = 1;\n  }\n  poly(rect(0, 0, A, B), null, '#C7C6DC', 1);\n  const qs = Math.min(q, 200);\n  for (let k = 0; k \u003c qs; k++) {\n    const al = clamp(l * qs * 1.2 - k, 0, 1) * (1 - p);\n    if (al \u003c= 0) continue;\n    const z = p * (0.1 + 0.4 * k / Math.max(1, qs));\n    ctx.globalAlpha = 0.14 * al; poly(rect(k * B, 0, (k + 1) * B, B, z), ROLE.b, null);\n    ctx.globalAlpha = al; poly(rect(k * B, 0, (k + 1) * B, B, z), null, ROLE.b, 1.6);\n  }\n  ctx.globalAlpha = 1;\n  // counting the squares: a line up the diagonal y = x, then zigzagging through each square's diagonal\n  if (l > 0 && p \u003c 1) {\n    const u = l * q, n = Math.min(Math.floor(u), q), Z = k => [k * B, k % 2 ? B : 0];\n    ctx.beginPath();\n    for (let k = 0; k \u003c= n; k++) { const pt = N(...Z(k)); k ? ctx.lineTo(pt[0], pt[1]) : ctx.moveTo(pt[0], pt[1]); }\n    if (n \u003c q) { const a = Z(n), b = Z(n + 1), w = u - n, pt = N(lerp(a[0], b[0], w), lerp(a[1], b[1], w)); ctx.lineTo(pt[0], pt[1]); }\n    ctx.globalAlpha = 1 - p; ctx.strokeStyle = ROLE.g; ctx.lineWidth = 2.6; ctx.lineJoin = 'round'; ctx.stroke();\n    ctx.font = `bold 17px ${SERIF}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = ROLE.g;\n    const lp = N(q * B / 2, -0.09 * S); ctx.fillText(`×${q}`, lp[0], lp[1]);\n    ctx.globalAlpha = 1;\n  }\n  // the remainder, written under the strip while it slides in\n  if (t \u003c 1) {\n    const xs = lerp(q * B, 0, p), lp = N(xs + R / 2, -0.09 * S);\n    ctx.globalAlpha = 1 - t; ctx.font = `bold 17px ${SERIF}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = ROLE.r;   // fades as the page turns\n    ctx.fillText(`${R}`, lp[0], lp[1] + (l > 0 && p \u003c 1 && Math.abs(xs + R / 2 - q * B / 2) \u003c 0.12 * S ? 18 : 0));\n    ctx.globalAlpha = 1;\n  }\n  if (R \u003c= 0) return;\n  // the strip slides flush into the corner as [0, r] × [0, b], then turns over the diagonal like a page,\n  // landing as [0, b] × [0, r]: the leftover, turned over, is the next rectangle\n  const x0 = lerp(q * B, 0, p), phi = Math.PI * t, c = Math.cos(phi), sn = Math.sin(phi);\n  const turnOver = ([x, y]) => { const d = (y - x) / Math.SQRT2, al = (x + y) / Math.SQRT2, d2 = d * c; return N((al - d2) / Math.SQRT2, (al + d2) / Math.SQRT2, d * sn / S); };\n  const pts = [[x0, 0], [x0 + R, 0], [x0 + R, B], [x0, B]].map(turnOver);\n  if (t > 0 && t \u003c 1) line(N(0, 0), N(Math.max(B, A) * 1.05, Math.max(B, A) * 1.05), INK, 2);   // the hinge\n  ctx.globalAlpha = 0.16; poly(pts, ROLE.r, null); ctx.globalAlpha = 1;\n  poly(pts, null, ROLE.r, 2.5);\n}\n\n/* ---------- the ratio panel: every running pair at its current ratio b/a ----------\n   Small sets: one dot per pair, stacked in narrow columns, coloured like its block. Huge N: the share of\n   pairs in each of 100 columns, as a line. */\nlet wallKey = '';\nfunction drawWall() {\n  if (V.mode === 'one' || V.wallHist) return;\n  const cvW = $('#wl'), r = cvW.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;\n  if (!r.width) return;\n  const moving = V.anim \u003c 1, key = [V.mode, V.step, moving, V.n, r.width, V.focus.join(), V.rayKey, V.colorBy].join('|');\n  if (key === wallKey) return;\n  wallKey = key;\n  cvW.width = Math.round(r.width * dpr); cvW.height = Math.round(r.height * dpr);\n  const ctx = cvW.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);\n  const W = r.width, H = r.height, L = 10, Rm = 10, T = 8, B = 26, pw = W - L - Rm, ph = H - T - B;\n  ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, W, H);\n  const { xs, ids, txt } = ratioData(), n = xs.length, X = x => L + x * pw;\n  ctx.strokeStyle = '#DCDBEA'; ctx.lineWidth = 1;\n  for (let q = 2; q \u003c= 5; q++) { ctx.beginPath(); ctx.moveTo(X(1 / q), T); ctx.lineTo(X(1 / q), T + ph); ctx.stroke(); }\n  if (V.mode === 'huge') {\n    const K = 100, h = new Float64Array(K);\n    for (const x of xs) h[Math.min(K - 1, Math.floor(x * K))]++;\n    const Y = d => T + ph - d / 2 * ph;              // densities 0 .. 2\n    ctx.beginPath();\n    for (let k = 0; k \u003c K; k++) { const d = n ? h[k] * K / n : 0; ctx.lineTo(X(k / K), Y(d)); ctx.lineTo(X((k + 1) / K), Y(d)); }\n    ctx.strokeStyle = '#3B397B'; ctx.lineWidth = 1.6; ctx.stroke();\n  } else {\n    const K = 40, cols = Array.from({ length: K }, () => []);\n    ids.forEach((i, j) => cols[Math.min(K - 1, Math.floor(xs[j] * K))].push(j));\n    const top = Math.max(4, ...cols.map(c => c.length));\n    const cw = pw / K, d = Math.min(cw * 0.86, ph / top), Y = c => T + ph - c * d;\n    for (let k = 0; k \u003c K; k++) {\n      cols[k].sort((p, q) => V.b0[ids[p]] / V.a0[ids[p]] - V.b0[ids[q]] / V.a0[ids[q]]);\n      cols[k].forEach((j, c) => {\n        const i = ids[j], cx = X((k + 0.5) / K), cy = Y(c + 0.5), picked = V.focus.includes(i) || V.ray.has(i);\n        ctx.fillStyle = rgb(V.colors[i], 1);\n        if (d >= 4) { ctx.beginPath(); ctx.arc(cx, cy, d / 2 - 0.4, 0, 7); ctx.fill(); }\n        else ctx.fillRect(cx - cw * 0.43, cy - d / 2, cw * 0.86, Math.max(d, 0.6));\n        if (picked) { ctx.beginPath(); ctx.arc(cx, cy, Math.max(d / 2, 3) + 1, 0, 7); ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.stroke(); }\n      });\n    }\n  }\n  ctx.strokeStyle = FAINT; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(L, T + ph); ctx.lineTo(L + pw, T + ph); ctx.stroke();\n  ctx.fillStyle = FAINT; ctx.font = `13px ${SERIF}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';\n  for (const [x, t] of [[0, '0'], [1 / 3, '1/3'], [1 / 2, '1/2'], [1, '1']]) ctx.fillText(t, X(x), T + ph + 4);\n  $('#wallTxt').textContent = txt;   // how many pairs, the geometric mean of a / a', the share with q = 1\n}\n\n/* ---------- controls ---------- */\nfunction chrome() {\n  $('#play').textContent = V.playing ? '❚❚' : '▶';\n  const k = Math.max(0, PH.findIndex(([, a, b]) => V.anim \u003c b));\n  [...$('#parts').children].forEach((el, j) => el.classList.toggle('on', V.anim \u003c 1 && j === k));\n  $('#rplay').textContent = V.playing && V.dir \u003c 0 ? '❚❚' : '◀';\n  if (V.playing && V.dir \u003c 0) $('#play').textContent = '▶';\n  for (const [id, m] of [['#vOne', 'one'], ['#vAll', 'all'], ['#vHuge', 'huge']]) $(id).classList.toggle('on', V.mode === m);\n  $('#oneIn').hidden = V.mode !== 'one'; $('#allIn').hidden = V.mode === 'one'; $('#startSet').hidden = V.mode === 'one'; $('#inN').hidden = V.mode === 'huge'; $('#inExp').hidden = V.mode !== 'huge'; $('#trackIn').hidden = V.mode !== 'all';\n  $('#gv').hidden = V.mode !== 'huge';\n  $('#ratB').classList.toggle('on', V.wallHist); $('#ratB').disabled = !V.wallHist && !atRest();\n  $('#wallNav').hidden = !V.wallHist || V.mode === 'one'; $('#wallS').value = Math.round(V.wallT * 1000);\n  $('#setP').querySelectorAll('label[data-v]').forEach(el => { el.hidden = !el.dataset.v.split(' ').includes(V.mode); });\n}\nfunction caption() {\n  const moving = V.anim \u003c 1;\n  const k = PH.findIndex(([, a, b]) => V.anim \u003c b);\n  let s = `step ${V.step}` + (moving ? `, ${PH[Math.max(0, k)][0].toLowerCase()}` : '');\n  const i = V.focus[0];\n  if (i != null && i \u003c V.n) {\n    if (moving && !(V.fin[i] && V.fin[i] \u003c V.step)) s += `   ${V.oa[i]} = ${V.oq[i]}·${V.ob[i]} + ${V.or[i]}`;\n    else if (V.b[i] > 0) s += `   (${V.a[i]}, ${V.b[i]})`;\n    else s += `   gcd ${V.a[i]}`;\n  }\n  if (V.mode !== 'one') s += V.wallHist ? `;  ${ratioData().txt}` : `;  ${V.alive.toLocaleString()} of ${V.n.toLocaleString()} pairs still running`;\n  if (V.mode === 'huge') s += V.col ? (V.sampled ? `;  n = ${V.N.toLocaleString()}, a uniform random sample of ${V.n.toLocaleString()} values of a` : `;  n = ${V.N}, every a`)\n    : V.sampled ? `;  a uniform random sample of ${V.n.toLocaleString()} pairs a ≤ n ≤ ${V.N.toLocaleString()}` : `;  every pair a ≤ n ≤ ${V.N}`;\n  $('#cap').textContent = s;\n  steps();\n}\n// the division list of every clicked block, the step on screen highlighted\nconst sp = (c, t) => `\u003cspan style=\"color:${ROLE[c]}\">${t}\u003c/span>`;\nlet stepsKey = '';\nfunction steps() {\n  const show = V.mode !== 'huge' && V.focus.length > 0;\n  $('#stepsWin').hidden = !show; $('#wallWin').hidden = V.mode === 'one' || V.wallHist;\n  $('#desk').classList.toggle('noside', !show && (V.mode === 'one' || V.wallHist));\n  if (!show) { stepsKey = ''; return; }\n  const cur = V.anim \u003c 1 ? V.step : V.step + 1;\n  const key = V.focus.join(',') + '|' + cur + '|' + V.rayKey + '|' + V.colorBy;\n  if (key === stepsKey) return;\n  stepsKey = key;\n  let rayHead = '';\n  if (V.ray.size) {\n    const [a1, b1] = V.rayKey.split('/'), ks = [...V.ray].map(i => V.a0[i] / a1).sort((x, y) => x - y);\n    rayHead = `\u003cdiv class=\"pair\">\u003cdiv class=\"head\">the ray through (${a1}, ${b1}): ${ks.length} multiple${ks.length > 1 ? 's' : ''}, k = ${ks.join(', ')}. Same quotients, so they finish together, at gcd = k.\u003c/div>\u003c/div>`;\n  }\n  $('#steps').innerHTML = rayHead + V.focus.map(i => {\n    let a = V.a0[i], b = V.b0[i], k = 0, rows = '';\n    while (b > 0) {\n      const q = Math.floor(a / b), r = a - q * b; k++;\n      rows += `\u003cdiv class=\"step${k === cur ? ' on' : k \u003c cur ? ' done' : ''}\">${sp('p', a)} = ${sp('g', q)}·${sp('b', b)} + ${sp('r', r)}\u003c/div>`;\n      a = b; b = r;\n    }\n    return `\u003cdiv class=\"pair\" data-i=\"${i}\">\u003cdiv class=\"head\">\u003cspan class=\"sw\" style=\"background:${rgb(V.colors[i], 1)}\">\u003c/span>(${V.a0[i]}, ${V.b0[i]}): ${k} steps, gcd ${a}\u003c/div>${rows}\u003c/div>`;\n  }).join('');\n}\n// hovering a pair in the list points at its block\n$('#steps').addEventListener('mouseover', ev => { const el = ev.target.closest('.pair[data-i]'); const h = el ? +el.dataset.i : null; if (h !== V.hover) { V.hover = h; dirty = true; } });\n$('#steps').addEventListener('mouseleave', () => { V.hover = null; dirty = true; });\n$('#setB').onclick = ev => { ev.stopPropagation(); $('#setP').hidden = !$('#setP').hidden; };\n$('#setP').onclick = ev => ev.stopPropagation();\ndocument.addEventListener('click', () => { $('#setP').hidden = true; });\n$('#mult').onchange = ev => { V.mult = ev.target.checked; V.ray = new Set(); V.rayKey = ''; dirty = true; };\nfor (const id of ['#trails']) $(id).onchange = () => { dirty = true; };\n$('#startSet').onchange = () => { if (V.mode !== 'huge') $('#inN').value = $('#startSet').value === 'col' ? 199 : 30; V.focus = []; V.zoom = 1; V.panX = V.panY = 0; fresh(); };\n$('#ratB').onclick = () => {\n  if (V.wallHist) leaveWall(); else if (atRest()) { V.playing = false; V.wallHist = true; V.wallT = 0; if (V.mode === 'huge' && V.step) hugeUpload(); }\n  wallKey = ''; dirty = true; chrome();\n};\n$('#wallS').oninput = ev => { V.wallT = ev.target.value / 1000; dirty = true; };\n$('#fade').onchange = ev => { V.fade = ev.target.checked; dirty = true; };\n$('#vOne').onclick = () => { V.mode = 'one'; V.zoom = 1; V.panX = V.panY = 0; fresh(); };\n$('#vAll').onclick = () => { V.mode = 'all'; V.focus = []; V.zoom = 1; V.panX = V.panY = 0; fresh(); };\n$('#vHuge').onclick = () => { V.mode = 'huge'; V.zoom = 1; V.panX = V.panY = 0; fresh(); };\n$('#colorBy').onchange = ev => {\n  V.colorBy = ev.target.value;\n  if (V.mode === 'huge') hugeColors(); else V.colors = Array.from({ length: V.n }, (_, i) => startColor(i));\n  dirty = true;\n};\n// a new a, b or N takes effect on Enter or on leaving the box\nfor (const id of ['#inA', '#inB', '#inN', '#inExp']) $(id).addEventListener('change', () => { V.zoom = 1; V.panX = V.panY = 0; fresh(); });\n$('#play').onclick = () => {                   // pause freezes mid-step; play resumes from there and runs on\n  leaveWall();\n  if (V.playing && V.dir > 0) { V.playing = false; V.running = false; }\n  else {\n    V.dir = 1;\n    if (V.anim >= 1 && !loadNext()) return;\n    V.playing = true; V.running = true; V.stopAt = 1;\n  }\n  dirty = true; chrome();\n};\n$('#rplay').onclick = () => {                  // play backward: every block runs its path in reverse, step by step\n  leaveWall();\n  if (V.playing && V.dir \u003c 0) { V.playing = false; V.running = false; }\n  else {\n    V.dir = -1;\n    if (V.anim \u003c= 0) { if (V.step \u003c= 1) return; goTo(V.step - 1, 1); }\n    V.playing = true; V.running = true;\n  }\n  dirty = true; chrome();\n};\n$('#stepFwd').onclick = stepFwd; $('#stepBack').onclick = stepBack;\n$('#partFwd').onclick = partFwd; $('#partBack').onclick = partBack;\n$('#scrub').oninput = ev => { if (!V.step) return; leaveWall(); V.playing = false; V.running = false; V.anim = ev.target.value / 1000; dirty = true; chrome(); };\n$('#speed').onchange = ev => { V.speed = +ev.target.value; };\n$('#cam').onchange = ev => { V.cam = ev.target.value; V.S0 = V.S1 = camScale(V.step); dirty = true; };\n$('#thick').oninput = ev => { V.thick = +ev.target.value; dirty = true; };\n$('#lam').oninput = ev => { V.lam = +ev.target.value; wallKey = ''; dirty = true; };\n$('#floorA').oninput = ev => { V.floorA = +ev.target.value; dirty = true; };\n$('#counts').onchange = ev => { V.counts = ev.target.checked; dirty = true; };\n\nlet drag = null;\ncv.addEventListener('pointerdown', ev => { drag = { x: ev.clientX, y: ev.clientY, yaw: V.yaw, pitch: V.pitch, px: V.panX, py: V.panY, pan: ev.shiftKey, moved: false }; cv.setPointerCapture(ev.pointerId); });\ncv.addEventListener('pointermove', ev => {\n  if (drag) {\n    const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;\n    if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true;\n    if (drag.moved && drag.pan) { V.panX = drag.px + dx; V.panY = drag.py + dy; }\n    else if (drag.moved) { V.yaw = drag.yaw + dx * 0.008; V.pitch = clamp(drag.pitch + dy * 0.006, -1.55, 1.55); }   // below 0 looks up from under the floor\n    dirty = true; return;\n  }\n  const h = hitAt(ev); if (h !== V.hover) { V.hover = h; dirty = true; }\n});\ncv.addEventListener('pointerup', ev => {\n  const d = drag; drag = null;\n  if (d && !d.moved && V.mode === 'all') {\n    const h = hitAt(ev);\n    if (h != null && V.mult) {                   // the clicked block and all its multiples k·(a, b): one ray\n      const g = gcdOf(V.a0[h], V.b0[h]), a1 = V.a0[h] / g, b1 = V.b0[h] / g, key = a1 + '/' + b1;\n      V.ray = new Set();\n      if (V.rayKey === key && V.focus.includes(h)) { V.rayKey = ''; V.focus = []; }\n      else { for (let i = 0; i \u003c V.n; i++) if (V.a0[i] * b1 === V.b0[i] * a1) V.ray.add(i); V.rayKey = key; V.focus = [h]; }\n      dirty = true;\n    } else if (h != null && ev.shiftKey) { const k = V.focus.indexOf(h); if (k >= 0) V.focus.splice(k, 1); else { V.focus.push(h); if (V.focus.length > 6) V.focus.shift(); } dirty = true; }\n    else if (h != null) { V.focus = V.focus.length === 1 && V.focus[0] === h ? [] : [h]; dirty = true; }\n  }\n});\ncv.addEventListener('mouseleave', () => { V.hover = null; dirty = true; });\ncv.addEventListener('dblclick', () => { V.zoom = 1; V.panX = V.panY = 0; dirty = true; });\ncv.addEventListener('wheel', ev => {           // zoom about the point under the cursor\n  ev.preventDefault();\n  const w = V.view; if (!w) return;\n  const r = cv.getBoundingClientRect(), mx = ev.clientX - r.left, my = ev.clientY - r.top;\n  const z1 = clamp(V.zoom * Math.exp(-ev.deltaY * 0.0015), 0.4, 200), sc1 = w.sc * z1 / V.zoom;\n  const ru = (mx - w.cx) / w.sc, rv = (my - w.cy) / w.sc;\n  V.panX = mx - ru * sc1 - (w.W / 2 - sc1 * w.ub); V.panY = my - rv * sc1 - (w.H / 2 - sc1 * w.vb);\n  V.zoom = z1; dirty = true;\n}, { passive: false });\nfunction hitAt(ev) {\n  const r = cv.getBoundingClientRect(), mx = ev.clientX - r.left, my = ev.clientY - r.top;\n  let best = null, bd = 100;\n  for (const h of V.hits) { const d = (h.u - mx) ** 2 + (h.v - my) ** 2; if (d \u003c bd || (best && d \u003c 100 && h.d > best.d)) { bd = d; best = h; } }\n  return best ? best.i : null;\n}\ndocument.addEventListener('keydown', ev => {\n  if (ev.target.closest('input, select')) return;\n  if (ev.key === ' ') { $('#play').click(); ev.preventDefault(); }\n  else if (ev.key === 'ArrowRight') { ev.shiftKey ? stepFwd() : partFwd(); ev.preventDefault(); }\n  else if (ev.key === 'ArrowLeft') { ev.shiftKey ? stepBack() : partBack(); ev.preventDefault(); }\n});\nnew ResizeObserver(() => { dirty = true; }).observe(cv);\nlet sideW = 300;\ntry { sideW = Number(localStorage.getItem('euclid-blocks-side')) || 300; } catch (err) { /* private window */ }\nfunction applySide() {\n  sideW = clamp(sideW, 220, Math.max(220, $('#desk').clientWidth * 0.7));\n  $('#desk').style.setProperty('--sw', sideW + 'px'); dirty = true;\n}\nfunction saveSide() { try { localStorage.setItem('euclid-blocks-side', sideW); } catch (err) { /* private window */ } }\n{\n  const dv = $('#dv'); let on = false;\n  dv.addEventListener('pointerdown', ev => { on = true; dv.setPointerCapture(ev.pointerId); dv.classList.add('dragging'); ev.preventDefault(); });\n  dv.addEventListener('pointermove', ev => { if (!on) return; sideW = $('#desk').getBoundingClientRect().right - 10 - ev.clientX - 5; applySide(); });\n  const end = () => { if (!on) return; on = false; dv.classList.remove('dragging'); saveSide(); };\n  dv.addEventListener('pointerup', end); dv.addEventListener('pointercancel', end);\n  dv.addEventListener('keydown', ev => {\n    const d = { ArrowLeft: 20, ArrowRight: -20 }[ev.key]; if (d === undefined) return;\n    sideW += d; applySide(); saveSide(); ev.preventDefault(); ev.stopPropagation();\n  });\n  window.addEventListener('resize', applySide);\n}\napplySide();\n\nlet last = null;\nfunction tick(ts) {\n  const dt = last == null ? 0 : Math.min(0.1, (ts - last) / 1000); last = ts;\n  if (V.running && V.dir \u003c 0) {\n    V.anim = Math.max(0, V.anim - dt * V.speed / V.dur);\n    if (V.anim \u003c= 0) { V.running = false; if (V.playing) V.wait = 0.35; }\n    dirty = true; chrome();\n  } else if (V.running) {\n    const stop = V.stopAt ?? 1;\n    V.anim = Math.min(stop, V.anim + dt * V.speed / V.dur);\n    if (V.anim >= stop) { V.running = false; if (V.playing && V.anim >= 1) V.wait = 0.5; }\n    dirty = true; chrome();\n  } else if (V.playing && V.wait > 0) {\n    V.wait -= dt * V.speed;\n    if (V.wait \u003c= 0) {\n      V.wait = 0;\n      if (V.dir \u003c 0) { if (V.step > 1) { goTo(V.step - 1, 1); V.running = true; } else V.playing = false; }\n      else if (loadNext()) { V.running = true; V.stopAt = 1; } else V.playing = false;\n      chrome();\n    }\n  }\n  if (dirty) { dirty = false; draw(); caption(); drawWall(); $('#scrub').value = Math.round(V.anim * 1000); }\n  requestAnimationFrame(tick);\n}\nfresh();\nrequestAnimationFrame(tick);\n\u003c/script>\n\u003c/body>\n\u003c/html>\n";</script>
+<!-- BLOCKS:END -->
+<!-- HEIGHTS:BEGIN generated by Experiments/Euclid Visualization/embed_blocks.py from euclid-heights.html; edit that file, not this -->
+<script>const HEIGHTS_SRC = "\u003c!doctype html>\n\u003chtml lang=\"en\">\n\u003chead>\n\u003cmeta charset=\"utf-8\">\n\u003cmeta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n\u003ctitle>Euclid Heights\u003c/title>\n\u003clink rel=\"stylesheet\" href=\"https://cdn.jsdelivr.net/gh/dreampulse/computer-modern-web-font@master/font/Serif/cmun-serif.css\">\n\u003cstyle>\n/* Eric's handout style, as in Euclid Visualization and euclid-blocks.html */\n:root { --bg: #FFFFFF; --panel: #F3F3F8; --tint: #E3E3F0; --line: #DCDBEA; --line-strong: #A9A7C9;\n  --ink: #1C1B2E; --dim: #55546E; --faint: #8E8DA6; --accent: #3B397B; --gold: #C98A12;\n  --box: #EDEDF5; --box-line: #C7C6DC; --box-rule: #B9B8D3;\n  --serif: \"Computer Modern Serif\", \"Latin Modern Roman\", Georgia, serif; color-scheme: light; }\n* { box-sizing: border-box; }\nhtml, body { height: 100%; margin: 0; }\nbody { background: var(--bg); color: var(--ink); overflow: hidden; display: flex; flex-direction: column; font: 15px/1.4 var(--serif); }\nheader { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; padding: 7px 14px; border-bottom: 1px solid var(--line-strong); }\n.brand { font-size: 17px; font-weight: 700; }\n.seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 4px; overflow: hidden; }\n.seg button { border: 0; border-radius: 0; border-right: 1px solid var(--line); padding: 2px 11px; }\n.seg button:last-child { border-right: 0; }\n.desk { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 10px var(--sw, 300px); padding: 10px; background: var(--panel); }\n.divider { position: relative; touch-action: none; outline: none; cursor: col-resize; }\n.divider::after { content: \"\"; position: absolute; border-radius: 2px; background: var(--line-strong); top: 42%; bottom: 42%; left: 4px; width: 2px; }\n.divider:hover::after, .divider.dragging::after { top: 0; bottom: 0; background: var(--accent); }\n.win { border: 1px solid var(--box-line); border-radius: 6px; overflow: hidden; background: var(--bg); display: flex; flex-direction: column; min-height: 0; min-width: 0; }\n.wbar { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; padding: 5px 8px 5px 11px; background: var(--box); border-bottom: 1px solid var(--box-rule); }\n.wt { font-size: 16.5px; font-weight: 700; margin-right: 6px; }\n.sp { flex: 1; }\n.side { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: auto; container-type: inline-size; }\n.side .win { flex: none; }\n.wbody { padding: 6px 6px 8px; }\nbutton { font: inherit; font-size: 14.5px; padding: 2px 10px; border: 1px solid var(--line-strong); border-radius: 4px; background: var(--bg); color: var(--ink); cursor: pointer; }\nbutton.on { background: var(--tint); color: var(--accent); font-weight: 700; border-color: var(--box-rule); }\n.grp, label { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }\ninput[type=text] { font: inherit; font-size: 1em; width: 4.5em; padding: 1px 5px; border: 1px solid var(--line-strong); border-radius: 4px; background: var(--bg); color: var(--ink); }\ninput[type=range] { accent-color: var(--accent); width: 110px; }\n.stage { position: relative; flex: 1; min-height: 0; }\n.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }\n#ov { pointer-events: none; }\n#gl { cursor: grab; touch-action: none; }\n.step { padding: 1px 6px; border-radius: 4px; font-size: 5cqi; cursor: default; }\n.step.on { background: var(--tint); box-shadow: inset 3px 0 0 var(--accent); }\n.head { color: var(--dim); font-size: 4.6cqi; padding: 0 6px; }\n#err { color: #A3322A; font-size: 13px; }\n\u003c/style>\n\u003c/head>\n\u003cbody>\n\u003cheader>\n  \u003cspan class=\"brand\">Euclid Heights\u003c/span>\n\u003c/header>\n\u003cmain class=\"desk\" id=\"desk\">\n  \u003csection class=\"win\">\n    \u003cdiv class=\"wbar\">\n      \u003cspan class=\"grp\">\u003ci>N\u003c/i> \u003cinput type=\"text\" id=\"inN\" value=\"144\">\u003c/span>\n      \u003cspan class=\"grp\" title=\"flatten every pair with fewer steps\">at least \u003cinput type=\"range\" id=\"kR\" min=\"0\" max=\"10\" value=\"0\"> \u003cb id=\"kV\">all\u003c/b>\u003c/span>\n      \u003clabel>\u003cinput type=\"checkbox\" id=\"rays\"> rays\u003c/label>\n      \u003clabel title=\"click a column: only its row a stays up\">\u003cinput type=\"checkbox\" id=\"row\"> row\u003c/label>\n      \u003cspan class=\"seg\" id=\"views\">\u003cbutton data-v=\"side\">side\u003c/button>\u003cbutton data-v=\"end\">end\u003c/button>\u003cbutton data-v=\"top\">top\u003c/button>\u003cbutton data-v=\"3d\">3D\u003c/button>\u003c/span>\n      \u003cspan id=\"err\">\u003c/span>\n      \u003cspan class=\"sp\">\u003c/span>\n      \u003cspan class=\"grp\">\u003cbutton id=\"sBack\" title=\"back to the start (←)\">⏮\u003c/button>\u003cbutton id=\"sFwd\" title=\"every pair takes one step (→)\">step\u003c/button>\u003cbutton id=\"sPlay\" title=\"play (space)\">▶\u003c/button>\u003c/span>\n    \u003c/div>\n    \u003cdiv class=\"stage\">\u003ccanvas id=\"gl\">\u003c/canvas>\u003ccanvas id=\"ov\">\u003c/canvas>\u003c/div>\n  \u003c/section>\n  \u003cdiv class=\"divider\" id=\"dv\">\u003c/div>\n  \u003caside class=\"side\">\n    \u003csection class=\"win\">\u003cdiv class=\"wbar\">\u003cspan class=\"wt\">Division steps\u003c/span>\u003c/div>\u003cdiv class=\"wbody\" id=\"steps\">\u003c/div>\u003c/section>\n  \u003c/aside>\n\u003c/main>\n\u003cscript>\n'use strict';\nwindow.onerror = (m, s, l) => { document.getElementById('err').textContent = 'error: ' + m + ' (line ' + l + ')'; };\nconst $ = s => document.querySelector(s);\nconst clamp = (x, a, b) => Math.max(a, Math.min(b, x));\nconst lerp = (a, b, t) => a + (b - a) * t;\nconst PHI = (1 + Math.sqrt(5)) / 2;\nconst ROLE = { p: '#c0392b', g: '#6a2c91', b: '#2f5fb3', r: '#2e8b3e' };   // n = q·a + r, as in the other views\nconst NMAX = 1000;\nconst F = [0, 1]; while (F.length \u003c 40) F.push(F[F.length - 1] + F[F.length - 2]);   // F[1] = F[2] = 1\n\n/* ---------- the landscape: S(n, a) for 1 \u003c= a \u003c n \u003c= N, filled by S(n, a) = 1 + S(a, n mod a) ---------- */\nlet N = 144, SS = null, Hmax = 1;\nconst S = (n, a) => a === 0 ? 0 : SS[n * (N + 1) + a];\nfunction buildTable() {\n  SS = new Uint8Array((N + 1) * (N + 1)); Hmax = 1;\n  for (let n = 1; n \u003c= N; n++) for (let a = 1; a \u003c n; a++) {\n    const h = 1 + S(a, n % a); SS[n * (N + 1) + a] = h; if (h > Hmax) Hmax = h;\n  }\n}\nfunction chainOf(n, a) { const out = [[n, a]]; while (a > 0) { const r = n % a; n = a; a = r; out.push([n, a]); } return out; }\n\n/* ---------- colour by height ---------- */\nconst STOPS = [[47, 95, 208], [21, 152, 166], [127, 182, 54], [235, 154, 37], [210, 63, 110]];\nfunction gradient(t) {\n  t = clamp(t, 0, 1) * (STOPS.length - 1);\n  const k = Math.min(STOPS.length - 2, Math.floor(t)), u = t - k;\n  return STOPS[k].map((v, j) => lerp(v, STOPS[k + 1][j], u));\n}\nconst colorH = h => gradient(Hmax > 1 ? (h - 1) / (Hmax - 1) : 0);\n\n/* ---------- state ---------- */\nconst st = { k: 0, rays: false, row: false, sel: null, hov: null, hovStep: null };\nconst DEF = { side: { th: -0.07, el: 0.16 }, end: { th: Math.PI / 2 + 0.07, el: 0.16 }, top: { th: 0, el: Math.PI / 2 - 0.0005 }, '3d': { th: -0.6, el: 0.62 } };\nlet cam = { ...DEF.side, zoom: 1, px: 0, py: 0 }, view = 'side';\nconst dzOf = () => 0.4 * N / Hmax;                      // world height of one step\nconst hwOf = () => N > 90 ? 0.5 : 0.42;                 // half width of a column; no gaps once columns are thin\n\n/* ---------- WebGL: one cube, drawn once per column ---------- */\nconst glc = $('#gl'), gl = glc.getContext('webgl2', { antialias: true });\nif (!gl) throw new Error('this view needs WebGL2');\nconst VS = `#version 300 es\nin vec3 pos; in vec3 nrm; in vec4 i0; in vec4 i1; in vec3 i2;\nuniform vec2 ctr, sc, off; uniform float th, el, dmin, dmax;\nout vec3 lp; out vec3 col; flat out vec3 vn; flat out float mark; flat out vec3 hb;\nvoid main() {\n  float z0 = i1.x, z1 = i1.y;\n  vec3 w = vec3(i0.x + pos.x * i0.z, i0.y + pos.y * i0.w, mix(z0, z1, pos.z));\n  float X = w.x - ctr.x, Y = w.y - ctr.y;\n  float u = X * cos(th) - Y * sin(th), v = X * sin(th) + Y * cos(th);\n  float ys = v * sin(el) + w.z * cos(el), d = v * cos(el) - w.z * sin(el);\n  gl_Position = vec4(u * sc.x + off.x, ys * sc.y + off.y, (d - dmin) / (dmax - dmin) * 1.8 - 0.9, 1.0);\n  lp = vec3(pos.x * i0.z, pos.y * i0.w, mix(z0, z1, pos.z) - z0); col = i2; vn = nrm; mark = i1.z;\n  hb = vec3(i0.z, i0.w, z1 - z0);\n}`;\nconst FS = `#version 300 es\nprecision highp float;\nin vec3 lp; in vec3 col; flat in vec3 vn; flat in float mark; flat in vec3 hb;\nuniform float edges, alpha; out vec4 o;\nfloat ed(float c, float lo, float hi) { return min(c - lo, hi - c) / max(fwidth(c), 1e-5); }\nvoid main() {\n  float sh = abs(vn.z) > 0.5 ? 1.0 : abs(vn.x) > 0.5 ? 0.8 : 0.66;\n  float e;\n  if (abs(vn.z) > 0.5) e = min(ed(lp.x, -hb.x, hb.x), ed(lp.y, -hb.y, hb.y));\n  else if (abs(vn.x) > 0.5) e = min(ed(lp.y, -hb.y, hb.y), ed(lp.z, 0.0, hb.z));\n  else e = min(ed(lp.x, -hb.x, hb.x), ed(lp.z, 0.0, hb.z));\n  vec3 c = col * sh;\n  if (mark > 1.5) {                       // 2: on the chosen chain (indigo rim), 3: same height in the row (gold rim)\n    vec3 rim = mark > 2.5 ? vec3(0.79, 0.54, 0.07) : vec3(0.11, 0.1, 0.32);\n    c = mix(rim, c, smoothstep(1.6, 3.2, e));\n  } else if (edges > 0.5) c = mix(c * 0.62, c, smoothstep(0.4, 1.3, e));\n  o = vec4(c, alpha);\n}`;\nfunction shader(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }\nconst prog = gl.createProgram();\ngl.attachShader(prog, shader(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);\nif (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));\ngl.useProgram(prog);\nconst U = {}; for (const k of ['ctr', 'sc', 'off', 'th', 'el', 'dmin', 'dmax', 'edges', 'alpha']) U[k] = gl.getUniformLocation(prog, k);\n// cube: x, y in [-1, 1] (scaled by the half widths), z in [0, 1] (z0 to z1); five faces, no bottom\nconst cube = [];\nconst quad = (a, b, c, d, n) => { for (const p of [a, b, c, a, c, d]) cube.push(...p, ...n); };\nquad([-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1], [0, 0, 1]);\nquad([1, -1, 0], [1, 1, 0], [1, 1, 1], [1, -1, 1], [1, 0, 0]);\nquad([-1, -1, 0], [-1, 1, 0], [-1, 1, 1], [-1, -1, 1], [-1, 0, 0]);\nquad([-1, 1, 0], [1, 1, 0], [1, 1, 1], [-1, 1, 1], [0, 1, 0]);\nquad([-1, -1, 0], [1, -1, 0], [1, -1, 1], [-1, -1, 1], [0, -1, 0]);\nconst vao = gl.createVertexArray(); gl.bindVertexArray(vao);\nconst cbuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, cbuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(cube), gl.STATIC_DRAW);\nconst at = k => gl.getAttribLocation(prog, k);\ngl.enableVertexAttribArray(at('pos')); gl.vertexAttribPointer(at('pos'), 3, gl.FLOAT, false, 24, 0);\ngl.enableVertexAttribArray(at('nrm')); gl.vertexAttribPointer(at('nrm'), 3, gl.FLOAT, false, 24, 12);\nconst ibuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, ibuf);\nconst STRIDE = 11;   // x, y, hx, hy | z0, z1, mark | r, g, b (+1 spare)\nfor (const [k, n, o] of [['i0', 4, 0], ['i1', 3, 4], ['i2', 3, 7]]) {\n  gl.enableVertexAttribArray(at(k)); gl.vertexAttribPointer(at(k), n, gl.FLOAT, false, STRIDE * 4, o * 4); gl.vertexAttribDivisor(at(k), 1);\n}\nlet inst = new Float32Array(STRIDE * 1024), count = 0;\nfunction push(x, y, hx, hy, z0, z1, mark, c) {\n  if ((count + 1) * STRIDE > inst.length) { const b = new Float32Array(inst.length * 2); b.set(inst); inst = b; }\n  const o = count * STRIDE;\n  inst[o] = x; inst[o + 1] = y; inst[o + 2] = hx; inst[o + 3] = hy; inst[o + 4] = z0; inst[o + 5] = z1; inst[o + 6] = mark;\n  inst[o + 7] = c[0] / 255; inst[o + 8] = c[1] / 255; inst[o + 9] = c[2] / 255; count++;\n}\n\n/* ---------- projection (shared by GL, the overlay and picking) ---------- */\nlet W = 0, H = 0, P = null;\nfunction setProjection() {\n  const c = cam, cx = (N + 1) / 2, cy = N / 2, top = (Hmax + 0.6) * dzOf();\n  const ct = Math.cos(c.th), s_ = Math.sin(c.th), ce = Math.cos(c.el), se = Math.sin(c.el);\n  const proj = (X, Y, Z) => { X -= cx; Y -= cy; const u = X * ct - Y * s_, v = X * s_ + Y * ct; return [u, v * se + Z * ce, v * ce - Z * se]; };\n  let mnx = 1e9, mxx = -1e9, mny = 1e9, mxy = -1e9, dmn = 1e9, dmx = -1e9;\n  for (const X of [0, N + 1]) for (const Y of [0, N]) for (const Z of [0, top]) {\n    const [u, y, d] = proj(X, Y, Z); mnx = Math.min(mnx, u); mxx = Math.max(mxx, u); mny = Math.min(mny, y); mxy = Math.max(mxy, y); dmn = Math.min(dmn, d); dmx = Math.max(dmx, d);\n  }\n  const m = 46, s = Math.min((W - 2 * m) / Math.max(1e-6, mxx - mnx), (H - 2 * m) / Math.max(1e-6, mxy - mny)) * c.zoom;\n  const ox = W / 2 - s * (mnx + mxx) / 2 + c.px, oy = H / 2 + s * (mny + mxy) / 2 + c.py;\n  P = { cx, cy, s, ox, oy, ct, st: s_, ce, se, dmn: dmn - 2, dmx: dmx + 2, top,\n    pt(X, Y, Z) { const [u, y] = proj(X, Y, Z); return [ox + s * u, oy - s * y]; } };\n}\n\n/* ---------- the step: every pair (n, a) moves to (a, n mod a) and loses one unit ---------- */\nconst SP = { k: 0, t: 1, playing: false, n: null, a: null, pn: null, pa: null };\nfunction stepReset() { SP.k = 0; SP.t = 1; SP.n = SP.a = SP.pn = SP.pa = null; }\nfunction stepOnce() {\n  if (!SP.n) {                                  // every pair 1 \u003c= a \u003c n \u003c= N, as flat arrays\n    const m = N * (N - 1) / 2; SP.n = new Int32Array(m); SP.a = new Int32Array(m); let i = 0;\n    for (let n = 2; n \u003c= N; n++) for (let a = 1; a \u003c n; a++) { SP.n[i] = n; SP.a[i] = a; i++; }\n  }\n  SP.pn = SP.n.slice(); SP.pa = SP.a.slice();\n  let alive = 0;\n  for (let i = 0; i \u003c SP.n.length; i++) if (SP.a[i] > 0) { const n = SP.n[i], a = SP.a[i]; SP.n[i] = a; SP.a[i] = n % a; if (SP.a[i]) alive++; }\n  SP.k++; SP.t = 0; return alive;\n}\nconst anyAlive = () => !SP.n || SP.a.some(v => v > 0);\n\n/* ---------- the scene ---------- */\nfunction selChain() { const f = st.sel || st.hov; return f ? chainOf(f[0], f[1]) : null; }\nfunction scene() {\n  count = 0;\n  const dz = dzOf(), hw = hwOf(), PALE = [236, 236, 244], flat = 0.06 * dz;\n  push((N + 1) / 2, N / 2, (N + 1) / 2, N / 2 + 0.5, -0.02 * dz, 0, 0, [246, 246, 250]);   // floor\n  const ch = selChain(), onCh = new Map();\n  if (ch) ch.forEach((p, i) => { if (p[1] > 0) onCh.set(p[0] * 4096 + p[1], i); });\n  if (SP.k > 0 || SP.t \u003c 1) {\n    const t = SP.t, e = t * t * (3 - 2 * t);\n    const fol = st.sel ? SP.n && st.sel : null;\n    if (t >= 1) {                              // blocks that landed on the same cell are identical: draw each cell once\n      const seen = new Set();\n      for (let i = 0; i \u003c SP.n.length; i++) {\n        const n = SP.n[i], a = SP.a[i]; if (!a) continue;\n        const key = n * 4096 + a; if (seen.has(key)) continue; seen.add(key);\n        const h = S(n, a); push(n, a, hw, hw, 0, h * dz, onCh.has(key) ? 2 : 0, colorH(h));\n      }\n    } else {\n      for (let i = 0; i \u003c SP.n.length; i++) {\n        if (!SP.pa[i]) continue;\n        const h0 = S(SP.pn[i], SP.pa[i]), h = lerp(h0, h0 - 1, e), hop = Math.sin(Math.PI * e) * dz * 1.2;\n        const done = SP.a[i] === 0, k = done ? 1 - e : 1;\n        push(lerp(SP.pn[i], SP.n[i], e), lerp(SP.pa[i], Math.max(SP.a[i], 0.5), e), hw * k, hw * k, hop, hop + Math.max(0.02, h * dz),\n          onCh.has(SP.pn[i] * 4096 + SP.pa[i]) ? 2 : 0, colorH(Math.max(1, Math.round(h0 - (t > 0.5 ? 1 : 0)))));\n      }\n    }\n    return;\n  }\n  const rowA = st.row && st.sel ? st.sel[1] : 0, rowR = rowA ? st.sel[0] % rowA : 0;\n  for (let n = 2; n \u003c= N; n++) for (let a = 1; a \u003c n; a++) {\n    const h = S(n, a), key = n * 4096 + a;\n    const down = (st.k > 0 && h \u003c st.k) || (rowA && a !== rowA);\n    if (down) { push(n, a, hw, hw, 0, flat, 0, PALE); continue; }\n    let mark = 0;\n    if (onCh.has(key)) mark = 2;\n    else if (rowA && n % rowA === rowR) mark = 3;\n    if (st.hovStep != null && ch && ch[st.hovStep] && ch[st.hovStep][0] === n && ch[st.hovStep][1] === a) mark = 3;\n    push(n, a, hw, hw, 0, h * dz, mark, colorH(h));\n  }\n  if (st.k > 0) {                               // the walls a = F(k+1) and n = F(k+2), behind which every tall column lives\n    const fa = F[st.k + 1], fn = F[st.k + 2], zw = (Hmax + 0.4) * dz;\n    WALLS = [];\n    if (fa \u003c N) WALLS.push([(fa + 1 + N) / 2, fa - 0.5, (N - fa) / 2 + 0.5, 0.02, zw]);\n    if (fn \u003c= N) WALLS.push([fn - 0.5, fn / 2, 0.02, fn / 2, zw]);\n  } else WALLS = [];\n}\nlet WALLS = [];\n\n/* ---------- drawing ---------- */\nconst ov = $('#ov'); let ox2;\nfunction size() {\n  const r = glc.getBoundingClientRect(), d = window.devicePixelRatio || 1;\n  W = r.width; H = r.height;\n  for (const c of [glc, ov]) { const w = Math.max(1, Math.round(W * d)), h = Math.max(1, Math.round(H * d)); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } }\n  ox2 = ov.getContext('2d'); ox2.setTransform(d, 0, 0, d, 0, 0);\n}\nlet dirty = true, sceneDirty = true;\nfunction draw() {\n  size(); setProjection();\n  if (sceneDirty) { scene(); sceneDirty = false; gl.bindBuffer(gl.ARRAY_BUFFER, ibuf); gl.bufferData(gl.ARRAY_BUFFER, inst.subarray(0, count * STRIDE), gl.DYNAMIC_DRAW); }\n  gl.viewport(0, 0, glc.width, glc.height);\n  gl.clearColor(1, 1, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);\n  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.depthMask(true);\n  gl.uniform2f(U.ctr, P.cx, P.cy); gl.uniform2f(U.sc, 2 * P.s / W, 2 * P.s / H); gl.uniform2f(U.off, 2 * P.ox / W - 1, 1 - 2 * P.oy / H);\n  gl.uniform1f(U.th, cam.th); gl.uniform1f(U.el, cam.el); gl.uniform1f(U.dmin, P.dmn); gl.uniform1f(U.dmax, P.dmx);\n  gl.uniform1f(U.edges, P.s * hwOf() * 2 > 5 ? 1 : 0); gl.uniform1f(U.alpha, 1);\n  gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, ibuf);\n  gl.drawArraysInstanced(gl.TRIANGLES, 0, 30, count);\n  if (WALLS.length && SP.k === 0 && SP.t >= 1) {       // translucent gold walls, after the columns, without writing depth\n    const save = inst.slice(0, count * STRIDE), c0 = count; count = 0;\n    for (const [x, y, hx, hy, z] of WALLS) push(x, y, hx, hy, 0, z, 0, [201, 138, 18]);\n    gl.bufferData(gl.ARRAY_BUFFER, inst.subarray(0, count * STRIDE), gl.DYNAMIC_DRAW);\n    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);\n    gl.uniform1f(U.edges, 0); gl.uniform1f(U.alpha, 0.2);\n    gl.drawArraysInstanced(gl.TRIANGLES, 0, 30, count);\n    inst.set(save); count = c0; gl.bufferData(gl.ARRAY_BUFFER, inst.subarray(0, count * STRIDE), gl.DYNAMIC_DRAW);\n    gl.depthMask(true); gl.disable(gl.BLEND);\n  }\n  overlay();\n}\n\n/* ---------- overlay: axes, chain arcs, rays ---------- */\nconst FONT = s => `${s}px \"Computer Modern Serif\", Georgia, serif`;\nfunction labelsAlong(list, minGap) {          // drop labels that would crowd the one before them\n  let last = null;\n  for (const L of list) {\n    const [x, y] = P.pt(L.X, L.Y, L.Z || 0);\n    if (last && Math.hypot(x - last[0], y - last[1]) \u003c minGap) continue;\n    ox2.font = L.font || FONT(13); ox2.fillStyle = L.color || '#55546E'; ox2.fillText(L.t, x, y); last = [x, y];\n  }\n}\nfunction overlay() {\n  const c = ox2; c.clearRect(0, 0, W, H); c.textAlign = 'center'; c.textBaseline = 'middle';\n  const dz = dzOf(), stepT = N > 400 ? 100 : N > 150 ? 50 : N > 60 ? 20 : 10;\n  // n along the front edge, a along the right edge, steps up the back-left post\n  const nT = []; for (let n = stepT; n \u003c= N; n += stepT) nT.push({ X: n, Y: -1.6 * Math.max(1, N / 60), t: n });\n  const aT = []; for (let a = stepT; a \u003c N; a += stepT) aT.push({ X: N + 1.6 * Math.max(1, N / 60), Y: a, t: a });\n  labelsAlong(nT, 26); labelsAlong(aT, 26);\n  const fibN = [], fibA = [];\n  for (let k = 3; F[k] \u003c= N; k++) { fibN.push({ X: F[k], Y: -3.4 * Math.max(1, N / 60), t: F[k], color: '#C98A12' }); fibA.push({ X: N + 3.4 * Math.max(1, N / 60), Y: F[k], t: F[k], color: '#C98A12' }); }\n  labelsAlong(fibN.reverse(), 18); labelsAlong(fibA.reverse(), 18);\n  labelsAlong([{ X: N / 2, Y: -5.6 * Math.max(1, N / 60), t: 'n', font: 'italic ' + FONT(17), color: '#1C1B2E' }], 0);\n  labelsAlong([{ X: N + 5.6 * Math.max(1, N / 60), Y: N / 2, t: 'a', font: 'italic ' + FONT(17), color: '#1C1B2E' }], 0);\n  // steps: a post at the back left corner with a tick per step\n  const p0 = P.pt(0.5, 0, 0), p1 = P.pt(0.5, 0, Hmax * dz);\n  if (Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) > 30) {\n    c.strokeStyle = '#A9A7C9'; c.lineWidth = 1; c.beginPath(); c.moveTo(...p0); c.lineTo(...p1); c.stroke();\n    const tk = []; for (let h = 1; h \u003c= Hmax; h++) tk.push({ X: 0.5 - 1.4 * Math.max(1, N / 60), Y: 0, Z: h * dz, t: h, color: '#55546E', font: FONT(12) });\n    labelsAlong(tk, 13);\n    labelsAlong([{ X: 0.5 - 1.4 * Math.max(1, N / 60), Y: 0, Z: (Hmax + 0.9) * dz, t: 'steps', font: 'italic ' + FONT(14) }], 0);\n  }\n  if (st.k > 0 && SP.k === 0) {\n    const fa = F[st.k + 1], fn = F[st.k + 2], zl = (Hmax + 0.75) * dz;\n    if (fa \u003c N) labelsAlong([{ X: (fa + N) / 2, Y: fa, Z: zl, t: `a = ${fa}`, color: '#C98A12', font: FONT(14) }], 0);\n    if (fn \u003c= N) labelsAlong([{ X: fn, Y: fn / 2, Z: zl, t: `n = ${fn}`, color: '#C98A12', font: FONT(14) }], 0);\n  }\n  if (st.rays && SP.k === 0) {                   // the profile of the landscape along a = c n (on the floor once N is large)\n    for (const [cc, name, gold] of [[1 / PHI, '1/φ', true], [1 / PHI / PHI, '1/φ²', true], [1 / 2, '1/2', false], [1 / 3, '1/3', false]]) {\n      c.strokeStyle = gold ? 'rgba(201,138,18,0.95)' : 'rgba(59,57,123,0.75)'; c.lineWidth = gold ? 2.2 : 1.6;\n      c.setLineDash(gold ? [] : [5, 4]); c.beginPath(); let first = true;\n      for (let n = 2; n \u003c= N; n++) { const a = Math.round(cc * n); if (a \u003c 1 || a >= n) continue; const q = P.pt(n, a, N > 200 ? 0 : S(n, a) * dz + 0.02); first ? c.moveTo(...q) : c.lineTo(...q); first = false; }\n      c.stroke(); c.setLineDash([]);\n      const e = P.pt(N + 1, cc * (N + 1), 0); c.font = FONT(14); c.fillStyle = gold ? '#C98A12' : '#3B397B'; c.fillText(name, e[0] + 14, e[1]);\n    }\n  }\n  const ch = selChain();\n  if (ch && SP.k === 0 && SP.t >= 1) {          // the chain: (n, a) to (a, n mod a), one unit lower each time\n    c.strokeStyle = 'rgba(28,27,46,0.9)'; c.lineWidth = 2; c.fillStyle = 'rgba(28,27,46,0.9)';\n    for (let i = 0; i + 1 \u003c ch.length && ch[i + 1][1] > 0; i++) {\n      const [n0, a0] = ch[i], [n1, a1] = ch[i + 1], z0 = S(n0, a0) * dz, z1 = S(n1, a1) * dz, lift = dz * 1.2 + 0.08 * Math.hypot(n1 - n0, a1 - a0);\n      const pts = []; for (let j = 0; j \u003c= 24; j++) { const t = j / 24; pts.push(P.pt(lerp(n0, n1, t), lerp(a0, a1, t), lerp(z0, z1, t) + lift * 4 * t * (1 - t))); }\n      c.beginPath(); pts.forEach((p, j) => j ? c.lineTo(...p) : c.moveTo(...p)); c.stroke();\n      const p = pts[24], q = pts[22], ang = Math.atan2(p[1] - q[1], p[0] - q[0]);\n      c.beginPath(); c.moveTo(...p); c.lineTo(p[0] - 8 * Math.cos(ang - 0.4), p[1] - 8 * Math.sin(ang - 0.4)); c.lineTo(p[0] - 8 * Math.cos(ang + 0.4), p[1] - 8 * Math.sin(ang + 0.4)); c.fill();\n    }\n  }\n}\n\n/* ---------- picking: march the view ray from the front until it is inside a column ---------- */\nfunction pick(mx, my) {\n  if (SP.k > 0 || SP.t \u003c 1) return null;\n  const u = (mx - P.ox) / P.s, ys = (P.oy - my) / P.s, dz = dzOf(), hw = hwOf();\n  const stepD = 0.2;\n  for (let d = P.dmn; d \u003c= P.dmx; d += stepD) {\n    const v = ys * P.se + d * P.ce, Z = ys * P.ce - d * P.se;\n    if (Z \u003c -0.01) break;\n    const X = u * P.ct + v * P.st + P.cx, Y = -u * P.st + v * P.ct + P.cy;\n    const n = Math.round(X), a = Math.round(Y);\n    if (n \u003c 2 || n > N || a \u003c 1 || a >= n || Math.abs(X - n) > hw || Math.abs(Y - a) > hw) continue;\n    const h = S(n, a), down = (st.k > 0 && h \u003c st.k) || (st.row && st.sel && a !== st.sel[1]);\n    if (Z \u003c= (down ? 0.06 * dz : h * dz)) return [n, a];\n  }\n  return null;\n}\n\n/* ---------- the side panel: the division steps of the chosen pair ---------- */\nfunction panel() {\n  const f = st.sel || st.hov, el = $('#steps');\n  if (!f) { el.innerHTML = '\u003cdiv class=\"head\">Click a column.\u003c/div>'; return; }\n  const sp = (c, s) => `\u003cspan style=\"color:${ROLE[c]}\">${s}\u003c/span>`;\n  const ch = chainOf(f[0], f[1]); let h = '';\n  for (let i = 0; i + 1 \u003c ch.length; i++) {\n    const [n, a] = ch[i], q = Math.floor(n / a), r = n % a;\n    h += `\u003cdiv class=\"step${st.hovStep === i ? ' on' : ''}\" data-i=\"${i}\">${sp('p', n)} = ${sp('g', q)}·${sp('b', a)} + ${sp('r', r)}\u003c/div>`;\n  }\n  h += `\u003cdiv class=\"head\" style=\"margin-top:8px\">${ch.length - 1} steps.\u003c/div>`;\n  el.innerHTML = h;\n  el.querySelectorAll('.step').forEach(s => {\n    s.onmouseenter = () => { st.hovStep = +s.dataset.i; sceneDirty = dirty = true; panel(); };\n    s.onmouseleave = () => { st.hovStep = null; sceneDirty = dirty = true; panel(); };\n  });\n}\n\n/* ---------- controls ---------- */\nfunction setN(v) {\n  N = clamp(v | 0, 3, NMAX); $('#inN').value = N; buildTable(); stepReset();\n  if (st.sel && st.sel[0] > N) st.sel = null;\n  $('#kR').max = Hmax; st.k = Math.min(st.k, Hmax); $('#kR').value = st.k; $('#kV').textContent = st.k ? st.k : 'all';\n  sceneDirty = dirty = true; panel();\n}\n$('#inN').addEventListener('change', () => { const v = parseInt($('#inN').value, 10); setN(Number.isFinite(v) ? v : 144); });\n$('#kR').addEventListener('input', () => { st.k = +$('#kR').value; $('#kV').textContent = st.k ? st.k : 'all'; sceneDirty = dirty = true; });\n$('#rays').addEventListener('change', e => { st.rays = e.target.checked; dirty = true; });\n$('#row').addEventListener('change', e => { st.row = e.target.checked; sceneDirty = dirty = true; });\nfunction setView(v) { view = v; Object.assign(cam, DEF[v], { zoom: 1, px: 0, py: 0 }); document.querySelectorAll('#views button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); dirty = true; }\ndocument.querySelectorAll('#views button').forEach(b => b.onclick = () => setView(b.dataset.v));\n$('#sBack').onclick = () => { SP.playing = false; stepReset(); sceneDirty = dirty = true; chrome(); };\n$('#sFwd').onclick = () => { if (SP.t \u003c 1) SP.t = 1; else if (anyAlive()) stepOnce(); sceneDirty = dirty = true; chrome(); };\n$('#sPlay').onclick = () => { SP.playing = !SP.playing; if (SP.playing && !anyAlive()) stepReset(); chrome(); };\nfunction chrome() { $('#sPlay').textContent = SP.playing ? '❚❚' : '▶'; $('#sBack').disabled = SP.k === 0; }\n\nlet drag = null;\nglc.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, moved: false, pan: e.shiftKey || e.button === 2 }; glc.setPointerCapture(e.pointerId); glc.style.cursor = 'grabbing'; });\nglc.addEventListener('pointermove', e => {\n  if (drag) {\n    const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 2) drag.moved = true;\n    if (drag.pan) { cam.px += dx; cam.py += dy; } else { cam.th -= dx * 0.008; cam.el = clamp(cam.el + dy * 0.006, 0.0, Math.PI / 2 - 0.0005); }\n    drag.x = e.clientX; drag.y = e.clientY; if (drag.moved) document.querySelectorAll('#views button').forEach(b => b.classList.remove('on'));\n    dirty = true; return;\n  }\n  if (st.sel) return;\n  const r = glc.getBoundingClientRect(), id = pick(e.clientX - r.left, e.clientY - r.top);\n  if (String(id) !== String(st.hov)) { st.hov = id; sceneDirty = dirty = true; panel(); }\n});\nglc.addEventListener('pointerup', e => {\n  if (drag && !drag.moved) {\n    const r = glc.getBoundingClientRect(), id = pick(e.clientX - r.left, e.clientY - r.top);\n    st.sel = id && String(id) !== String(st.sel) ? id : null; st.hov = null; st.hovStep = null; sceneDirty = dirty = true; panel();\n  }\n  drag = null; glc.style.cursor = 'grab';\n});\nglc.addEventListener('pointerleave', () => { if (st.hov) { st.hov = null; sceneDirty = dirty = true; panel(); } });\nglc.addEventListener('contextmenu', e => e.preventDefault());\nglc.addEventListener('wheel', e => {\n  e.preventDefault();\n  const r = glc.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top, f = Math.exp(-e.deltaY * 0.0015);\n  const z = clamp(cam.zoom * f, 0.3, 30), k = z / cam.zoom;   // zoom about the mouse\n  cam.px = mx - W / 2 - (mx - W / 2 - cam.px) * k; cam.py = my - H / 2 - (my - H / 2 - cam.py) * k; cam.zoom = z; dirty = true;\n}, { passive: false });\nglc.addEventListener('dblclick', () => setView(view));\nwindow.addEventListener('resize', () => { dirty = true; });\nwindow.addEventListener('keydown', e => {\n  if (e.target.tagName === 'INPUT') return;\n  if (e.key === 'ArrowRight') $('#sFwd').click();\n  if (e.key === 'ArrowLeft') $('#sBack').click();\n  if (e.key === ' ') { e.preventDefault(); $('#sPlay').click(); }\n});\n{ // the divider resizes the side panel\n  const dv = $('#dv'), desk = $('#desk'); let on = false;\n  dv.addEventListener('pointerdown', e => { on = true; dv.setPointerCapture(e.pointerId); dv.classList.add('dragging'); });\n  dv.addEventListener('pointermove', e => { if (!on) return; desk.style.setProperty('--sw', clamp(desk.getBoundingClientRect().right - 15 - e.clientX, 200, 600) + 'px'); dirty = true; });\n  dv.addEventListener('pointerup', () => { on = false; dv.classList.remove('dragging'); });\n}\n\nlet last = 0, FREEZE = false;\nconst ANIM = 0.9;\nfunction tick(now) {\n  const dt = Math.min(0.1, (now - (last || now)) / 1000); last = now;\n  if (!FREEZE) {\n    if (SP.t \u003c 1) { SP.t = Math.min(1, SP.t + dt / ANIM); sceneDirty = dirty = true; }\n    else if (SP.playing) { if (anyAlive()) stepOnce(); else SP.playing = false; sceneDirty = dirty = true; chrome(); }\n  }\n  if (dirty) { dirty = false; draw(); }\n  requestAnimationFrame(tick);\n}\n\n// links and tests: #N=144&k=5&sel=144,89&view=3d&rays=1&row=1&step=2&t=0.5&freeze=1\n{\n  const q = {}; for (const p of location.hash.replace(/^#/, '').split('&')) { const [k, v] = p.split('='); if (k) q[k] = v ?? '1'; }\n  setN(q.N ? +q.N : 144);\n  if (q.k) { st.k = Math.min(+q.k, Hmax); $('#kR').value = st.k; $('#kV').textContent = st.k || 'all'; }\n  if (q.rays) { st.rays = true; $('#rays').checked = true; }\n  if (q.row) { st.row = true; $('#row').checked = true; }\n  if (q.sel) st.sel = q.sel.split(',').map(Number);\n  setView(DEF[q.view] ? q.view : 'side');\n  if (q.step) { for (let i = 0; i \u003c +q.step; i++) stepOnce(); SP.t = q.t ? +q.t : 1; }\n  if (q.freeze) FREEZE = true;\n  panel(); chrome(); sceneDirty = dirty = true;\n}\nrequestAnimationFrame(tick);\n\u003c/script>\n\u003c/body>\n\u003c/html>\n";</script>
+<!-- HEIGHTS:END -->
+<script>
+const $ = id => document.getElementById(id);
+const ROLE = { p: "#c0392b", g: "#6a2c91", b: "#2f5fb3", r: "#2e8b3e" }; // n = q·a + r: dividend red, quotient purple, divisor blue, remainder green
+const BASE = "#55546E", INDIGO = "#3B397B";
+// display settings (the ⚙ panel), remembered in this browser
+const VIS = { pt: 1, txt: 1, ln: 1, eq: 1, ti: 1, grid: false };
+try { Object.assign(VIS, JSON.parse(localStorage.getItem("euclid-vis") || "{}")); } catch {}
+const FIXED_MAX = 5000n, K = 40; // K: window area in units of n, so about 2.4·K dots on screen in zoom mode
+
+let sel = null, gh = null, mode = "fixed", n, a, rows, V, Vf, L, hov = null, z = 0, W, H, T, cam;
+
+// ---------- numbers ----------
+function parseBig(s) {
+  s = String(s).replace(/[\s,_]/g, "").replace(/−/g, "-");
+  if (!/^[0-9+\-*/^()]+$/.test(s)) return null;
+  try {
+    const v = Function(`"use strict"; return (${s.replace(/\^/g, "**").replace(/\d+/g, m => m + "n")});`)();
+    return typeof v === "bigint" ? v : null;
+  } catch { return null; }
+}
+const abs = x => (x < 0n ? -x : x);
+const mod = (x, m) => ((x % m) + m) % m;
+function log10Big(x) {
+  const s = abs(x).toString();
+  return s.length <= 15 ? Math.log10(Number(s)) : Math.log10(Number(s.slice(0, 15))) + s.length - 15;
+}
+// exact integers; on the canvas, long ones shorten to their first and last digits
+const fmtE = x => (x < 0n ? "−" : "") + abs(x).toString();
+function fmt(x) {
+  const s = abs(x).toString(), sg = x < 0n ? "−" : "";
+  return s.length <= 12 ? sg + s : `${sg}${s.slice(0, 4)}…${s.slice(-3)}`;
+}
+const vec = v => `(${fmt(v[0])}, ${fmt(v[1])})`;
+const vecE = v => `(${fmtE(v[0])}, ${fmtE(v[1])})`;
+const fmtF = x => { const e = Math.floor(Math.log10(Math.abs(x) || 1)); return Math.abs(x) < 1e6 ? Math.round(x).toString() : `${(x / 10 ** e).toFixed(1)}e${e}`; };
+
+function build() {
+  $("err").textContent = "";
+  const nn = parseBig($("n").value), aa = parseBig($("a").value);
+  if (nn === null || nn < 2n) { $("err").textContent = "n must be a whole number ≥ 2"; return false; }
+  if (aa === null) { $("err").textContent = "a must be a whole number"; return false; }
+  if (log10Big(nn) > 300) { $("err").textContent = "n is limited to about 10^300 here"; return false; }
+  if (mode === "graph" && nn > FIXED_MAX) { $("err").textContent = "the graph is limited to n ≤ 5000"; return false; }
+  if (mode === "fixed" && nn > FIXED_MAX) setMode("zoom", false);
+  n = nn; a = mod(aa, n);
+  if (a === 0n) { $("err").textContent = "a ≡ 0 (mod n)"; return false; }
+  // forward extended Euclid; each row's vector is (t, r)
+  rows = [{ r: n, t: 0n }, { r: a, t: 1n }];
+  while (rows.at(-1).r !== 0n) {
+    const [o, c] = rows.slice(-2), q = o.r / c.r;
+    rows.push({ q, r: o.r - q * c.r, t: o.t - q * c.t });
+  }
+  V = rows.map(w => [w.t, w.r]);
+  Vf = V.map(([t, r]) => [Number(t), Number(r)]);
+  L = log10Big(n);
+  hov = sel = null;
+  panel();
+  return true;
+}
+
+// ---------- the screen transform: X = ox + sx·x, Y = oy − sy·y ----------
+function fit() {
+  if (mode === "graph") { cam = { cx: Number(n) / 2, cy: Number(n) / 2, k: Math.min((W - 110) / Number(n), (H - 80) / Number(n)) }; return; }
+  cam = { cx: 0, cy: Number(n) / 2, k: Math.min(W / (2.25 * Number(n)), H / (1.2 * Number(n))) }; }
+// zoom: log of the window height runs from n·1.15 down to K/1.15; the width is K·n / height
+function windowSize() {
+  const lh = (1 - z) * (L + Math.log10(1.15)) + z * Math.log10(K / 1.15);
+  return { lw: L + Math.log10(K) - lh, lh };
+}
+function setT() {
+  if (mode !== "zoom") { T = { sx: cam.k, sy: cam.k, ox: W / 2 - cam.cx * cam.k, oy: H / 2 + cam.cy * cam.k }; return; }
+  const { lw, lh } = windowSize(), Wx = 10 ** lw, Hy = 10 ** lh;
+  const sy = (H - 24) / (1.2 * Hy);
+  T = { sx: (W / 2 - 12) / Wx, sy, ox: W / 2, oy: 12 + 1.05 * Hy * sy, Wx, Hy };
+}
+const X = x => T.ox + T.sx * x, Y = y => T.oy - T.sy * y;
+const S = v => [X(v[0]), Y(v[1])];
+
+// Liang–Barsky: clip segment p→q to the rectangle; null if outside
+function clip(p, q, x0 = -40, y0 = -40, x1 = W + 40, y1 = H + 40) {
+  let t0 = 0, t1 = 1; const dx = q[0] - p[0], dy = q[1] - p[1];
+  for (const [pp, qq] of [[-dx, p[0] - x0], [dx, x1 - p[0]], [-dy, p[1] - y0], [dy, y1 - p[1]]]) {
+    if (pp === 0) { if (qq < 0) return null; continue; }
+    const r = qq / pp;
+    if (pp < 0) { if (r > t1) return null; if (r > t0) t0 = r; } else { if (r < t0) return null; if (r < t1) t1 = r; }
+  }
+  return [[p[0] + t0 * dx, p[1] + t0 * dy], [p[0] + t1 * dx, p[1] + t1 * dy]];
+}
+const inView = p => p[0] >= 0 && p[0] <= W && p[1] >= 0 && p[1] <= H;
+const nearView = p => p[0] > -0.3 * W && p[0] < 1.3 * W && p[1] > -0.3 * H && p[1] < 1.3 * H;
+
+function arrowS(p, q, color, w, dash = false) { // p, q in screen coordinates
+  const c = clip(p, q); if (!c) return;
+  ctx.strokeStyle = ctx.fillStyle = color; ctx.lineWidth = w * VIS.ln; if (dash) ctx.setLineDash([6, 5]);
+  ctx.beginPath(); ctx.moveTo(...c[0]); ctx.lineTo(...c[1]); ctx.stroke(); ctx.setLineDash([]);
+  if (!inView(q)) return;
+  const len = Math.hypot(q[0] - p[0], q[1] - p[1]), h = Math.min(5 + 2 * w * VIS.ln, 0.45 * len);
+  if (h < 2) return;
+  const ang = Math.atan2(q[1] - p[1], q[0] - p[0]);
+  ctx.beginPath(); ctx.moveTo(...q);
+  ctx.lineTo(q[0] - h * Math.cos(ang - 0.45), q[1] - h * Math.sin(ang - 0.45));
+  ctx.lineTo(q[0] - h * Math.cos(ang + 0.45), q[1] - h * Math.sin(ang + 0.45)); ctx.fill();
+}
+
+// ---------- drawing ----------
+const cv = $("cv"), ctx = cv.getContext("2d");
+
+function grid() {
+  ctx.setLineDash([6, 5]); ctx.strokeStyle = "#A9A7C9"; ctx.lineWidth = 1.2; ctx.beginPath();
+  const nf = Number(n);
+  for (const x of [0, nf]) if (X(x) > -5 && X(x) < W + 5) { ctx.moveTo(X(x), 0); ctx.lineTo(X(x), H); }
+  for (const y of [0, nf]) if (Y(y) > -5 && Y(y) < H + 5) { ctx.moveTo(0, Y(y)); ctx.lineTo(W, Y(y)); }
+  ctx.stroke(); ctx.setLineDash([]);
+  if (mode !== "zoom") return;
+  // tick values on the axes, so the changing scale is visible
+  ctx.fillStyle = "#8E8DA6"; ctx.font = `${12 * VIS.txt}px 'Computer Modern Serif', Georgia, serif`;
+  const ticks = span => { const e = Math.floor(Math.log10(span / 4)), m = span / 4 / 10 ** e; return (m < 2 ? 1 : m < 5 ? 2 : 5) * 10 ** e; };
+  const stx = ticks(T.Wx);
+  for (let k = -Math.floor(T.Wx / stx); k <= Math.floor(T.Wx / stx); k++) if (k) {
+    const v = k * stx; ctx.fillRect(X(v), Y(0) - 3, 1, 6); ctx.fillText(fmtF(v), X(v) - 10, Math.min(H - 4, Y(0) + 16));
+  }
+  const sty = ticks(T.Hy);
+  for (let k = 1; k * sty <= T.Hy * 1.04; k++) { const v = k * sty; ctx.fillRect(X(0) - 3, Y(v), 6, 1); ctx.fillText(fmtF(v), X(0) + 6, Y(v) + 4); }
+}
+
+// lattice dots: reduce the Euclid pair that is shortest on screen, then walk its combinations
+function dots() {
+  const px = v => [T.sx * v[0], -T.sy * v[1]], len = v => Math.hypot(v[0], v[1]);
+  let b1 = null, b2 = null, bm = Infinity;
+  for (let k = 0; k + 1 < Vf.length; k++) {
+    const p = px(Vf[k]), q = px(Vf[k + 1]), m = Math.max(len(p), len(q));
+    if (m < bm) { bm = m; b1 = p; b2 = q; }
+  }
+  for (let it = 0; it < 200; it++) {
+    if (len(b2) < len(b1)) [b1, b2] = [b2, b1];
+    const mu = Math.round((b1[0] * b2[0] + b1[1] * b2[1]) / (b1[0] ** 2 + b1[1] ** 2));
+    if (!mu) break;
+    b2 = [b2[0] - mu * b1[0], b2[1] - mu * b1[1]];
+  }
+  const det = Math.abs(b1[0] * b2[1] - b1[1] * b2[0]);
+  if (!(det > 0) || W * H / det > 60000) return;
+  const rr = VIS.pt * (mode === "zoom" ? 2.6 : Math.max(1.5, Math.min(4, T.sx * 0.8)));
+  const l1 = len(b1), nx = -b1[1] / l1, ny = b1[0] / l1, h = b2[0] * nx + b2[1] * ny;
+  const xs = [-T.ox, W - T.ox], ys = [-T.oy, H - T.oy];
+  const proj = [xs[0] * nx + ys[0] * ny, xs[1] * nx + ys[0] * ny, xs[0] * nx + ys[1] * ny, xs[1] * nx + ys[1] * ny];
+  let j0 = Math.min(...proj) / h, j1 = Math.max(...proj) / h; if (j0 > j1) [j0, j1] = [j1, j0];
+  ctx.fillStyle = "#8E8DA6";
+  for (let j = Math.ceil(j0); j <= j1; j++) {
+    const bx = j * b2[0], by = j * b2[1];
+    let i0 = -Infinity, i1 = Infinity;
+    for (const [c, base, lo, hi] of [[b1[0], bx, xs[0], xs[1]], [b1[1], by, ys[0], ys[1]]]) {
+      if (Math.abs(c) < 1e-12) { if (base < lo || base > hi) { i0 = 1; i1 = 0; } continue; }
+      let u = (lo - base) / c, v = (hi - base) / c; if (u > v) [u, v] = [v, u];
+      i0 = Math.max(i0, u); i1 = Math.min(i1, v);
+    }
+    if (i1 - i0 > 5000) continue;
+    for (let i = Math.ceil(i0); i <= i1; i++) {
+      ctx.beginPath(); ctx.arc(T.ox + bx + i * b1[0], T.oy + by + i * b1[1], rr, 0, 7); ctx.fill();
+    }
+  }
+}
+
+// coordinate labels, placed greedily where they cover no other label, shaft or tip
+function labels(items, segs) {
+  ctx.font = `bold ${14 * VIS.txt}px 'Computer Modern Serif', Georgia, serif`;
+  const placed = [], tips = items.map(it => it.tip);
+  const hit = (r, s) => clip(s[0], s[1], r[0], r[1], r[0] + r[2], r[1] + r[3]) !== null;
+  for (const it of items) {
+    if (!inView(it.tip)) continue;
+    const w = ctx.measureText(it.text).width + 4, h = 16 * VIS.txt;
+    let dx = it.tip[0] - it.tail[0], dy = it.tip[1] - it.tail[1]; const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
+    const dirs = [[dx, dy], [-dy, dx], [dy, -dx], [(dx - dy) / 1.41, (dy + dx) / 1.41], [(dx + dy) / 1.41, (dy - dx) / 1.41]];
+    const off = (ux, uy, base) => base + Math.abs(ux) * w / 2 + Math.abs(uy) * h / 2;
+    const cands = dirs.map(([ux, uy]) => [it.tip[0] + ux * off(ux, uy, 9), it.tip[1] + uy * off(ux, uy, 9)]);
+    for (const f of [0.8, 0.6, 0.4]) for (const s of [1, -1]) {
+      const bx = it.tail[0] + f * (it.tip[0] - it.tail[0]), by = it.tail[1] + f * (it.tip[1] - it.tail[1]), ux = -dy * s, uy = dx * s;
+      cands.push([bx + ux * off(ux, uy, 8), by + uy * off(ux, uy, 8)]);
+    }
+    let best = null, bs = Infinity;
+    cands.forEach(([cx, cy], ci) => {
+      const r = [cx - w / 2, cy - h / 2, w, h];
+      let sc = ci * 0.5;
+      if (r[0] < 2 || r[1] < 2 || r[0] + w > W - 2 || r[1] + h > H - 2) sc += 1000;
+      for (const p of placed) if (r[0] < p[0] + p[2] && p[0] < r[0] + w && r[1] < p[1] + p[3] && p[1] < r[1] + h) sc += 500;
+      for (const s of segs) if (hit(r, s)) sc += 40;
+      for (const t of tips) if (t[0] > r[0] - 3 && t[0] < r[0] + w + 3 && t[1] > r[1] - 3 && t[1] < r[1] + h + 3) sc += 60;
+      if (sc < bs) { bs = sc; best = r; }
+    });
+    if (!best || bs >= 500) continue;
+    placed.push(best);
+    ctx.globalAlpha = it.alpha;
+    ctx.lineWidth = 4; ctx.strokeStyle = "rgba(255,255,255,0.9)"; ctx.strokeText(it.text, best[0] + 2, best[1] + 12 * VIS.txt);
+    ctx.fillStyle = it.color; ctx.fillText(it.text, best[0] + 2, best[1] + 12 * VIS.txt);
+    ctx.globalAlpha = 1;
+  }
+}
+
+// ---------- shear: the parallelogram on v and u − s·v, s sliding from 0 to q; base and height fixed, so area n ----------
+let shearOn = false;
+const FILL = "rgba(59,57,123,0.13)";
+function clipPoly(pts, x0 = -40, y0 = -40, x1 = W + 40, y1 = H + 40) { // Sutherland–Hodgman
+  const ix = (p, q, x) => [x, p[1] + (q[1] - p[1]) * (x - p[0]) / (q[0] - p[0])];
+  const iy = (p, q, y) => [p[0] + (q[0] - p[0]) * (y - p[1]) / (q[1] - p[1]), y];
+  for (const [inside, cut] of [[p => p[0] >= x0, (p, q) => ix(p, q, x0)], [p => p[0] <= x1, (p, q) => ix(p, q, x1)],
+    [p => p[1] >= y0, (p, q) => iy(p, q, y0)], [p => p[1] <= y1, (p, q) => iy(p, q, y1)]]) {
+    const out = [];
+    pts.forEach((p, k) => {
+      const q = pts[(k + 1) % pts.length];
+      if (inside(p)) { out.push(p); if (!inside(q)) out.push(cut(p, q)); } else if (inside(q)) out.push(cut(p, q));
+    });
+    pts = out; if (pts.length < 3) return [];
+  }
+  return pts;
+}
+function track(P, D) { // the whole line through P in direction D, faint and dashed
+  const p = S(P), d = [T.sx * D[0], -T.sy * D[1]], l = Math.hypot(...d); if (!l) return;
+  const e = (Math.hypot(p[0] - W / 2, p[1] - H / 2) + 2 * (W + H)) / l;
+  const c = clip([p[0] - e * d[0], p[1] - e * d[1]], [p[0] + e * d[0], p[1] + e * d[1]]); if (!c) return;
+  ctx.setLineDash([3, 5]); ctx.strokeStyle = "#A9A7C9"; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(...c[0]); ctx.lineTo(...c[1]); ctx.stroke(); ctx.setLineDash([]);
+}
+function shearM(i) { // the sliding vector u − s·v
+  const q = Number(rows[i + 1].q), s = $("shearS").value / 1000 * q, B = Vf[i], P = Vf[i - 1];
+  return s >= q ? Vf[i + 1] : [P[0] - s * B[0], P[1] - s * B[1]];
+}
+function drawShear(i) { // under the vectors
+  const B = Vf[i], M = shearM(i);
+  track([0, 0], B); track(Vf[i - 1], B);
+  const pts = clipPoly([S([0, 0]), S(B), S([B[0] + M[0], B[1] + M[1]]), S(M)]);
+  if (pts.length < 3) return;
+  ctx.fillStyle = FILL; ctx.strokeStyle = INDIGO; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(...pts[0]); pts.slice(1).forEach(p => ctx.lineTo(...p)); ctx.closePath(); ctx.fill(); ctx.stroke();
+}
+function drawShearTop(O, i) { // over the vectors: the sliding edge and the area
+  const B = Vf[i], M = shearM(i), c = S([(B[0] + M[0]) / 2, (B[1] + M[1]) / 2]);
+  arrowS(O, S(M), INDIGO, 3.5);
+  if (!inView(c)) return;
+  const t = `area = ${fmt(n)}`;
+  ctx.font = `bold ${15 * VIS.txt}px 'Computer Modern Serif', Georgia, serif`;
+  ctx.lineWidth = 4; ctx.strokeStyle = "rgba(255,255,255,0.92)"; ctx.strokeText(t, c[0] + 8, c[1] + 5);
+  ctx.fillStyle = INDIGO; ctx.fillText(t, c[0] + 8, c[1] + 5);
+}
+
+// ---------- the graph of x -> ax mod n, x = 0, ..., n − 1: only these points, no lattice ----------
+function drawGraph() {
+  const nn = Number(n), an = Number(a), tk = graphTick(nn), r = VIS.pt * Math.max(1.6, Math.min(4.5, T.sx * 0.3));
+  if (VIS.grid) {
+    ctx.strokeStyle = "#E3E3F0"; ctx.lineWidth = 1; ctx.beginPath();
+    for (let v = tk; v < nn; v += tk) { ctx.moveTo(X(v), Y(0)); ctx.lineTo(X(v), Y(nn)); ctx.moveTo(X(0), Y(v)); ctx.lineTo(X(nn), Y(v)); }
+    ctx.stroke();
+  }
+  ctx.fillStyle = BASE;
+  for (let x = 0; x < nn; x++) { const p = S([x, (an * x) % nn]); if (inView(p)) { ctx.beginPath(); ctx.arc(...p, r, 0, 7); ctx.fill(); } }
+  // axes: tick values from 0 to n, and the names x and ax mod n
+  const ticks = tk;
+  ctx.font = `${13 * VIS.txt}px 'Computer Modern Serif', Georgia, serif`; ctx.fillStyle = "#55546E"; ctx.strokeStyle = "#8E8DA6"; ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let v = 0; v <= nn; v += ticks) {
+    ctx.moveTo(X(v), Y(0)); ctx.lineTo(X(v), Y(0) + 5); ctx.moveTo(X(0), Y(v)); ctx.lineTo(X(0) - 5, Y(v));
+    ctx.textAlign = "center"; ctx.fillText(v, X(v), Y(0) + 6 + 12 * VIS.txt);
+    ctx.textAlign = "right"; ctx.fillText(v, X(0) - 8, Y(v) + 4);
+  }
+  ctx.stroke();
+  ctx.font = `italic ${15 * VIS.txt}px 'Computer Modern Serif', Georgia, serif`; ctx.fillStyle = "#1C1B2E";
+  ctx.textAlign = "left"; ctx.fillText("x", X(nn) + 10, Y(0) + 5);
+  ctx.textAlign = "center"; ctx.fillText("ax mod n", X(0), Y(nn) - 12);
+  ctx.textAlign = "left";
+  if (gh === null) return;
+  // the hovered point and its coordinates
+  const y = (an * gh) % nn;
+  ctx.fillStyle = INDIGO; ctx.beginPath(); ctx.arc(...S([gh, y]), r + 2.5, 0, 7); ctx.fill();
+  labels([{ text: `(${gh}, ${y})`, tip: S([gh, y]), tail: S([gh, y - 1]), color: INDIGO, alpha: 1 }], []);
+}
+function graphTick(nn) { // about one tick per 45 px of text, at most 6 across
+  const c = Math.max(2, Math.min(6, nn * T.sx / (45 * VIS.txt))), e = Math.floor(Math.log10(nn / c)), m = nn / c / 10 ** e; return Math.max(1, (m < 2 ? 1 : m < 5 ? 2 : 5) * 10 ** e); }
+function pickG(mx, my) {
+  const x = Math.round((mx - T.ox) / T.sx), nn = Number(n);
+  if (x < 0 || x >= nn) return null;
+  return Math.abs(Y((Number(a) * x) % nn) - my) < 10 ? x : null;
+}
+
+function draw() {
+  if (!rows) return;
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  setT();
+  grid();
+  if (mode === "graph") { drawGraph(); return; }
+  dots();
+  const O = S([0, 0]), segs = [], sh = shearOn && hov !== null;
+  if (sh) drawShear(hov);
+
+  // hovered step: q copies of V[i] end to end, then the remainder from there to the tip of V[i-1]
+  if (hov !== null && !sh) {
+    const i = hov, B = Vf[i], P = Vf[i - 1], R = Vf[i + 1], q = rows[i + 1].q;
+    const Q = [P[0] - R[0], P[1] - R[1]]; // = q·B, computed this way to stay exact near P
+    if (q <= 400n) {
+      ctx.globalAlpha = 0.55;
+      for (let j = 1; j < Number(q); j++) arrowS(S([j * B[0], j * B[1]]), S([(j + 1) * B[0], (j + 1) * B[1]]), ROLE.b, 2.5);
+      ctx.globalAlpha = 1;
+    } else arrowS(S(B), S(Q), ROLE.b, 2.5, true);
+    arrowS(S(Q), S(P), ROLE.r, 3);
+    const sq = S(Q);
+    if (inView(sq)) { ctx.font = `bold ${16 * VIS.txt}px 'Computer Modern Serif', Georgia, serif`; ctx.fillStyle = ROLE.g; ctx.fillText(`×${fmt(q)}`, sq[0] + 8, sq[1] + 18); }
+  }
+
+  // the sequence of vectors, all from the origin, always all drawn; the hovered step's three are colored on top.
+  // Vectors far longer than the window are left out
+  const items = [], roleOf = i => hov === null ? null : i === hov - 1 ? "p" : i === hov ? "b" : i === hov + 1 ? "r" : null;
+  for (const colored of [false, true]) for (let i = Vf.length - 1; i >= 0; i--) {
+    const role = roleOf(i), tip = S(Vf[i]);
+    if (!!role !== colored || (!role && !nearView(tip))) continue;
+    arrowS(O, tip, role ? ROLE[role] : BASE, role ? 4.5 : 3);
+    segs.push([O, tip]);
+    items.push({ text: vec(V[i]), tip, tail: O, color: role ? ROLE[role] : BASE, alpha: 1, pri: role ? 0 : 1 });
+  }
+  if (sh) drawShearTop(O, hov);
+  items.sort((u, v) => u.pri - v.pri);
+  labels(items, segs);
+  ctx.fillStyle = "#111"; ctx.beginPath(); ctx.arc(...O, 3.5, 0, 7); ctx.fill();
+  if (mode === "zoom") drawLog();
+}
+
+// ---------- the log figure: Euclid vectors as (log|t|, log r), and the current window ----------
+const lg = $("lg"), lctx = lg.getContext("2d");
+let LW, LH;
+const LM = 34;
+const lx = v => LM + (v + 0.5) / (L + 1) * (LW - LM - 8);
+const ly = v => LH - LM - (v + 0.5) / (L + 1) * (LH - LM - 8);
+function drawLog() {
+  const dpr = window.devicePixelRatio || 1, rc = lg.getBoundingClientRect();
+  LW = rc.width; LH = rc.height; lg.width = LW * dpr; lg.height = LH * dpr; lctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  lctx.clearRect(0, 0, LW, LH);
+  const { lw, lh } = windowSize();
+  // shaded box: vectors with |t| ≤ window width and r ≤ window height are on screen
+  lctx.fillStyle = "#E3E3F0"; lctx.fillRect(lx(-0.5), ly(Math.min(lh, L + 0.5)), lx(Math.min(lw, L + 0.5)) - lx(-0.5), ly(-0.5) - ly(Math.min(lh, L + 0.5)));
+  // log axes: a notch at every power of ten, minor notches at 2..9 when there is room
+  lctx.strokeStyle = "#999"; lctx.lineWidth = 1; lctx.font = `${11 * VIS.txt}px 'Computer Modern Serif', Georgia, serif`; lctx.fillStyle = "#8E8DA6";
+  const x0 = lx(-0.5), y0 = ly(-0.5);
+  lctx.beginPath(); lctx.moveTo(x0, y0); lctx.lineTo(lx(L + 0.5), y0); lctx.moveTo(x0, y0); lctx.lineTo(x0, ly(L + 0.5)); lctx.stroke();
+  const sup = e => e === 0 ? "1" : e === 1 ? "10" : "10" + String(e).replace(/./g, c => "⁰¹²³⁴⁵⁶⁷⁸⁹"[c]);
+  const every = Math.max(1, Math.ceil(L / 8)), minor = L <= 12;
+  lctx.beginPath();
+  for (let e = 0; e <= L + 0.5; e++) {
+    lctx.moveTo(lx(e), y0); lctx.lineTo(lx(e), y0 + 5); lctx.moveTo(x0, ly(e)); lctx.lineTo(x0 - 5, ly(e));
+    if (minor) for (let m = 2; m <= 9 && e + Math.log10(m) <= L + 0.5; m++) {
+      const v = e + Math.log10(m);
+      lctx.moveTo(lx(v), y0); lctx.lineTo(lx(v), y0 + 2.5); lctx.moveTo(x0, ly(v)); lctx.lineTo(x0 - 2.5, ly(v));
+    }
+    if (e % every === 0) { lctx.textAlign = "center"; lctx.fillText(sup(e), lx(e), y0 + 16); lctx.textAlign = "right"; lctx.fillText(sup(e), x0 - 7, ly(e) + 4); }
+  }
+  lctx.stroke(); lctx.textAlign = "left";
+  lctx.fillText("|t|", lx(L + 0.5) - 12, y0 - 6); lctx.fillText("r", x0 + 5, ly(L + 0.5) + 4);
+  // |t|·r = n
+  lctx.setLineDash([4, 4]); lctx.beginPath(); lctx.moveTo(lx(0), ly(L)); lctx.lineTo(lx(L), ly(0)); lctx.stroke(); lctx.setLineDash([]);
+  // the Euclid vectors (t = 0 and r = 0 sit on the edges)
+  const placed = [];
+  lctx.font = `${11 * VIS.txt}px 'Computer Modern Serif', Georgia, serif`;
+  V.forEach(([t, r], i) => {
+    const role = hov === null ? null : i === hov - 1 ? "p" : i === hov ? "b" : i === hov + 1 ? "r" : null;
+    const px = lx(t === 0n ? -0.5 : log10Big(t)), py = ly(r === 0n ? -0.5 : log10Big(r));
+    lctx.fillStyle = role ? ROLE[role] : BASE; lctx.beginPath(); lctx.arc(px, py, role ? 5 : 3.5, 0, 7); lctx.fill();
+    const txt = vec(V[i]), w = lctx.measureText(txt).width;
+    const box = [px + 6, py - 14, w, 12];
+    if (box[0] + w > LW - 2) box[0] = px - 6 - w;
+    if (placed.some(p => box[0] < p[0] + p[2] && p[0] < box[0] + w && box[1] < p[1] + p[3] && p[1] < box[1] + 12)) return;
+    placed.push(box); lctx.fillText(txt, box[0], box[1] + 10);
+  });
+  // the window corner, moving along its path
+  const A = windowAt(0), B = windowAt(1);
+  lctx.strokeStyle = "#A9A7C9"; lctx.lineWidth = 1.5; lctx.beginPath(); lctx.moveTo(lx(A.lw), ly(A.lh)); lctx.lineTo(lx(B.lw), ly(B.lh)); lctx.stroke();
+  lctx.fillStyle = INDIGO; lctx.beginPath(); lctx.arc(lx(lw), ly(lh), 6, 0, 7); lctx.fill();
+}
+function windowAt(zz) { const s = z; z = zz; const w = windowSize(); z = s; return w; }
+function zFromLog(e) {
+  const r = lg.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+  const A = windowAt(0), B = windowAt(1), ax = lx(A.lw), ay = ly(A.lh), bx = lx(B.lw), by = ly(B.lh);
+  z = Math.max(0, Math.min(1, ((mx - ax) * (bx - ax) + (my - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)));
+  draw();
+}
+let ldrag = false;
+lg.addEventListener("pointerdown", e => { ldrag = true; lg.setPointerCapture(e.pointerId); zFromLog(e); });
+lg.addEventListener("pointermove", e => { if (ldrag) zFromLog(e); });
+lg.addEventListener("pointerup", () => { ldrag = false; });
+
+// ---------- side panel ----------
+function panel() {
+  const sp = (c, s) => `<span style="color:${ROLE[c]}">${s}</span>`;
+  let h = "";
+  for (let i = 1; i < V.length - 1; i++) {
+    const q = rows[i + 1].q;
+    h += `<div class="step${hov === i ? " on" : ""}" data-i="${i}">`
+      + `<div>${sp("p", fmtE(rows[i - 1].r))} = ${sp("g", fmtE(q))}·${sp("b", fmtE(rows[i].r))} + ${sp("r", fmtE(rows[i + 1].r))}</div>`
+      + `<div class="v">${sp("p", vecE(V[i - 1]))} − ${sp("g", fmtE(q))}·${sp("b", vecE(V[i]))} = ${sp("r", vecE(V[i + 1]))}</div></div>`;
+  }
+  const k = V.length - 2, g = rows[k].r, t = V[k][0];
+  h += `<div class="head" style="margin: 8px 8px 0">${V.length - 2} steps. ${g === 1n
+    ? `${vecE(V[k])} has height 1, so a·${t < 0n ? `(${fmtE(t)})` : fmtE(t)} ≡ 1 and a<sup>−1</sup> ≡ ${fmtE(mod(t, n))} (mod n).`
+    : `gcd = ${fmtE(g)}: no inverse.`}</div>`;
+  $("steps").innerHTML = h;
+  $("steps").querySelectorAll(".step").forEach(el => {
+    el.onmouseenter = () => { if (sel !== null) return; hov = +el.dataset.i; el.classList.add("on"); draw(); };
+    el.onmouseleave = () => { if (sel !== null) return; hov = null; el.classList.remove("on"); draw(); };
+    el.onclick = () => select(+el.dataset.i);
+  });
+}
+
+// hovering a vector on the canvas: nearest visible shaft within 7 px
+function pick(mx, my) {
+  let best = null, bd = 7;
+  const O = S([0, 0]);
+  for (let i = 1; i < Vf.length - 1; i++) {
+    const tip = S(Vf[i]); if (!nearView(tip)) continue;
+    const c = clip(O, tip, 0, 0, W, H); if (!c) continue;
+    const [p, q] = c, dx = q[0] - p[0], dy = q[1] - p[1], L2 = dx * dx + dy * dy; if (!L2) continue;
+    const s = Math.max(0, Math.min(1, ((mx - p[0]) * dx + (my - p[1]) * dy) / L2));
+    const d = Math.hypot(mx - p[0] - s * dx, my - p[1] - s * dy);
+    if (d < bd) { bd = d; best = i; }
+  }
+  return best;
+}
+
+// ---------- the rectangles view: n by a cut into squares, the same division steps ----------
+const RECT = (() => {
+const fmtE = x => x.toString();
+let n, a, steps, hov = null, W, H, cam;
+// Each step is a rectangle with corner (x, y), long side A along dir, short side B:
+// q squares of side B, then the leftover R by B strip, which is the next rectangle.
+function build() {
+  $("err").textContent = "";
+  const aa = parseBig($("n").value), bb = parseBig($("a").value);
+  if (aa === null || bb === null || aa < 1n || bb < 1n) { $("err").textContent = "n and a must be whole numbers ≥ 1"; return false; }
+  if (aa.toString().length > 300 || bb.toString().length > 300) { $("err").textContent = "limited to about 10^300"; return false; }
+  n = aa; a = bb;
+  steps = [];
+  let x = 0n, y = 0n, dir = n >= a ? "x" : "y", A = n >= a ? n : a, B = n >= a ? a : n;
+  while (B > 0n) {
+    const q = A / B, R = A % B;
+    steps.push({ x, y, dir, A, B, q, R });
+    if (dir === "x") x += q * B; else y += q * B;
+    [A, B, dir] = [B, R, dir === "x" ? "y" : "x"];
+  }
+  hov = null;
+  panel();
+  return true;
+}
+
+// ---------- camera: a BigInt anchor plus a float offset, so deep zooms stay exact ----------
+function fit() {
+  const k = Math.min((W - 120) / Number(n), (H - 90) / Number(a));
+  cam = { bx: n / 2n, by: a / 2n, fx: Number(n % 2n) / 2, fy: Number(a % 2n) / 2, k };
+}
+const X = x => W / 2 + (Number(x - cam.bx) - cam.fx) * cam.k;
+const Y = y => H / 2 - (Number(y - cam.by) - cam.fy) * cam.k;
+function reanchor() {
+  for (const [B, F] of [["bx", "fx"], ["by", "fy"]]) {
+    if (Math.abs(cam[F]) >= 1) { const s = BigInt(Math.trunc(cam[F])); cam[B] += s; cam[F] -= Number(s); }
+  }
+}
+
+// screen rectangle of a world rectangle with corner (x, y), width w, height h
+const rect = (x, y, w, h) => { const x0 = X(x), y0 = Y(y), x1 = X(x + w), y1 = Y(y + h); return [x0, y1, x1 - x0, y0 - y1]; };
+const visible = r => r[0] < W && r[1] < H && r[0] + r[2] > 0 && r[1] + r[3] > 0 && (r[2] > 0.4 || r[3] > 0.4);
+
+// The canvas loses precision far off screen, so every rectangle is cut to the view before drawing
+const M = 20;
+function fillR(r) {
+  const x0 = Math.max(r[0], -M), y0 = Math.max(r[1], -M), x1 = Math.min(r[0] + r[2], W + M), y1 = Math.min(r[1] + r[3], H + M);
+  if (x1 > x0 && y1 > y0) ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+}
+function strokeR(r) {
+  const [x, y, w, h] = r, cx = v => Math.min(Math.max(v, -M), W + M), cy = v => Math.min(Math.max(v, -M), H + M);
+  ctx.beginPath();
+  for (const yy of [y, y + h]) if (yy >= -M && yy <= H + M && cx(x) < cx(x + w)) { ctx.moveTo(cx(x), yy); ctx.lineTo(cx(x + w), yy); }
+  for (const xx of [x, x + w]) if (xx >= -M && xx <= W + M && cy(y) < cy(y + h)) { ctx.moveTo(xx, cy(y)); ctx.lineTo(xx, cy(y + h)); }
+  ctx.stroke();
+}
+
+// ---------- drawing ----------
+const cv = $("cvR"), ctx = cv.getContext("2d");
+
+function squaresOf(s) { // the region holding the q squares, and a function giving square j
+  const L = s.q * s.B;
+  const region = s.dir === "x" ? [s.x, s.y, L, s.B] : [s.x, s.y, s.B, L];
+  const sq = j => s.dir === "x" ? [s.x + j * s.B, s.y, s.B, s.B] : [s.x, s.y + j * s.B, s.B, s.B];
+  return { region, sq };
+}
+
+function drawStep(s, i, on) {
+  const { region, sq } = squaresOf(s), R = rect(...region);
+  if (!visible(R)) return;
+  const side = Number(s.B) * cam.k;
+  ctx.fillStyle = on ? "rgba(47,95,179,0.16)" : i % 2 ? "#eef0f6" : "#f8f8fb";
+  fillR(R);
+  ctx.strokeStyle = on ? ROLE.b : "#8E8DA6"; ctx.lineWidth = on ? 2 : 1;
+  if (side >= 2) {
+    // only the squares on screen
+    const lo = s.dir === "x" ? (-W / 2) / cam.k + cam.fx + Number(cam.bx - s.x) : (-H / 2) / cam.k + cam.fy + Number(cam.by - s.y);
+    const span = (s.dir === "x" ? W : H) / cam.k, Bf = Number(s.B);
+    const j0 = Math.max(0, Math.floor(lo / Bf) - 1), j1 = Math.min(Number(s.q) - 1, Math.ceil((lo + span) / Bf) + 1);
+    if (j1 - j0 < 4000) for (let j = j0; j <= j1; j++) strokeR(rect(...sq(BigInt(j))));
+    // the square side, always written, in the on-screen square nearest the center
+    const t = fmt(s.B), fs = Math.min(16, side / 3);
+    ctx.font = `bold ${fs * VIS.txt}px 'Computer Modern Serif', Georgia, serif`;
+    const tw = ctx.measureText(t).width;
+    if (!on && fs >= 9 && tw + 8 <= side) {
+      const jc = Math.min(Number(s.q) - 1, Math.max(0, Math.floor((lo + span / 2) / Bf)));
+      const c = rect(...sq(BigInt(jc)));
+      label(t, c[0] + c[2] / 2 - tw / 2, c[1] + c[3] / 2 + fs * VIS.txt / 3, BASE, fs);
+    }
+  } else strokeR(R);
+}
+
+function label(text, x, y, color, size = 16) {
+  ctx.font = `bold ${size * VIS.txt}px 'Computer Modern Serif', Georgia, serif`;
+  ctx.lineWidth = 4; ctx.strokeStyle = "rgba(255,255,255,0.9)"; ctx.strokeText(text, x, y);
+  ctx.fillStyle = color; ctx.fillText(text, x, y);
+}
+
+function draw() {
+  if (!steps) return;
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  steps.forEach((s, i) => drawStep(s, i, i === hov));
+  ctx.strokeStyle = "#1d1d1f"; ctx.lineWidth = 2; strokeR(rect(0n, 0n, n, a));
+
+  if (hov !== null) {
+    const s = steps[hov];
+    const full = s.dir === "x" ? rect(s.x, s.y, s.A, s.B) : rect(s.x, s.y, s.B, s.A);
+    const rem = s.dir === "x" ? rect(s.x + s.q * s.B, s.y, s.R, s.B) : rect(s.x, s.y + s.q * s.B, s.B, s.R);
+    if (s.R > 0n) { ctx.fillStyle = "rgba(46,139,62,0.16)"; fillR(rem); ctx.strokeStyle = ROLE.r; ctx.lineWidth = 2.5; strokeR(rem); }
+    ctx.strokeStyle = ROLE.p; ctx.lineWidth = 3.5; strokeR(full);
+    // side lengths: A along the long side, B along one square, R along the strip, q copies
+    if (Math.max(full[2], full[3]) > 60) {
+      const fs = 16;
+      if (s.dir === "x") {
+        label(fmt(s.A), full[0] + full[2] / 2 - 12, full[1] + full[3] + 20, ROLE.p, fs);
+        label(fmt(s.B), full[0] - 8 - 9 * fmt(s.B).length, full[1] + full[3] / 2 + 5, ROLE.b, fs);
+        if (s.R > 0n && rem[2] > 14) label(fmt(s.R), rem[0] + rem[2] / 2 - 10, rem[1] - 8, ROLE.r, fs);
+        label(`×${fmt(s.q)}`, full[0] + 6, full[1] + 20, ROLE.g, fs);
+      } else {
+        label(fmt(s.A), full[0] + full[2] + 8, full[1] + full[3] / 2 + 5, ROLE.p, fs);
+        label(fmt(s.B), full[0] + full[2] / 2 - 12, full[1] + full[3] + 20, ROLE.b, fs);
+        if (s.R > 0n && rem[3] > 14) label(fmt(s.R), rem[0] - 8 - 9 * fmt(s.R).length, rem[1] + rem[3] / 2 + 5, ROLE.r, fs);
+        label(`×${fmt(s.q)}`, full[0] + 6, full[1] + full[3] - 8, ROLE.g, fs);
+      }
+    }
+  }
+}
+
+// ---------- side panel ----------
+function panel() {
+  const sp = (c, s) => `<span style="color:${ROLE[c]}">${s}</span>`;
+  let h = "";
+  steps.forEach((s, i) => {
+    h += `<div class="step${hov === i ? " on" : ""}" data-i="${i}">${sp("p", fmtE(s.A))} = ${sp("g", fmtE(s.q))}·${sp("b", fmtE(s.B))} + ${sp("r", fmtE(s.R))}</div>`;
+  });
+  const g = steps.at(-1).B;
+  h += `<div class="head" style="margin-top:8px">${steps.length} steps. The last squares have side gcd = ${fmtE(g)}.</div>`;
+  $("stepsR").innerHTML = h;
+  $("stepsR").querySelectorAll(".step").forEach(el => {
+    el.onmouseenter = () => { hov = +el.dataset.i; panel(); draw(); };
+    el.onmouseleave = () => { hov = null; panel(); draw(); };
+    el.onclick = () => zoomTo(steps[+el.dataset.i]);
+  });
+}
+
+function zoomTo(s) {
+  const w = s.dir === "x" ? s.A : s.B, h = s.dir === "x" ? s.B : s.A;
+  cam.k = Math.min((W - 120) / Number(w), (H - 90) / Number(h));
+  cam.bx = s.x + w / 2n; cam.by = s.y + h / 2n; cam.fx = Number(w % 2n) / 2; cam.fy = Number(h % 2n) / 2;
+  draw();
+}
+
+// hover on the canvas: the step whose squares hold the mouse
+function pick(mx, my) {
+  for (let i = steps.length - 1; i >= 0; i--) {
+    const r = rect(...squaresOf(steps[i]).region);
+    if (mx >= r[0] && mx <= r[0] + r[2] && my >= r[1] && my <= r[1] + r[3]) return i;
+  }
+  return null;
+}
+
+// ---------- controls ----------
+function size() { const r = cv.getBoundingClientRect(); W = r.width; H = r.height; }
+let drag = null;
+cv.addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY }; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener("pointermove", e => {
+  if (drag) {
+    cam.fx -= (e.clientX - drag.x) / cam.k; cam.fy += (e.clientY - drag.y) / cam.k;
+    drag = { x: e.clientX, y: e.clientY }; reanchor(); draw(); return;
+  }
+  const r = cv.getBoundingClientRect(), h = pick(e.clientX - r.left, e.clientY - r.top);
+  if (h !== hov) { hov = h; panel(); draw(); }
+});
+cv.addEventListener("pointerup", () => { drag = null; });
+cv.addEventListener("pointerleave", () => { if (hov !== null) { hov = null; panel(); draw(); } });
+cv.addEventListener("wheel", e => {
+  e.preventDefault();
+  const r = cv.getBoundingClientRect(), mx = e.clientX - r.left - W / 2, my = e.clientY - r.top - H / 2;
+  const wx = cam.fx + mx / cam.k, wy = cam.fy - my / cam.k; // relative to the anchor
+  cam.k *= Math.exp(-e.deltaY * 0.0015);
+  cam.fx = wx - mx / cam.k; cam.fy = wy + my / cam.k;
+  reanchor(); draw();
+}, { passive: false });
+window.addEventListener("resize", () => { if (mode === "rect") { size(); draw(); } });
+return {
+  update() { if (build()) { size(); fit(); draw(); } },
+  reset() { fit(); draw(); },
+  preview(i) { if (i >= 0 && i < steps.length) { hov = i; panel(); draw(); } },
+};
+})();
+
+// ---------- controls ----------
+function setMode(m, rebuild = true) {
+  setFrame(null);
+  mode = m;
+  const vec = m === "fixed" || m === "zoom";
+  $("vRect").classList.toggle("on", m === "rect"); $("vLat").classList.toggle("on", vec);
+  $("zoomB").classList.toggle("on", m === "zoom");
+  $("wTitle").textContent = { rect: "Rectangle", graph: "Graph", fixed: "Lattice", zoom: "Lattice" }[m];
+  document.querySelector(".desk").classList.toggle("noside", m === "graph");
+  cv.style.display = m === "rect" ? "none" : "block"; $("cvR").style.display = m === "rect" ? "block" : "none";
+  document.querySelector(".latcard").style.display = vec ? "flex" : "none"; document.querySelector(".rectcard").style.display = m === "rect" ? "flex" : "none";
+  document.querySelectorAll(".latonly").forEach(e => e.style.display = vec ? "inline-flex" : "none");
+  document.querySelectorAll(".fixedonly").forEach(e => e.style.display = m === "zoom" ? "none" : "contents");
+  document.querySelectorAll(".zoomonly").forEach(e => e.style.display = m === "zoom" ? "contents" : "none");
+  document.querySelector(".zoomcard").style.display = m === "zoom" ? "flex" : "none";
+  if (typeof syncSet === "function") syncSet();
+  $("err").textContent = ""; gh = null;
+  if (!vec) { shearOn = false; $("shearB").classList.remove("on"); $("shearNav").style.display = "none"; }
+  if (m === "rect") { if (rebuild) RECT.update(); return; }
+  size();
+  if (m !== "zoom" && rows && n > FIXED_MAX) { $("n").value = "256"; $("a").value = "37"; }
+  if (rebuild && build()) { fit(); z = 0; draw(); }
+}
+function size() { const r = cv.getBoundingClientRect(); W = r.width; H = r.height; }
+function changed() { if (mode === "rect") { RECT.update(); return; } if (build()) { if (mode !== "zoom") fit(); draw(); } }
+function redrawAll() { if (mode === "rect") RECT.update(); else { draw(); } }
+$("setB").onclick = e => { e.stopPropagation(); $("setP").hidden = !$("setP").hidden; $("setB").classList.toggle("on", !$("setP").hidden); };
+document.addEventListener("click", e => { if (!$("setP").hidden && !e.target.closest(".setwrap")) { $("setP").hidden = true; $("setB").classList.remove("on"); } });
+// the panel shows only the settings that change something in the current view; eq and ti size the HTML text
+function syncSet() {
+  $("setP").querySelectorAll("input").forEach(el => { if (el.type === "checkbox") el.checked = VIS[el.dataset.k]; else el.value = VIS[el.dataset.k]; });
+  const v = mode === "rect" ? "rect" : mode === "graph" ? "graph" : "lat";
+  $("setP").querySelectorAll("label[data-v]").forEach(el => el.style.display = el.dataset.v.split(" ").includes(v) ? "" : "none");
+  document.documentElement.style.setProperty("--eq", VIS.eq); document.documentElement.style.setProperty("--ti", VIS.ti);
+}
+$("setP").querySelectorAll("input").forEach(el => el.addEventListener("input", () => {
+  VIS[el.dataset.k] = el.type === "checkbox" ? el.checked : +el.value;
+  try { localStorage.setItem("euclid-vis", JSON.stringify(VIS)); } catch {}
+  syncSet(); redrawAll(); if (el.dataset.k === "eq" || el.dataset.k === "ti") { if (mode === "rect") RECT.update(); else { size(); draw(); } }
+}));
+$("setReset").onclick = () => { Object.assign(VIS, { pt: 1, txt: 1, ln: 1, eq: 1, ti: 1, grid: false }); try { localStorage.removeItem("euclid-vis"); } catch {} syncSet(); redrawAll(); };
+syncSet();
+// the Heights and Blocks tabs: euclid-heights.html and euclid-blocks.html, embedded above by embed_blocks.py, each loaded on first visit
+const FRAMES = { ht: () => HEIGHTS_SRC, blk: () => BLOCKS_SRC };
+function setFrame(which) {
+  for (const k of Object.keys(FRAMES)) document.body.classList.toggle(k, k === which);
+  $("vHt").classList.toggle("on", which === "ht"); $("vBlk").classList.toggle("on", which === "blk");
+  if (!which) return;
+  ["vRect", "vLat"].forEach(id => $(id).classList.remove("on"));
+  const f = $(which);
+  if (!f.srcdoc) f.srcdoc = FRAMES[which]().replace("<head>", () => `<head><style>${which === "ht" ? "body > header" : "header .brand"} { display: none; }</style>`);
+  f.focus();
+}
+const setBlocks = on => setFrame(on ? "blk" : null);
+$("vHt").onclick = () => setFrame("ht");
+$("vBlk").onclick = () => setFrame("blk");
+let latMode = "fixed"; // the lattice remembers whether log zoom was on
+$("vRect").onclick = () => setMode("rect");
+$("vLat").onclick = () => setMode(latMode);
+$("zoomB").onclick = () => setMode(latMode = mode === "zoom" ? "fixed" : "zoom");
+$("n").addEventListener("input", () => { const v = parseBig($("n").value); if (v !== null && v <= 600n && v >= 2n) { $("nR").value = Number(v); $("aR").max = Number(v) - 1; } changed(); });
+$("a").addEventListener("input", () => { const v = parseBig($("a").value); if (v !== null && v <= 600n) $("aR").value = Number(v); changed(); });
+$("nR").addEventListener("input", () => { $("n").value = $("nR").value; $("aR").max = $("nR").value - 1; $("a").value = $("aR").value; changed(); });
+$("aR").addEventListener("input", () => { $("a").value = $("aR").value; changed(); });
+$("rand").onclick = () => {
+  const bytes = new Uint8Array(Math.ceil((L + 4) / 2.4)); crypto.getRandomValues(bytes);
+  let r = 0n; for (const b of bytes) r = r * 256n + BigInt(b);
+  $("a").value = mod(r, n).toString(); changed();
+};
+$("reset").onclick = () => { if (mode === "rect") return RECT.reset(); if (mode !== "zoom") fit(); else z = 0; draw(); };
+// shear draws the selected (or hovered) step's parallelogram; the slider slides u to w
+function setShear(on) {
+  shearOn = on; $("shearB").classList.toggle("on", on); $("shearNav").style.display = on ? "inline-flex" : "none";
+  if (rows) draw();
+}
+$("shearB").onclick = () => setShear(!shearOn);
+$("shearS").addEventListener("input", () => draw());
+// clicking a step or vector locks it in; clicking it again releases it
+function select(i) { sel = hov = sel === i ? null : i; panel(); draw(); }
+
+let drag = null;
+let down = null;
+cv.addEventListener("pointerdown", e => { down = [e.clientX, e.clientY]; });
+cv.addEventListener("click", e => {
+  if (mode === "graph" || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
+  const r = cv.getBoundingClientRect(), h = pick(e.clientX - r.left, e.clientY - r.top);
+  if (h !== null) select(h); else if (sel !== null) { sel = hov = null; panel(); draw(); }
+});
+cv.addEventListener("pointerdown", e => { if (mode === "zoom") return; drag = { x: e.clientX, y: e.clientY, cx: cam.cx, cy: cam.cy }; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener("pointermove", e => {
+  if (drag) { cam.cx = drag.cx - (e.clientX - drag.x) / cam.k; cam.cy = drag.cy + (e.clientY - drag.y) / cam.k; draw(); return; }
+  const r = cv.getBoundingClientRect();
+  if (mode === "graph") { const g = pickG(e.clientX - r.left, e.clientY - r.top); if (g !== gh) { gh = g; draw(); } return; }
+  const h = pick(e.clientX - r.left, e.clientY - r.top);
+  if (h !== hov && sel === null) { hov = h; panel(); draw(); }
+});
+cv.addEventListener("pointerup", () => { drag = null; });
+cv.addEventListener("pointerleave", () => { if (gh !== null) { gh = null; draw(); } if (hov !== null && sel === null) { hov = null; panel(); draw(); } });
+cv.addEventListener("wheel", e => {
+  e.preventDefault();
+  if (mode === "zoom") { z = Math.max(0, Math.min(1, z + e.deltaY * 0.0006)); draw(); return; }
+  const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+  const wx = cam.cx + (mx - W / 2) / cam.k, wy = cam.cy - (my - H / 2) / cam.k;
+  cam.k *= Math.exp(-e.deltaY * 0.0015);
+  cam.cx = wx - (mx - W / 2) / cam.k; cam.cy = wy + (my - H / 2) / cam.k;
+  draw();
+}, { passive: false });
+window.addEventListener("resize", () => { if (mode !== "rect") { size(); draw(); } });
+
+// opens on the rectangles (#rect,1 previews step 1); #heights opens Euclid Heights; #blocks opens Euclid Blocks; #fixed the lattice; #zoom opens zoom mode; #zoom,0.5 sets the zoom; #3 previews hovering step 3;
+// #shear,2,0.5 shows step 2's shear halfway
+const hp = location.hash.slice(1).split(",");
+// ?n=...&a=... sets the numbers
+const qp = new URLSearchParams(location.search);
+if (qp.get("n")) {
+  $("n").value = qp.get("n"); $("a").value = qp.get("a") || "1";
+  const v = parseBig($("n").value), w = parseBig($("a").value);
+  if (v !== null && v <= 600n) $("nR").value = Number(v);
+  if (w !== null && w <= 600n) { $("aR").max = Number(v) - 1; $("aR").value = Number(w); }
+}
+const big = parseBig($("n").value);
+setMode(hp[0] === "zoom" || (big !== null && big > FIXED_MAX) ? "zoom" : "fixed", false);
+if (mode === "zoom" && !qp.get("n")) { $("n").value = "2^30"; $("a").value = "987654321"; }
+build(); fit();
+if (hp[0] === "zoom" && hp[1]) z = parseFloat(hp[1]);
+if (parseInt(hp[0])) { hov = parseInt(hp[0]); panel(); }
+if (hp[0] === "shear") { $("shearS").value = Math.round(parseFloat(hp[2] || "0") * 1000); setShear(true); sel = hov = parseInt(hp[1]); panel(); }
+draw();
+if (mode === "zoom") latMode = "zoom";
+if (!hp[0] || hp[0] === "rect") { setMode("rect"); if (hp[1]) RECT.preview(parseInt(hp[1])); }
+if (hp[0] === "blocks") setBlocks(true);   // #blocks opens the Blocks tab
+if (hp[0] === "heights") setFrame("ht");   // #heights opens the Heights tab
+let sideW = 340;
+try { sideW = Number(localStorage.getItem("euclid-side")) || 340; } catch {}
+function applySide() {
+  const d = document.querySelector(".desk");
+  sideW = Math.min(Math.max(sideW, 240), Math.max(240, d.clientWidth * 0.7));
+  d.style.setProperty("--sw", sideW + "px");
+}
+function saveSide() { try { localStorage.setItem("euclid-side", sideW); } catch {} }
+{
+  const dv = $("dv"); let on = false;
+  const moved = () => { applySide(); window.dispatchEvent(new Event("resize")); if (mode === "rect") RECT.reset(); };   // the rectangle refits; the plane keeps its scale
+  dv.addEventListener("pointerdown", e => { on = true; dv.setPointerCapture(e.pointerId); dv.classList.add("dragging"); e.preventDefault(); });
+  dv.addEventListener("pointermove", e => { if (!on) return; sideW = document.querySelector(".desk").getBoundingClientRect().right - 15 - e.clientX; moved(); });
+  const end = () => { if (!on) return; on = false; dv.classList.remove("dragging"); saveSide(); };
+  dv.addEventListener("pointerup", end); dv.addEventListener("pointercancel", end);
+  dv.addEventListener("keydown", e => {
+    const d = { ArrowLeft: 20, ArrowRight: -20 }[e.key]; if (d === undefined) return;
+    sideW += d; moved(); saveSide(); e.preventDefault(); e.stopPropagation();
+  });
+}
+applySide();
+document.fonts?.ready.then(() => { if (mode === "rect") RECT.update(); else { size(); draw(); } });
+</script>
+</body>
+</html>

@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Log Stacks v7</title>
+<script>try{if(localStorage.getItem('handout-motif')==='hd')document.documentElement.dataset.motif='hd';}catch(e){}</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/dreampulse/computer-modern-web-font@master/font/Serif/cmun-serif.css">
+<style>
+:root {
+  --bg: #FFFFFF; --panel: #F3F3F8; --box-line: #C7C6DC; --box-rule: #B9B8D3;
+  --line: #DCDBEA; --ink: #1C1B2E; --dim: #55546E; --accent: #3B397B; --tint: #E3E3F0; --hi: #E0A100;
+  --serif: "Computer Modern Serif", "Latin Modern Roman", Georgia, serif;
+}
+:root[data-motif="hd"] {
+  --bg: #17171F; --panel: #121219; --box-line: #3A3956; --box-rule: #44436A;
+  --line: #2C2B40; --ink: #E9E8F3; --dim: #A7A6C0; --accent: #A6A3EE; --tint: #2C2B45; --hi: #F2C14E;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--ink); font: calc(18px * var(--k, 1))/1.4 var(--serif); }
+#wrap { display: flex; flex-direction: column; height: 100%; }
+#bar { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; padding: 8px 14px; background: var(--panel); border-bottom: 1px solid var(--box-line); position: relative; }
+.grp { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.nm { color: var(--dim); }
+button { font: inherit; font-size: .9em; padding: 3px 10px; border: 1px solid var(--box-line); background: var(--bg); color: var(--ink); border-radius: 6px; cursor: pointer; }
+button:hover { background: var(--tint); color: var(--accent); }
+button.on { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+.seg { display: inline-flex; }
+.seg button { border-radius: 0; margin-left: -1px; }
+.seg button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
+.seg button:last-child { border-radius: 0 6px 6px 0; }
+input.num { font: inherit; font-size: .9em; width: 5.2em; padding: 3px 6px; border: 1px solid var(--box-line); border-radius: 6px; background: var(--bg); color: var(--ink); text-align: right; }
+.right { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+#legend { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 14px; border-bottom: 1px solid var(--line); align-items: center; }
+.chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 12px; border: 1px solid var(--box-line); cursor: pointer; user-select: none; }
+.chip i { width: 14px; height: 14px; border-radius: 3px; display: inline-block; }
+.chip.off { opacity: .35; text-decoration: line-through; }
+.fig { flex: 1; position: relative; min-height: 0; }
+.fig canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+.ovl { position: absolute; top: 6px; right: 8px; display: flex; gap: 4px; }
+.readout { padding: 5px 14px; font-size: calc(22px * var(--k, 1)); line-height: 1.5; height: 1.9em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-top: 1px solid var(--line); }
+.readout b { color: var(--accent); }
+.readout sup { line-height: 0; }
+.pop { position: absolute; right: 14px; top: 100%; z-index: 10; background: var(--bg); border: 1px solid var(--box-line); border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,.18); padding: 12px 16px; max-width: min(620px, 92vw); max-height: 75vh; overflow: auto; }
+.pop[hidden] { display: none; }
+.pop .row { display: flex; gap: 8px; align-items: center; margin: 6px 0; flex-wrap: wrap; }
+.pop p { margin: .45em 0; }
+html.embed #bar .right > .nm { display: none !important; }
+[hidden] { display: none !important; }
+button:disabled { opacity: .35; cursor: default; }
+input[type=range] { width: 120px; }
+#pm { margin-left: 10px; }
+</style>
+</head>
+<body>
+<script>if (/[#&]embed=1/.test(location.hash)) document.documentElement.classList.add('embed');</script>
+<div id="wrap">
+  <div id="bar">
+    <div class="grp"><span class="nm">bars</span>
+      <span class="seg" id="mode"><button data-m="all">every n</button><button data-m="primes">primes only</button><button data-m="lam">prime powers (&Lambda;)</button></span>
+      <span class="seg" id="pm"><button data-p="bars">as bars</button><button data-p="cut">cut into 1s</button><button data-p="stack">stack up</button></span></div>
+    <div class="grp mG"><span class="nm" id="xLab">primes up to</span><input id="xI" class="num" type="text" inputmode="numeric">
+      <span class="seg" id="xs"><button data-x="30">30</button><button data-x="100">100</button><button data-x="1000">10<sup>3</sup></button><button data-x="10000">10<sup>4</sup></button><button data-x="100000">10<sup>5</sup></button><button data-x="1000000">10<sup>6</sup></button></span></div>
+    <div class="grp mG"><button id="goB"></button><input type="range" id="tR" min="0" max="1000" value="0"></div>
+    <div class="grp mG" id="stkG"><label><input type="checkbox" id="diagC" checked> y = x</label></div>
+    <div class="grp lsG"><span class="nm">up to</span>
+      <span class="seg" id="nsz"><button data-n="1000">10<sup>3</sup></button><button data-n="10000">10<sup>4</sup></button><button data-n="100000">10<sup>5</sup></button><button data-n="1000000">10<sup>6</sup></button></span></div>
+    <div class="grp lsG"><span class="nm">n from</span><input id="loI" class="num" type="text" inputmode="numeric"><span class="nm">to</span><input id="hiI" class="num" type="text" inputmode="numeric"></div>
+    <div class="grp lsG"><label><input type="checkbox" id="lnC"> ln x curve</label><label><input type="checkbox" id="sepC" checked> separate the blocks</label></div>
+    <div class="right"><span class="nm ver">v7</span><button id="viewB">View</button><button id="helpB">?</button><button id="dm"></button></div>
+    <div class="pop" id="viewP" hidden>
+      <div class="row"><span class="nm">text size</span><span class="seg" id="ksz"><button data-k="1">1</button><button data-k="1.2">1.2</button><button data-k="1.45">1.45</button></span></div>
+      <div class="row"><span class="nm">primes above 19</span><span class="seg" id="big"><button data-b="cycle">muted cycle</button><button data-b="grey">one grey</button></span></div>
+      <div class="row mG"><span class="nm">animation</span><span class="seg" id="spd"><button data-s="1.2">fast</button><button data-s="3">normal</button><button data-s="8">slow</button></span></div>
+      <div class="row mG"><span class="nm">stack up, height</span><span class="seg" id="ht"><button data-h="total">total</button><button data-h="diff">x &minus; total</button></span></div>
+      <div class="row mG"><label><input type="checkbox" id="sqC"> &plusmn;&radic;x guide (x &minus; total only)</label></div>
+    </div>
+    <div class="pop" id="helpP" hidden>
+      <p><b>Every n:</b> bar n is a stack of blocks, one block of height ln p for each prime factor p, counted with multiplicity, smallest prime at the bottom. So bar n is exactly ln n tall: 1000 is three ln 2 blocks and three ln 5 blocks. Primes are single blocks.</p>
+      <p><b>Primes only:</b> just the bars at primes. Averaged over a stretch they come out at about 1 per integer (density 1/ln x times height ln x): that is &theta;(x) = &sum; ln p &sim; x, the prime number theorem.</p>
+      <p><b>Primes only, cut into 1s:</b> each bar ln p (width 1) is cut into pieces of height 1, plus one shorter top piece. The button lays every piece down, in order of p, in a strip of height 1 starting at 0; the short top piece turns on its side (same area). The dashed box is the strip from 0 to x. (Up to 10<sup>5</sup>.)</p>
+      <p><b>Primes only, stack up:</b> each bar rises, staying in its own column p, until it sits on top of all the bars before it. The top of the stack at p is &theta;(p), the total of ln q over primes q &le; p, against y = x. View &gt; height switches to x &minus; total, drawn for every integer. The slider scrubs either animation.</p>
+      <p><b>Prime powers, cut into 1s / stack up:</b> the same two pictures with a bar ln p at every prime power p<sup>k</sup>. The stack is &psi;(x), which crosses y = x already at 19 and keeps crossing; the primes-only stack &theta;(x) stays below y = x as far as anyone has computed.</p>
+      <p><b>Prime powers (&Lambda;):</b> a block ln p at every prime power p<sup>k</sup>, nothing elsewhere. The running total is &psi;(x). These are the blocks the log sieve drops into every multiple: summing &Lambda;(d) over the divisors d of n rebuilds bar n.</p>
+      <p>Zoomed out (several bars per pixel), each pixel column shows the average stack of its bars. Click a prime in the legend to remove its blocks. Scroll or pinch to zoom, drag to pan, hover for the factorization.</p>
+    </div>
+  </div>
+  <div id="legend"></div>
+  <div class="fig" id="fig"><canvas id="cv"></canvas><div class="ovl"><button id="fitB">fit</button></div></div>
+  <div class="readout" id="ro"></div>
+</div>
+<script>
+(function () {
+const $ = id => document.getElementById(id);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const comma = n => (Math.round(n) + 0).toLocaleString('en-US').replace(/,/g, '\u202f');
+const MONO = '"Computer Modern Serif", "Latin Modern Roman", Georgia, serif';
+const st = { pm: 'bars', mode: 'all', N: 1000, lnC: false, sepC: true, k: 1, big: 'cycle', hide: new Set(), lo: 0.5, hi: 100.5, hov: null };
+
+// palette: per prime, shared with integer-motifs.html
+const SMALL = [2, 3, 5, 7, 11, 13, 17, 19];
+const SCOL = ['#2b62d9', '#1f9a55', '#e0353a', '#7b3fbf', '#f08a24', '#00897b', '#c2185b', '#6d4c41'];
+const NCYC = 12, CYC = [...Array(NCYC)].map((_, i) => `hsl(${(i * 137.5) % 360} 32% 58%)`);
+const NB = SMALL.length + NCYC;            // buckets: 8 small primes, then 12 cycle classes for larger primes
+let SPF, PI, PR;
+function build(N) {
+  SPF = new Uint32Array(N + 1); PR = [];
+  for (let i = 2; i <= N; i++) { if (!SPF[i]) { SPF[i] = i; PR.push(i); if (i * i <= N) for (let j = i * i; j <= N; j += i) if (!SPF[j]) SPF[j] = i; } }
+  PI = new Uint32Array(N + 1); let c = 0; for (let i = 0; i <= N; i++) { if (i >= 2 && SPF[i] === i) c++; PI[i] = c; }
+}
+const bucket = p => { const i = SMALL.indexOf(p); return i >= 0 ? i : SMALL.length + (st.big === 'grey' ? 0 : PI[p] % NCYC); };
+const colOf = b => b < SMALL.length ? SCOL[b] : (st.big === 'grey' ? (css('--box-rule') || '#999') : CYC[b - SMALL.length]);
+const hidden = p => st.hide.has(SMALL.includes(p) ? p : 'big');
+// blocks of n: list of [p, ln p], smallest first
+function blocks(n) {
+  const out = [];
+  if (n < 2) return out;
+  if (st.mode === 'primes') return SPF[n] === n ? [[n, Math.log(n)]] : out;
+  if (st.mode === 'lam') { const p = SPF[n]; let m = n; while (m % p === 0) m /= p; return m === 1 ? [[p, Math.log(p)]] : out; }
+  let m = n; while (m > 1) { const p = SPF[m]; out.push([p, Math.log(p)]); m /= p; }
+  return out;
+}
+const maxX = () => st.N;
+function factorHTML(n) { const f = new Map(); let m = n; while (m > 1) { const p = SPF[m]; f.set(p, (f.get(p) || 0) + 1); m /= p; }
+  return [...f].map(([p, e]) => `<span style="color:${colOf(bucket(p))}">${p}${e > 1 ? `<sup>${e}</sup>` : ''}</span>`).join(' &middot; '); }
+
+function legend() {
+  let h = '<span class="nm">click to remove:</span>';
+  SMALL.forEach((p, i) => { h += `<span class="chip${st.hide.has(p) ? ' off' : ''}" data-p="${p}"><i style="background:${SCOL[i]}"></i>${p}</span>`; });
+  h += `<span class="chip${st.hide.has('big') ? ' off' : ''}" data-p="big"><i style="background:${st.big === 'grey' ? css('--box-rule') : `linear-gradient(90deg,${CYC.slice(0, 6).join(',')})`}"></i>primes &gt; 19</span>`;
+  $('legend').innerHTML = h;
+}
+$('legend').addEventListener('click', e => { const c = e.target.closest('.chip'); if (!c) return; const k = c.dataset.p === 'big' ? 'big' : +c.dataset.p; st.hide.has(k) ? st.hide.delete(k) : st.hide.add(k); draw(); });
+
+// ---------- primes only: cut into 1s / stack up (merged from ln-p-mass.html v2, Dec 15) ----------
+const XCUT = 100000, NMAX = 1000000;
+const ms = { x: 100, t: 0, diag: true, ht: 'total', sq: false, spd: 3, lo: -1, hi: 105, hov: null };
+const massOn = () => (st.mode === 'primes' || st.mode === 'lam') && st.pm !== 'bars';
+const sgn = v => (v < 0 ? '&minus;' : '') + Math.abs(v).toFixed(2);
+let MPR = null, PC = null, mgeo = null, anim = null, dragT = false;
+// two sets of bars: primes (theta) and prime powers (Lambda, psi); P_ positions, H_ heights ln p, C_ index of p (colour), S_ running totals
+let SETS = null, P_, H_, C_, S_;
+function massSieve() { if (SETS) return; const N = NMAX + 400, c = new Uint8Array(N + 1), pr = [];
+  for (let i = 2; i <= N; i++) if (!c[i]) { pr.push(i); for (let j = i * i; j <= N; j += i) c[j] = 1; }
+  const mk = (pos, ci) => { const h = new Float64Array(pos.length), S = new Float64Array(pos.length + 1); for (let k = 0; k < pos.length; k++) { h[k] = Math.log(pr[ci[k]]); S[k + 1] = S[k] + h[k]; } return { P: pos, H: h, C: ci, S }; };
+  const pp = []; pr.forEach((p, i) => { for (let q = p; q <= N; q *= p) pp.push([q, i]); }); pp.sort((x, y) => x[0] - y[0]);
+  SETS = { primes: mk(pr, pr.map((_, i) => i)), lam: mk(pp.map(x => x[0]), pp.map(x => x[1])), pr }; MPR = pr; }
+function useSet() { massSieve(); const z = SETS[st.mode === 'lam' ? 'lam' : 'primes']; P_ = z.P; H_ = z.H; C_ = z.C; S_ = z.S; }
+const isLam = () => st.mode === 'lam';
+const fn = () => isLam() ? '&psi;' : '&theta;';
+const barName = i => { const q = P_[i], p = MPR[C_[i]]; if (q === p) return comma(p); let k = 0, r = q; while (r > 1) { r /= p; k++; } return `${comma(p)}<sup>${k}</sup> = ${comma(q)}`; };
+const piLE = x => { let a = 0, b = P_.length; while (a < b) { const m = (a + b) >> 1; if (P_[m] <= x) a = m + 1; else b = m; } return a; };
+const tot = n => S_[piLE(n)];
+const colI = i => i < 8 ? SCOL[i] : CYC[(i + 1) % NCYC];   // same colours as the bars (PI[p] % 12)
+function buildCut() {
+  const n = piLE(Math.min(ms.x, XCUT)), pi = [], y0 = [], h = [], s = []; let acc = 0;
+  for (let i = 0; i < n; i++) { let L = H_[i], y = 0; while (L > 1e-12) { const hh = Math.min(1, L); pi.push(i); y0.push(y); h.push(hh); s.push(acc); acc += hh; y += hh; L -= hh; } }
+  PC = { n, pi, y0, h, s, total: acc };
+}
+const ease = u => u < 0 ? 0 : u > 1 ? 1 : u * u * (3 - 2 * u);
+const lerp = (a, b, u) => a + (b - a) * u;
+function cutGeo(j, t) { const N = PC.h.length, D = 0.7, u = ease((t - D * j / Math.max(1, N)) / (1 - D)), p = P_[PC.pi[j]], h = PC.h[j];
+  return [lerp(p - 0.5, PC.s[j], u), lerp(PC.y0[j], 0, u), lerp(1, h, u), lerp(h, 1, u)]; }
+function stackGeo(i, t, n) { const D = 0.4, u = ease((t - D * i / Math.max(1, n)) / (1 - D)); return [P_[i] - 0.5, lerp(0, S_[i], u), 1, H_[i]]; }
+const nPrimes = () => piLE(ms.x);
+const diffView = () => st.pm === 'stack' && ms.ht === 'diff';
+function mFit() { const xx = st.pm === 'cut' ? Math.min(ms.x, XCUT) : ms.x, pad = Math.max(1, xx * 0.03); ms.lo = -pad; ms.hi = xx + pad; }
+function mClamp() { const M = (st.pm === 'cut' ? Math.min(ms.x, XCUT) : ms.x) * 1.2 + 5; const span = Math.min(Math.max(ms.hi - ms.lo, 3), M + 5); if (ms.lo < -5 - M * 0.05) ms.lo = -5 - M * 0.05; ms.hi = ms.lo + span; if (ms.hi > M) { ms.hi = M; ms.lo = M - span; } }
+function enterMass() { useSet(); cancelAnimationFrame(anim); ms.t = 0; ms.hov = null; if (st.pm === 'cut') ms.x = Math.min(ms.x, XCUT); buildCut(); mFit(); }
+function mDraw() {
+  useSet(); if (!PC) buildCut();
+  for (const b of $('xs').children) { b.classList.toggle('on', +b.dataset.x === ms.x); b.disabled = st.pm === 'cut' && +b.dataset.x > XCUT; }
+  for (const b of $('spd').children) b.classList.toggle('on', +b.dataset.s === ms.spd);
+  for (const b of $('ht').children) b.classList.toggle('on', b.dataset.h === ms.ht);
+  $('stkG').hidden = st.pm !== 'stack' || ms.ht === 'diff';
+  $('goB').textContent = st.pm === 'cut' ? (ms.t > 0.5 ? 'stand up' : 'lay down') : (ms.t > 0.5 ? 'take down' : 'stack up');
+  $('goB').disabled = $('tR').disabled = diffView();
+  if (!dragT) $('tR').value = Math.round(ms.t * 1000);
+  if (document.activeElement !== $('xI')) $('xI').value = ms.x;
+  $('xLab').textContent = isLam() ? 'prime powers up to' : 'primes up to';
+  const el = $('fig'), cv = $('cv'), W = el.clientWidth, H = el.clientHeight; if (!W || !H) return;
+  const dpr = window.devicePixelRatio || 1; cv.width = W * dpr; cv.height = H * dpr;
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const K = st.k, fs = 14 * K, ml = 70 * K, mr = 16, mt = 14, mb = 34 * K, pw = W - ml - mr, ph = H - mt - mb;
+  g.fillStyle = css('--bg'); g.fillRect(0, 0, W, H);
+  const lo = ms.lo, hi = ms.hi, span = hi - lo, X = x => ml + (x - lo) / span * pw, ppu = pw / span, t = ms.t;
+  let rects = [], ylo = 0, yhi = 1.5, line = null;
+  if (st.pm === 'cut') {
+    for (let j = 0; j < PC.h.length; j++) { const [L, B, w, h] = cutGeo(j, t); if (L + w < lo || L > hi) continue; rects.push([L, B, w, h, PC.pi[j]]); }
+    yhi = Math.max(1.5, Math.log(Math.max(3, Math.min(ms.x, XCUT))) * 1.1);
+  } else if (!diffView()) {
+    const n = nPrimes(), i0 = Math.max(0, piLE(lo) - 1), i1 = Math.min(n - 1, piLE(hi));
+    let top = 0, bot = Infinity;
+    for (let i = i0; i <= i1; i++) { const r = stackGeo(i, t, n); if (r[0] + 1 < lo || r[0] > hi) continue; rects.push([...r, i]); top = Math.max(top, r[1] + r[3]); bot = Math.min(bot, r[1]); }
+    if (ms.diag) { const a = Math.max(lo, 0), b = Math.min(hi, ms.x); if (b > a) { top = Math.max(top, b); bot = Math.min(bot, a); } }
+    yhi = Math.max(1.5, top); ylo = bot === Infinity ? 0 : bot;
+    if (ylo < 0.35 * yhi) ylo = 0;
+    const pad = (yhi - ylo) * 0.05; yhi += pad; if (ylo > 0) ylo = Math.max(0, ylo - pad);
+  } else {
+    const a = Math.max(1, Math.ceil(lo)), b = Math.min(ms.x, Math.floor(hi)); line = []; let mn = 0, mx = 0;
+    if (b >= a) {
+      const cols = Math.ceil(pw), per = (b - a + 1) / cols;
+      if (per <= 1) for (let n = a; n <= b; n++) { const v = n - tot(n); line.push([n, v, v]); mn = Math.min(mn, v); mx = Math.max(mx, v); }
+      else for (let c = 0; c < cols; c++) { const n0 = Math.floor(a + c * per), n1 = Math.min(b, Math.floor(a + (c + 1) * per) - 1); if (n1 < n0) continue;
+        let lo2 = Infinity, hi2 = -Infinity, k = piLE(n0), T = S_[k];
+        for (let n = n0; n <= n1; n++) { while (k < P_.length && P_[k] <= n) { T += H_[k]; k++; } const v = n - T; if (v < lo2) lo2 = v; if (v > hi2) hi2 = v; }
+        line.push([(n0 + n1) / 2, lo2, hi2]); mn = Math.min(mn, lo2); mx = Math.max(mx, hi2); }
+    }
+    if (ms.sq) { const r = Math.sqrt(Math.min(hi, ms.x)); mn = Math.min(mn, -r); mx = Math.max(mx, r); }
+    const pad = Math.max(1, (mx - mn) * 0.06); ylo = mn - pad; yhi = mx + pad;
+  }
+  const Y = v => mt + ph - (v - ylo) / (yhi - ylo) * ph;
+  g.font = `${fs}px ${MONO}`; g.fillStyle = css('--dim'); g.strokeStyle = css('--line'); g.lineWidth = 1;
+  const nice = (sp, n) => { const raw = sp / n, p10 = Math.pow(10, Math.floor(Math.log10(raw))), r = raw / p10; return (r < 1.5 ? 1 : r < 3.5 ? 2 : r < 7.5 ? 5 : 10) * p10; };
+  const ys = nice(yhi - ylo, Math.max(3, ph / (60 * K)));
+  g.textAlign = 'right'; g.textBaseline = 'middle';
+  for (let v = Math.ceil(ylo / ys) * ys; v <= yhi; v += ys) { g.beginPath(); g.moveTo(ml, Y(v)); g.lineTo(ml + pw, Y(v)); g.stroke(); g.fillText(ys < 1 ? +v.toFixed(2) : comma(v), ml - 6, Y(v)); }
+  const xs = Math.max(1, nice(span, Math.max(3, pw / (90 * K))));
+  g.textAlign = 'center'; g.textBaseline = 'top';
+  for (let v = Math.ceil(lo / xs) * xs; v <= hi; v += xs) g.fillText(comma(v), X(v), mt + ph + 8);
+  g.save(); g.beginPath(); g.rect(ml, mt, pw, ph); g.clip();
+  if (st.pm === 'cut') {
+    const xx = Math.min(ms.x, XCUT);
+    g.strokeStyle = css('--dim'); g.lineWidth = 1.2; g.setLineDash([5, 4]); g.strokeRect(X(0), Y(1), X(xx) - X(0), Y(0) - Y(1)); g.setLineDash([]);
+    if (ppu >= 8) { g.strokeStyle = css('--line'); g.beginPath(); for (let n = 1; n < xx; n++) { if (n < lo || n > hi) continue; g.moveTo(X(n), Y(0)); g.lineTo(X(n), Y(1)); } g.stroke(); }
+  }
+  if (st.pm === 'stack' && !diffView() && ms.diag) { g.strokeStyle = css('--ink'); g.lineWidth = 1.4; g.setLineDash([6, 4]); g.beginPath(); g.moveTo(X(0), Y(0)); g.lineTo(X(ms.x), Y(ms.x)); g.stroke(); g.setLineDash([]); }
+  if (st.pm === 'stack' && !diffView() && t > 0.98 && rects.length) {
+    g.strokeStyle = css('--dim'); g.lineWidth = 1; g.beginPath(); const n = nPrimes();
+    for (const [L, B, w, h, i] of rects) { const nx = i + 1 < n ? P_[i + 1] - 0.5 : ms.x + 0.5; g.moveTo(X(L + 1), Y(B + h)); g.lineTo(X(nx), Y(B + h)); }
+    g.stroke();
+  }
+  const sep = css('--bg');
+  for (const [L, B, w, h, i] of rects) {
+    const x0 = X(L), y1 = Y(B), pwid = Math.max(1, X(L + w) - x0), phh = Math.max(1, y1 - Y(B + h));
+    g.fillStyle = colI(C_[i]); g.fillRect(x0, y1 - phh, pwid, phh);
+    if (pwid >= 4 && phh >= 4) { g.strokeStyle = sep; g.lineWidth = 1; g.strokeRect(x0 + .5, y1 - phh + .5, pwid - 1, phh - 1); }
+    if (ms.hov === i) { g.strokeStyle = css('--hi'); g.lineWidth = 2; g.strokeRect(x0 - 1, y1 - phh - 1, pwid + 2, phh + 2); }
+  }
+  if (line) {
+    g.strokeStyle = css('--line'); g.lineWidth = 1; g.beginPath(); g.moveTo(ml, Y(0)); g.lineTo(ml + pw, Y(0)); g.stroke();
+    if (ms.sq) { g.strokeStyle = css('--dim'); g.setLineDash([5, 4]); for (const s of [1, -1]) { g.beginPath(); for (let px = 0; px <= pw; px += 2) { const u = lo + px / pw * span; if (u < 1) continue; g.lineTo(ml + px, Y(s * Math.sqrt(u))); } g.stroke(); } g.setLineDash([]); }
+    g.strokeStyle = css('--accent'); g.lineWidth = 1.5; g.beginPath();
+    if (ppu >= 1) { for (const [n, v] of line) { g.lineTo(X(n - 0.5), Y(v)); g.lineTo(X(n + 0.5), Y(v)); } g.stroke(); }
+    else { for (const [n, a, b] of line) { const x = X(n); g.moveTo(x, Y(a)); g.lineTo(x, Y(b) - 0.5); } g.stroke(); }
+    if (ms.hov !== null) { const n = ms.hov; g.fillStyle = css('--hi'); g.beginPath(); g.arc(X(n), Y(n - tot(n)), 4, 0, 7); g.fill(); }
+  }
+  g.restore();
+  g.strokeStyle = css('--box-rule'); g.lineWidth = 1; g.strokeRect(ml, mt, pw, ph);
+  mgeo = { ml, pw, mt, ph, ylo, yhi, rects };
+  mReadout();
+}
+function mReadout() {
+  const i = ms.hov;
+  if (diffView()) {
+    if (i !== null) { const T = tot(i); $('ro').innerHTML = `n = <b>${comma(i)}</b>: ${fn()}(n) = ${T.toFixed(2)}, &nbsp; n &minus; ${fn()}(n) = <b>${sgn(i - T)}</b> &nbsp; (&radic;n = ${Math.sqrt(i).toFixed(1)})`; return; }
+    $('ro').innerHTML = `x = ${comma(ms.x)}: x &minus; ${fn()}(x) = <b>${sgn(ms.x - tot(ms.x))}</b>`; return;
+  }
+  if (i !== null) {
+    const p = P_[i], L = H_[i], nm = barName(i), lp = `ln ${comma(MPR[C_[i]])}`;
+    if (st.pm === 'cut') { const k = Math.floor(L + 1e-12); $('ro').innerHTML = `<b>${nm}</b>: ${lp} = <b>${L.toFixed(3)}</b> = ${k} piece${k === 1 ? '' : 's'} of height 1 + ${(L - k).toFixed(3)}`; }
+    else $('ro').innerHTML = `<b>${nm}</b>: ${lp} = ${L.toFixed(3)} sits on ${S_[i].toFixed(2)}; ${fn()}(${comma(p)}) = <b>${S_[i + 1].toFixed(2)}</b> &nbsp; (${comma(p)} &minus; ${fn()} = ${sgn(p - S_[i + 1])})`;
+    return;
+  }
+  if (st.pm === 'cut') $('ro').innerHTML = `${comma(PC.n)} ${isLam() ? 'prime powers' : 'primes'} up to ${comma(Math.min(ms.x, XCUT))}: ${comma(PC.h.length)} pieces, total height of the bars <b>${PC.total.toFixed(2)}</b>, against x = <b>${comma(Math.min(ms.x, XCUT))}</b> (ratio ${(PC.total / Math.min(ms.x, XCUT)).toFixed(3)})`;
+  else { const T = tot(ms.x); $('ro').innerHTML = `${comma(nPrimes())} ${isLam() ? 'prime powers' : 'primes'} up to ${comma(ms.x)}: stack height ${fn()}(x) = <b>${T.toFixed(2)}</b>, against x = <b>${comma(ms.x)}</b> (ratio ${(T / ms.x).toFixed(4)})`; }
+}
+function mHit(ox, oy) {
+  if (!mgeo) return null; const x = ms.lo + (ox - mgeo.ml) / mgeo.pw * (ms.hi - ms.lo), y = mgeo.ylo + (mgeo.mt + mgeo.ph - oy) / mgeo.ph * (mgeo.yhi - mgeo.ylo);
+  if (diffView()) { const n = Math.round(x); return n >= 1 && n <= ms.x ? n : null; }
+  const tolY = 0.02 * (mgeo.yhi - mgeo.ylo), tolX = 2 / mgeo.pw * (ms.hi - ms.lo); let best = null;
+  for (const [L, B, w, h, i] of mgeo.rects) if (x >= L - tolX && x <= L + w + tolX && y >= B - tolY && y <= B + h + tolY) best = i;
+  if (best === null && st.pm === 'stack' && ms.t > 0.99) { const j = piLE(x) - 1; if (j >= 0 && j < nPrimes()) best = j; }
+  return best;
+}
+function go() {
+  const from = ms.t, to = ms.t > 0.5 ? 0 : 1, t0 = performance.now(), dur = ms.spd * 1000 * Math.abs(to - from || 1);
+  cancelAnimationFrame(anim);
+  const step = now => { const u = Math.min(1, (now - t0) / dur); ms.t = lerp(from, to, u); draw(); if (u < 1) anim = requestAnimationFrame(step); };
+  anim = requestAnimationFrame(step);
+}
+
+let geo = null;
+function draw() {
+  const mon = massOn();
+  $('pm').hidden = st.mode === 'all';
+  for (const b of $('pm').children) b.classList.toggle('on', b.dataset.p === st.pm);
+  document.querySelectorAll('.lsG').forEach(e => e.hidden = mon);
+  document.querySelectorAll('.mG').forEach(e => e.hidden = !mon);
+  $('legend').hidden = mon;
+  for (const b of $('mode').children) b.classList.toggle('on', b.dataset.m === st.mode);
+  for (const b of $('nsz').children) b.classList.toggle('on', +b.dataset.n === st.N);
+  for (const b of $('ksz').children) b.classList.toggle('on', +b.dataset.k === st.k);
+  for (const b of $('big').children) b.classList.toggle('on', b.dataset.b === st.big);
+  document.body.style.setProperty('--k', st.k);
+  if (mon) { mDraw(); return; }
+  legend();
+  const el = $('fig'), cv = $('cv'), W = el.clientWidth, H = el.clientHeight; if (!W || !H) return;
+  const dpr = window.devicePixelRatio || 1; cv.width = W * dpr; cv.height = H * dpr;
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const K = st.k, fs = 14 * K, ml = 58 * K, mr = 16, mt = 14, mb = 34 * K, pw = W - ml - mr, ph = H - mt - mb;
+  g.fillStyle = css('--bg'); g.fillRect(0, 0, W, H);
+  const lo = st.lo, hi = st.hi, X = x => ml + (x - lo) / (hi - lo) * pw, ppb = pw / (hi - lo);
+  const n0 = Math.max(1, Math.ceil(lo)), n1 = Math.min(maxX(), Math.floor(hi));
+  // y range: up to the largest ln in view (or the gaps)
+  const ymax = Math.log(Math.max(3, n1)) * 1.08;
+  const Y = v => mt + ph - v / ymax * ph;
+  // grid
+  g.font = `${fs}px ${MONO}`; g.fillStyle = css('--dim'); g.strokeStyle = css('--line'); g.lineWidth = 1;
+  const ys = ymax > 12 ? 5 : ymax > 6 ? 2 : 1;
+  g.textAlign = 'right'; g.textBaseline = 'middle';
+  for (let v = 0; v <= ymax; v += ys) { g.beginPath(); g.moveTo(ml, Y(v)); g.lineTo(ml + pw, Y(v)); g.stroke(); g.fillText(v, ml - 6, Y(v)); }
+  const span = hi - lo, raw = span / Math.max(3, pw / (90 * K)), p10 = Math.pow(10, Math.floor(Math.log10(raw))), r = raw / p10, xs = Math.max(1, (r < 1.5 ? 1 : r < 3.5 ? 2 : r < 7.5 ? 5 : 10) * p10);
+  g.textAlign = 'center'; g.textBaseline = 'top';
+  for (let v = Math.ceil(lo / xs) * xs; v <= hi; v += xs) { if (v < 1) continue; g.fillText(comma(v), X(v), mt + ph + 8); }
+  g.textAlign = 'right'; g.fillText('n', ml + pw, mt + ph + 8 + fs * 1.3);
+  g.save(); g.beginPath(); g.rect(ml, mt, pw, ph); g.clip();
+  const sepCol = css('--bg');
+  if (ppb >= 1.5) {
+    const bw = Math.max(1, ppb * (ppb >= 6 ? .86 : 1));
+    for (let n = n0; n <= n1; n++) {
+      let y0 = Y(0); const x = X(n) - bw / 2;
+      for (const [p, h] of blocks(n)) { if (hidden(p)) continue; const y1 = Y(0) - (Y(0) - Y(h)); const hh = Y(0) - Y(h);
+        g.fillStyle = colOf(bucket(p)); g.fillRect(x, y0 - hh, bw, hh);
+        if (st.sepC && hh > 4 && bw >= 4) { g.fillStyle = sepCol; g.fillRect(x, y0 - hh, bw, 1); }
+        y0 -= hh; }
+      if (st.hov === n) { g.strokeStyle = css('--hi'); g.lineWidth = 2; g.strokeRect(x - 1, Y(Math.log(Math.max(n, 1))) - 1, bw + 2, Y(0) - Y(Math.log(Math.max(n, 1))) + 2); }
+    }
+  } else {
+    // several bars per pixel: draw each pixel column's average stack
+    const sums = new Float64Array(NB);
+    for (let px = 0; px < pw; px++) {
+      const a = Math.max(n0, Math.ceil(lo + px / pw * span)), b = Math.min(n1, Math.ceil(lo + (px + 1) / pw * span) - 1); if (b < a) continue;
+      sums.fill(0);
+      for (let n = a; n <= b; n++) for (const [p, h] of blocks(n)) if (!hidden(p)) sums[bucket(p)] += h;
+      const cnt = b - a + 1; let y0 = Y(0);
+      for (let i = 0; i < NB; i++) { if (!sums[i]) continue; const hh = (Y(0) - Y(sums[i] / cnt)); g.fillStyle = colOf(i); g.fillRect(ml + px, y0 - hh, 1, hh); y0 -= hh; }
+    }
+  }
+  if (st.lnC) {
+    g.strokeStyle = css('--ink'); g.lineWidth = 1.6; g.setLineDash([6, 4]); g.beginPath();
+    for (let px = 0; px <= pw; px += 2) { const x = lo + px / pw * span; if (x < 1.5) continue; const v = Math.log(x); g.lineTo(ml + px, Y(v)); }
+    g.stroke(); g.setLineDash([]);
+  }
+  if (st.vals && st.mode === 'primes' && ppb >= 24) {
+    // link-only (#vals=1): each prime bar labelled with ln p to 3 significant figures
+    g.fillStyle = css('--ink'); g.font = `${fs * 1.15}px ${getComputedStyle(document.body).fontFamily}`; g.textAlign = 'center'; g.textBaseline = 'bottom';
+    for (let n = n0; n <= n1; n++) { const bl = blocks(n); if (!bl.length || hidden(bl[0][0])) continue; const h = bl.reduce((a, b) => a + b[1], 0); const t = h.toPrecision(3), w = g.measureText(t).width + 6, fh = fs * 1.2; g.fillStyle = css('--bg'); g.fillRect(X(n) - w / 2, Y(h) - 4 - fh, w, fh); g.fillStyle = css('--ink'); g.fillText(t, X(n), Y(h) - 4); }
+  }
+  g.restore();
+  g.strokeStyle = css('--box-rule'); g.strokeRect(ml, mt, pw, ph);
+  geo = { ml, pw, lo, hi };
+  for (const [id, v] of [['loI', n0], ['hiI', n1]]) if (document.activeElement !== $(id)) $(id).value = v;
+  readout(n0, n1);
+}
+function readout(n0, n1) {
+  const n = st.hov;
+  if (n !== null && n >= 1 && n <= maxX()) {
+    const bl = blocks(n);
+    $('ro').innerHTML = n < 2 ? '<b>1</b>: no blocks (ln 1 = 0)' : `<b>${comma(n)}</b> = ${factorHTML(n)} &nbsp; ln ${comma(n)} = <b>${Math.log(n).toFixed(3)}</b>` + (st.mode !== 'all' ? (bl.length ? ` &nbsp; bar ${bl[0][1].toFixed(3)} (ln ${bl[0][0]})` : ' &nbsp; no bar here') : ` = ${bl.map(([p]) => `ln ${p}`).join(' + ')}`);
+    return;
+  }
+  // visible window: total height and average per position
+  let S = 0; for (let m = n0; m <= n1; m++) for (const [p, h] of blocks(m)) if (!hidden(p)) S += h;
+  const w = n1 - n0 + 1;
+  $('ro').innerHTML = `n from ${comma(n0)} to ${comma(n1)}: total height <b>${S.toFixed(1)}</b> over ${comma(w)} integers, average <b>${(S / w).toFixed(3)}</b> per integer` + (st.mode === 'all' ? ` (ln of the middle: ${Math.log((n0 + n1) / 2).toFixed(3)})` : '');
+}
+// interaction
+const cv = $('cv');
+function clamp() { const M = maxX() + 0.5, span = Math.min(Math.max(st.hi - st.lo, 4), M - 0.5); if (st.lo < 0.5) st.lo = 0.5; st.hi = st.lo + span; if (st.hi > M) { st.hi = M; st.lo = M - span; } }
+cv.addEventListener('wheel', e => { e.preventDefault(); const M = massOn(), G = M ? mgeo : geo, S = M ? ms : st; if (!G) return; const span = S.hi - S.lo;
+  if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY)) { const d = e.deltaX / G.pw * span; S.lo += d; S.hi += d; }
+  else { const f = Math.exp(e.deltaY * (e.ctrlKey ? 0.012 : 0.0018)), xc = S.lo + (e.offsetX - G.ml) / G.pw * span; S.lo = xc - (xc - S.lo) * f; S.hi = xc + (S.hi - xc) * f; }
+  M ? mClamp() : clamp(); draw(); }, { passive: false });
+let d = null;
+cv.addEventListener('pointerdown', e => { d = { x: e.offsetX }; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointermove', e => {
+  if (massOn()) {
+    if (d && mgeo) { const dx = e.offsetX - d.x; d.x = e.offsetX; const dd = -dx / mgeo.pw * (ms.hi - ms.lo); ms.lo += dd; ms.hi += dd; mClamp(); draw(); return; }
+    const v = mHit(e.offsetX, e.offsetY); if (v !== ms.hov) { ms.hov = v; draw(); } return; }
+  if (d && geo) { const dx = e.offsetX - d.x; d.x = e.offsetX; const dd = -dx / geo.pw * (st.hi - st.lo); st.lo += dd; st.hi += dd; clamp(); draw(); return; }
+  if (!geo) return; const x = st.lo + (e.offsetX - geo.ml) / geo.pw * (st.hi - st.lo), n = Math.round(x);
+  const v = (e.offsetX >= geo.ml && e.offsetX <= geo.ml + geo.pw) ? n : null; if (v !== st.hov) { st.hov = v; draw(); } });
+cv.addEventListener('pointerup', () => { d = null; });
+cv.addEventListener('pointerleave', () => { if (!d) { st.hov = null; ms.hov = null; draw(); } });
+const seg = (id, f) => $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (b) { f(b.dataset); clamp(); draw(); } });
+seg('mode', dd => { if (dd.m === st.mode) return; const was = massOn(); st.mode = dd.m;
+  if (!massOn()) { cancelAnimationFrame(anim); return; }
+  if (!was) { enterMass(); return; }
+  // primes <-> prime powers inside cut / stack: keep x, the animation state and the view, swap only the bars
+  ms.hov = null; useSet(); buildCut(); });
+seg('pm', dd => { if (dd.p !== st.pm) { st.pm = dd.p; if (massOn()) enterMass(); } });
+function setX(x) { ms.x = Math.max(2, Math.min(st.pm === 'cut' ? XCUT : NMAX, x)); buildCut(); mFit(); }
+$('xs').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.disabled) { setX(+b.dataset.x); draw(); } });
+seg('spd', dd => ms.spd = +dd.s);
+seg('ht', dd => { ms.ht = dd.h; ms.hov = null; });
+$('xI').addEventListener('keydown', e => { if (e.key === 'Enter') { const v = parseInt(e.target.value.replace(/[^0-9]/g, ''), 10); if (v >= 2) { setX(v); draw(); } e.target.select(); } });
+$('xI').addEventListener('change', e => { const v = parseInt(e.target.value.replace(/[^0-9]/g, ''), 10); if (v >= 2 && v !== ms.x) { setX(v); draw(); } });
+$('xI').addEventListener('focus', e => e.target.select());
+$('diagC').addEventListener('change', e => { ms.diag = e.target.checked; draw(); });
+$('sqC').addEventListener('change', e => { ms.sq = e.target.checked; draw(); });
+$('goB').onclick = go;
+$('tR').addEventListener('input', e => { cancelAnimationFrame(anim); dragT = true; ms.t = +e.target.value / 1000; draw(); dragT = false; });
+seg('nsz', dd => { st.N = +dd.n; build(st.N); });
+seg('ksz', dd => st.k = +dd.k);
+seg('big', dd => st.big = dd.b);
+for (const k of ['lnC', 'sepC']) { $(k).checked = st[k]; $(k).addEventListener('change', e => { st[k] = e.target.checked; draw(); }); }
+// typed bounds: n from a to b (Enter or leaving the box applies; N grows if b is past it)
+function applyBounds() {
+  const num = id => parseInt($(id).value.replace(/[^0-9]/g, ''), 10);
+  let a = num('loI'), b = num('hiI'); if (!(a >= 1)) a = Math.ceil(st.lo); if (!(b >= 1)) b = Math.floor(st.hi);
+  if (b < a) [a, b] = [b, a];
+  if (b > st.N) { const N = [1000, 10000, 100000, 1000000].find(v => v >= b) || 1000000; if (N !== st.N) { st.N = N; build(N); } }
+  st.lo = a - 0.5; st.hi = b + 0.5; clamp(); draw();
+}
+for (const id of ['loI', 'hiI']) { $(id).addEventListener('keydown', e => { if (e.key === 'Enter') { applyBounds(); e.target.select(); } });
+  $(id).addEventListener('change', applyBounds); $(id).addEventListener('focus', e => e.target.select()); }
+$('fitB').onclick = () => { if (massOn()) mFit(); else { st.lo = 0.5; st.hi = maxX() + 0.5; } draw(); };
+for (const [b, p] of [['viewB', 'viewP'], ['helpB', 'helpP']]) $(b).addEventListener('click', e => { e.stopPropagation(); const was = !$(p).hidden; $('viewP').hidden = $('helpP').hidden = true; $(p).hidden = was; });
+document.addEventListener('click', e => { if (!e.target.closest('.pop')) $('viewP').hidden = $('helpP').hidden = true; });
+// dark mode toggle (same key as the other pages)
+const dm = $('dm'); const paint = () => { dm.textContent = document.documentElement.dataset.motif === 'hd' ? 'Light' : 'Dark'; };
+dm.onclick = () => { const r = document.documentElement, on = r.dataset.motif !== 'hd'; if (on) r.dataset.motif = 'hd'; else delete r.dataset.motif; try { localStorage.setItem('handout-motif', on ? 'hd' : 'h'); } catch (e) {} paint(); draw(); };
+paint();
+new ResizeObserver(draw).observe($('fig'));
+{ const q = k => { const m = new RegExp('[#&]' + k + '=([^&]+)').exec(location.hash); return m ? decodeURIComponent(m[1]) : undefined; };
+  if (['all', 'primes', 'lam'].includes(q('mode'))) st.mode = q('mode');
+  if ([1000, 10000, 100000, 1000000].includes(+q('N'))) st.N = +q('N');
+  if (q('hi')) { st.lo = +(q('lo') || 0.5); st.hi = +q('hi'); }
+  if (q('curve') === '1') { st.lnC = true; $('lnC').checked = true; }
+  if (q('vals') === '1') st.vals = true;
+  // primes only, cut / stack: #mode=primes&pm=cut|stack&x=100&t=0..1&ht=diff&sq=1&diag=0 (lo, hi then set that view)
+  if (['cut', 'stack'].includes(q('pm'))) { st.pm = q('pm'); if (+q('x') >= 2) ms.x = Math.min(NMAX, +q('x'));
+    if (massOn()) { enterMass(); if (q('t') !== undefined) ms.t = Math.max(0, Math.min(1, +q('t'))); if (q('hi')) { ms.lo = +(q('lo') || 0); ms.hi = +q('hi'); }
+      if (q('ht') === 'diff') ms.ht = 'diff'; if (q('sq') === '1') { ms.sq = true; $('sqC').checked = true; } if (q('diag') === '0') { ms.diag = false; $('diagC').checked = false; } } } }
+build(st.N); clamp(); draw();
+})();
+</script>
+<script>/* Website copy: no version label (Eric, Dec 5 2026); local file: keeps it. */
+if (location.protocol !== 'file:') { document.title = document.title.replace(/\s+v\d+$/, ''); document.querySelectorAll('.ver').forEach(e => e.remove()); }</script>
+</body>
+</html>
