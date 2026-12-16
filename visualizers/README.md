@@ -1,7 +1,7 @@
 # Visualizers
 
 Interactive pages for this project (Bitcoin, digital signatures and
-zero-knowledge proofs). Each folder is one page, copied from
+zero-knowledge proofs). Each folder is one self-contained page (CSS and JS inlined), built from
 [crischai1/cryptography-widgets](https://github.com/crischai1/cryptography-widgets)
 (`site/<name>/`, commit `fc5b1da`), where they are live at
 [crypto.labs.crischai.com](https://crypto.labs.crischai.com/). Open a folder's
@@ -13,5 +13,6 @@ zero-knowledge proofs). Each folder is one page, copied from
 | [zk-coloring](zk-coloring/) | [/zk-coloring/](https://crypto.labs.crischai.com/zk-coloring/) | The GMW zero-knowledge proof that a graph is 3-colorable, with SHA-256 commitments and a cheating prover |
 | [zk-sudoku](zk-sudoku/) | [/zk-sudoku/](https://crypto.labs.crischai.com/zk-sudoku/) | The commitment-based zero-knowledge proof that a sudoku has a solution (Gradwohl, Naor, Pinkas and Rothblum, 2007) |
 
-The only change from the originals is each page's "All widgets" link, which
+The changes from the originals: each page's `style.css` and scripts are
+inlined into its `index.html`, and its "All widgets" link
 points at crypto.labs.crischai.com instead of `../`.
