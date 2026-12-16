@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Elliptic Curves v4</title>
+<title>Elliptic Curves v5</title>
 <script>try{if(localStorage.getItem('handout-motif')==='hd')document.documentElement.dataset.motif='hd';}catch(e){}</script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/dreampulse/computer-modern-web-font@master/font/Serif/cmun-serif.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/dreampulse/computer-modern-web-font@master/font/Typewriter/cmun-typewriter.css">
@@ -49,8 +49,9 @@ input[type=range] { width: 9ch; }
 .msg { color: var(--err); font-size: .9em; }
 .cnt { font: .9em var(--mono); color: var(--dim); }
 body:not([data-tab=real]) .rOnly, body[data-tab=real] .fOnly, body:not([data-tab=mult]) .mOnly,
-body:not([data-tab=fp]) .fpOnly, body[data-tab=mult] .rfOnly { display: none !important; }
-body[data-v3d="1"] #realWin, body[data-v3d="1"] #fpWin, body:not([data-v3d="1"]) #win3d { display: none !important; }
+body:not([data-tab=fp]) .fpOnly { display: none !important; }
+body[data-v3d="1"] #realWin, body[data-v3d="1"] #multWin, body:not([data-v3d="1"]) #win3d { display: none !important; }
+#mP { width: 12ch; } #mk { width: 7ch; }
 #c3 { cursor: grab; }
 #sS { width: 18ch; }
 label.chk { font-size: .9em; white-space: nowrap; cursor: pointer; }
@@ -82,7 +83,7 @@ body:not([data-tab=real]) #realWin, body:not([data-tab=fp]) #fpWin, body:not([da
 </head>
 <body data-tab="real">
 <div id="bar">
-  <span class="title">Elliptic Curves<span class="ver">v4</span></span>
+  <span class="title">Elliptic Curves<span class="ver">v5</span></span>
   <div class="grp">
     <button id="tReal" class="on">Real curve</button>
     <button id="tFp">Over F<sub>p</sub></button>
@@ -116,7 +117,7 @@ body:not([data-tab=real]) #realWin, body:not([data-tab=fp]) #fpWin, body:not([da
     <button id="sPlay">▶ extend</button>
     <label class="chk"><input type="checkbox" id="latChk" checked> grid points on the line</label>
   </div>
-  <div class="grp rfOnly">
+  <div class="grp rOnly">
     <span class="sep"></span>
     <button id="go3d" style="min-width:15ch">Multiples of P in 3D</button>
     <span><i>n</i> up to</span><button id="v3Dn">−</button><span class="cnt" id="v3N" style="display:inline-block;min-width:3ch;text-align:center">8</span><button id="v3Up">+</button>
@@ -124,12 +125,11 @@ body:not([data-tab=real]) #realWin, body:not([data-tab=fp]) #fpWin, body:not([da
     <span>how <i>kP</i> is made:</span><button id="v3kDn">◀</button><span class="cnt" id="v3K" style="display:inline-block;min-width:6ch;text-align:center">k = 3</span><button id="v3kUp">▶</button>
   </div>
   <div class="grp mOnly">
-    <span class="var">P</span> = <input type="text" id="mP">
-    <span class="var">Q</span> = <input type="text" id="mQ">
-    <button id="mFind">Find <span class="var">k</span> with <span class="var">kP</span> = <span class="var">Q</span></button>
-    <span class="msg" id="mMsg"></span>
+    <span class="var">P</span> = <input type="text" id="mP" class="fixed">
+    <span class="var">k</span> = <button id="mkDn">◀</button><input type="text" id="mk" class="fixed"><button id="mkUp">▶</button>
     <span class="sep"></span>
-    <button id="m3d" title="shows these multiples in 3D on the Over F_p tab">nP in 3D</button>
+    <button id="m3d" title="nP drawn at height n above the points of the curve (click again for 2D)">3D</button>
+    <button id="mBars" class="on" title="how many n land on each x">counts</button>
   </div>
 </div>
 <main>
@@ -147,12 +147,12 @@ body:not([data-tab=real]) #realWin, body:not([data-tab=fp]) #fpWin, body:not([da
     <div class="read" id="fRead"></div>
   </div>
   <div class="win" id="win3d">
-    <h2>The point <i>nP</i> drawn at height <i>n</i> <span class="sub">drag P along the curve on the floor; click a point of the stack to see how it is made. Drag elsewhere to turn, wheel to zoom.</span></h2>
+    <h2>The point <i>nP</i> drawn at height <i>n</i> <span class="sub" id="sub3"></span></h2>
     <div class="cvw" id="w3"><canvas id="c3"></canvas></div>
     <div class="read" id="r3"></div>
   </div>
   <div class="win" id="multWin">
-    <h2><span>The x coordinate of <i>nP</i> against <i>n</i></span> <span class="sub">same p, a, b as Over F<sub>p</sub>. Click a dot: it becomes Q, and the arrows show how double-and-add reaches it.</span></h2>
+    <h2><span>The x coordinate of <i>nP</i> against <i>n</i></span> <span class="sub">same p, a, b as Over F<sub>p</sub>. Type k or click a dot: the arrows show how double-and-add reaches kP.</span></h2>
     <div class="cvw" id="mWrap"><canvas id="cM"></canvas></div>
     <div class="read" id="mRead"></div>
   </div>
@@ -175,8 +175,8 @@ const fmt = v => { const r = Math.abs(v) < 5e-4 ? 0 : v; return (r < 0 ? '−' :
 
 /* text boxes grow with what is typed, so a value like -1.25 never clips */
 function autosize(inp) { inp.style.width = Math.max(4, inp.value.length + 2) + 'ch'; }
-document.querySelectorAll('input[type=text]').forEach(inp => inp.addEventListener('input', () => autosize(inp)));
-function setVal(id, v) { $(id).value = v; autosize($(id)); }
+document.querySelectorAll('input[type=text]:not(.fixed)').forEach(inp => inp.addEventListener('input', () => autosize(inp)));
+function setVal(id, v) { $(id).value = v; if (!$(id).classList.contains('fixed')) autosize($(id)); }
 
 /* ---------- tabs ---------- */
 const TABS = { real: 'tReal', fp: 'tFp', mult: 'tMult' };
@@ -185,7 +185,7 @@ function setTab(t) {
   document.body.dataset.tab = t;
   for (const k in TABS) $(TABS[k]).classList.toggle('on', k === t);
   try { localStorage.setItem('ec-tab', t); } catch (e) {}
-  if (typeof V3 !== 'undefined') { if (V3.T.on && t !== 'mult') V3.freshN(); V3.sync(); }
+  if (typeof V3 !== 'undefined') { if (V3.T.on && t !== 'fp') V3.freshN(); V3.sync(); }
   if (t === 'fp') drawFp();
   else if (t === 'mult') { sizeMult(); drawMult(); }
   else { sizeReal(); drawReal(); }
@@ -966,9 +966,10 @@ cT.addEventListener('click', e => {
 });
 
 /* =========================================================
-   Tab 3: multiples of P over F_p, and the discrete log k with kP = Q
+   Tab 3: multiples of P over F_p. Type P and k (or click a dot);
+   the arrows show double-and-add reaching kP.
    ========================================================= */
-const M = { P: null, Q: null, sel: null, mults: [], ord: 0, hover: null, log: null, W: 0, H: 0, g: null, geo: null };
+const M = { P: null, sel: null, mults: [], ord: 0, hover: null, bars: true, bad: false, msg: '', W: 0, H: 0, g: null, geo: null };
 function negFp(k) { if (!k) return 0; const [x, y] = F.pts[k - 1]; return F.idx.get(x * F.p + mod(-y, F.p)); }
 function nameXY(k) { return k === 0 ? 'O' : `(${F.pts[k - 1][0]}, ${F.pts[k - 1][1]})`; }
 function multiples(k) {
@@ -985,53 +986,40 @@ function parsePoint(str) {
   const v = F.idx.get(mod(+m[1], F.p) * F.p + mod(+m[2], F.p));
   return v == null ? undefined : v;
 }
-/* the window search (baby-step giant-step): store jP for j = 0, ..., m-1,
-   then jump Q, Q - mP, Q - 2mP, ... until one lands in the window */
-function windowLog(Pk, Qk) {
-  const N = F.pts.length + 1, m = Math.ceil(Math.sqrt(N));
-  const win = new Map(); let R = 0;
-  for (let j = 0; j < m; j++) { if (!win.has(R)) win.set(R, j); R = addFp(R, Pk); }
-  const jump = negFp(R);           // R = mP now
-  let G = Qk;
-  for (let i = 0; i < m; i++) {
-    if (win.has(G)) return { k: i * m + win.get(G), i, j: win.get(G), m };
-    G = addFp(G, jump);
-  }
-  return { k: null, m };
-}
+const K_MAX = 9999;
+function parseK(str) { const t = str.trim(); return /^\d+$/.test(t) && +t <= K_MAX ? +t : null; }
 function defaultsMult() {
   let best = 0, bo = 0;
   for (let k = 1; k <= F.pts.length; k++) { const o = multiples(k).length; if (o > bo) { bo = o; best = k; } }
   M.P = best;
-  const ms = multiples(best);
-  M.sel = Math.min(13, ms.length - 1); M.Q = ms[M.sel];
-  setVal('mP', nameXY(M.P)); setVal('mQ', nameXY(M.Q));
+  M.sel = Math.min(13, multiples(best).length - 1);
+  setVal('mP', nameXY(M.P)); setVal('mk', M.sel);
 }
 function curveChangedMult() {
-  M.log = null; M.hover = null;
-  if (F.singular || !F.pts.length) { M.P = M.Q = null; M.mults = []; drawMult(); return; }
-  const P2 = parsePoint($('mP').value), Q2 = parsePoint($('mQ').value);
-  if (P2 == null || Q2 == null) defaultsMult(); else { M.P = P2; M.Q = Q2; }
+  M.hover = null;
+  if (F.singular || !F.pts.length) { M.P = null; M.mults = []; drawMult(); return; }
+  if (parsePoint($('mP').value) == null) defaultsMult();
   readMult();
 }
+/* errors go in the readout under the graph, never in the bar, so the boxes do not move */
 function readMult() {
-  M.log = null;
-  const P2 = parsePoint($('mP').value), Q2 = parsePoint($('mQ').value);
-  $('mP').classList.toggle('bad', P2 == null); $('mQ').classList.toggle('bad', Q2 == null);
-  const why = v => v === null ? 'type a point like (3, 5), or O' : 'is not on the curve';
-  $('mMsg').textContent = F.singular ? 'singular curve: not a group'
-    : P2 == null ? 'P ' + why(P2) : Q2 == null ? 'Q ' + why(Q2) : '';
+  const P2 = parsePoint($('mP').value), k2 = parseK($('mk').value);
+  $('mP').classList.toggle('bad', P2 == null); $('mk').classList.toggle('bad', k2 == null);
+  M.msg = F.singular ? 'singular curve: not a group'
+    : P2 === null ? 'P: type a point like (3, 5), or O' : P2 === undefined ? 'P is not on the curve'
+    : k2 == null ? `k: type a whole number from 0 to ${K_MAX}` : '';
   if (P2 != null) M.P = P2;
-  if (Q2 != null) M.Q = Q2;
-  M.bad = F.singular || P2 == null || Q2 == null;
-  drawMult();
+  if (k2 != null) M.sel = k2;
+  M.bad = F.singular || P2 == null || k2 == null;
+  if (!F.singular && M.P != null) { M.mults = multiples(M.P); M.ord = M.mults.length; }
+  if (document.body.dataset.v3d === '1') V3.freshN(); else drawMult();
 }
-['mP', 'mQ'].forEach(id => $(id).addEventListener('input', () => { M.sel = null; readMult(); }));
-$('mFind').onclick = () => {
-  readMult();
-  if (M.bad || M.P == null) return;
-  M.log = windowLog(M.P, M.Q); drawMult();
-};
+['mP', 'mk'].forEach(id => $(id).addEventListener('input', readMult));
+function setMultK(k) { M.sel = Math.max(0, Math.min(K_MAX, k)); setVal('mk', M.sel); readMult(); }
+$('mkDn').onclick = () => setMultK((M.sel || 0) - 1);
+$('mkUp').onclick = () => setMultK((M.sel || 0) + 1);
+$('m3d').onclick = () => V3.toggle();
+$('mBars').onclick = () => { M.bars = !M.bars; $('mBars').classList.toggle('on', M.bars); drawMult(); };
 
 /* the steps of double-and-add for n: [from, to, 'double' | 'add'] */
 function dblAdd(n) {
@@ -1039,19 +1027,26 @@ function dblAdd(n) {
   for (const b of bits.slice(1)) { out.push([c, 2 * c, 'double']); c *= 2; if (b === '1') { out.push([c, c + 1, 'add']); c += 1; } }
   return out;
 }
-$('m3d').onclick = () => { if (M.P) F.P = M.P; setTab('fp'); V3.toggle(true); };
+function chainHtml(k) {
+  if (k == null || k < 2) return '';
+  const steps = dblAdd(k), cD = css('--s1'), cA = css('--s2');
+  let chain = '1';
+  for (const [, n1, kind] of steps) chain += ` <span style="color:${kind === 'double' ? cD : cA}">${kind === 'double' ? '×2' : '+1'}</span> ${n1}`;
+  return `<span><span class="lab">double-and-add for ${k} = ${k.toString(2)}<sub>2</sub>:</span> ${chain} <span class="lab">(<span style="color:${cD}">double</span>, <span style="color:${cA}">add P</span>; ${steps.length} steps)</span></span>`;
+}
 function sizeMult() { const c = fitTo($('cM')); M.g = c.g; M.W = c.W; M.H = c.H; }
 function drawMult() {
-  if (document.body.dataset.tab !== 'mult') return;
+  if (document.body.dataset.tab !== 'mult' || document.body.dataset.v3d === '1') return;
   const g = M.g; if (!g || !M.W) return;
   const W = M.W, H = M.H, p = F.p;
   const ink = css('--ink'), dim = css('--dim'), faint = css('--faint'), line = css('--line'), bg = css('--bg'),
-        hi = css('--accent'), mono = css('--mono'), serif = css('--serif');
+        hi = css('--accent'), mono = css('--mono'), serif = css('--serif'), err = css('--err');
   g.clearRect(0, 0, W, H); g.fillStyle = bg; g.fillRect(0, 0, W, H);
-  if (F.singular || M.P == null) { $('mRead').innerHTML = ''; return; }
+  const msgHtml = M.msg ? `<span class="msg">${M.msg}.</span> ` : '';
+  if (F.singular || M.P == null) { $('mRead').innerHTML = msgHtml; return; }
   M.mults = multiples(M.P); M.ord = M.mults.length;           // 0P, ..., (ord - 1)P
-  const nMax = F.pts.length + 1;                    // show n = 0, ..., #E: at least one full cycle
-  const BAND = 44, ML = 58, MR = 24, MB = 44, MT = BAND + 14;
+  const nMax = Math.max(F.pts.length + 1, M.sel || 0);       // n = 0, ..., #E (or k, if k is bigger)
+  const BAND = 44, ML = 58, MR = M.bars ? 130 : 24, MB = 44, MT = BAND + 14;
   const PW = W - ML - MR, PH = H - MT - MB;
   const X = n => ML + PW * n / nMax, Y = x => MT + PH * (1 - x / Math.max(1, p - 1));
   M.geo = { X, nMax, PW, ML };
@@ -1083,7 +1078,7 @@ function drawMult() {
   for (let n = 0; n <= nMax; n++) { const [x, y] = pos(n); n ? g.lineTo(x, y) : g.moveTo(x, y); }
   g.stroke(); g.globalAlpha = 1;
   const r = Math.max(2.5, Math.min(7, PW / nMax * 0.38));
-  // double-and-add for the selected n: read n in binary from the left; each next bit doubles, and a 1 bit then adds P
+  // double-and-add for k: read k in binary from the left; each next bit doubles, and a 1 bit then adds P
   const steps = M.sel != null && M.sel >= 2 ? dblAdd(M.sel) : [];
   const cD = css('--s1'), cA = css('--s2');
   const arrow = (n0, n1, col) => {
@@ -1101,23 +1096,35 @@ function drawMult() {
     if (e === 0) { g.lineWidth = 1.2; g.strokeStyle = faint; g.stroke(); }
   }
   const ring = (n, col, w) => { const [x, y] = pos(n); g.beginPath(); g.arc(x, y, r + 5, 0, 2 * Math.PI); g.lineWidth = w; g.strokeStyle = col; g.stroke(); };
-  if (M.log && M.log.k != null) ring(M.log.k, ink, 3);
   if (M.sel != null) ring(M.sel, ink, 2.5);
   if (M.hover != null) ring(M.hover, hi, 2.5);
+  // counts: how many n (of the dots shown) land on each x, as bars in the right margin (like the power map)
+  if (M.bars) {
+    const cnt = new Map();
+    for (let n = 0; n <= nMax; n++) { const e = M.mults[n % M.ord], key = e === 0 ? 'O' : F.pts[e - 1][0]; cnt.set(key, (cnt.get(key) || 0) + 1); }
+    const maxc = Math.max(...cnt.values()), x0 = ML + PW + 6, blen = MR - 50;
+    const keyOf = n => { if (n == null) return null; const e = M.mults[n % M.ord]; return e === 0 ? 'O' : F.pts[e - 1][0]; };
+    const on = new Set([keyOf(M.sel), keyOf(M.hover)]);
+    const rows = [...cnt].map(([v, c]) => ({ v, c, y: v === 'O' ? BAND / 2 : Y(v) })).sort((a, b) => a.y - b.y);
+    const gaps = rows.slice(1).map((rw, i) => rw.y - rows[i].y);
+    const thick = Math.max(1.5, Math.min(5, (gaps.length ? Math.min(...gaps) : 6) - 1));
+    const showLab = rows.every((rw, i) => i === 0 || rw.y - rows[i - 1].y >= 12);
+    g.font = `${11 * 1.15}px ${mono}`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineCap = 'round';
+    for (const rw of rows) {
+      const lit = on.has(rw.v), x1 = x0 + Math.max(2, rw.c / maxc * blen);
+      g.strokeStyle = lit ? css('--s2') : hi; g.lineWidth = lit ? Math.max(thick, 2.5) : thick;
+      g.beginPath(); g.moveTo(x0, rw.y); g.lineTo(x1, rw.y); g.stroke();
+      if (showLab || lit) { g.fillStyle = lit ? ink : dim; g.fillText(rw.c, x1 + 6, rw.y); }
+    }
+    g.lineCap = 'butt';
+    g.fillStyle = dim; g.font = `${12 * 1.15}px ${serif}`; g.textAlign = 'left'; g.textBaseline = 'top';
+    g.fillText('how many n', x0 + 16, MT + PH + 6);
+  }
   // readout
-  const k = M.log;
-  let html = `<span><span class="k1">P</span> = ${nameXY(M.P)}, order ${M.ord}</span>`;
+  let html = `<span>${msgHtml}<span class="k1">P</span> = ${nameXY(M.P)}, order ${M.ord}</span>`;
   const shown = M.hover != null ? M.hover : M.sel;
   if (shown != null) html += `<span><b>${shown}P = ${nameXY(M.mults[shown % M.ord])}</b></span>`;
-  if (steps.length) {
-    let chain = '1';
-    for (const [, n1, kind] of steps) chain += ` <span style="color:${kind === 'double' ? cD : cA}">${kind === 'double' ? '×2' : '+1'}</span> ${n1}`;
-    html += `<span><span class="lab">double-and-add for ${M.sel} = ${M.sel.toString(2)}<sub>2</sub>:</span> ${chain} <span class="lab">(<span style="color:${cD}">double</span>, <span style="color:${cA}">add P</span>; ${steps.length} steps)</span></span>`;
-  }
-  if (k) {
-    if (k.k == null) html += `<span><b>Q = ${nameXY(M.Q)} is not a multiple of P</b>: no k with kP = Q. <span class="lab">(Window search with m = ${k.m}: the jumps Q − i·(${k.m}P) for i = 0 to ${k.m - 1} never landed in the window 0P, ..., ${k.m - 1}P, and that covers every k below ${k.m * k.m}, which is at least the ${F.pts.length + 1} elements of the group.)</span></span>`;
-    else html += `<span><b>k = ${k.k}</b>: ${k.k}P = ${nameXY(M.Q)} = Q. Every k + ${M.ord}t works too. <span class="lab">(Window search with m = ${k.m}: Q − ${k.i}·(${k.m}P) = ${k.j}P is in the window, so k = ${k.i}·${k.m} + ${k.j}.)</span></span>`;
-  }
+  if (steps.length) html += chainHtml(M.sel);
   $('mRead').innerHTML = html;
 }
 function multTarget(e) {
@@ -1132,10 +1139,7 @@ $('cM').addEventListener('pointermove', e => {
   if (n !== M.hover) { M.hover = n; drawMult(); }
 });
 $('cM').addEventListener('pointerleave', () => { M.hover = null; drawMult(); });
-$('cM').addEventListener('click', e => {
-  const n = multTarget(e); if (n == null) return;
-  M.sel = n; M.Q = M.mults[n % M.ord]; setVal('mQ', nameXY(M.Q)); readMult();
-});
+$('cM').addEventListener('click', e => { const n = multTarget(e); if (n != null) setMultK(n); });
 
 /* =========================================================
    Multiples of P in 3D, for the Real curve and Over F_p tabs:
@@ -1145,15 +1149,18 @@ const V3 = (() => {
   const T = { on: false, N: 8, k: 3, cam: { yaw: -0.6, pitch: 0.5, zoom: 1 }, hover: null, floor: [], pos: [], Pq: null, info: null, W: 0, H: 0, g: null };
   const OO = { inf: true };
   const BOX = 3.2, CX = 0.5, HMAX = 1.7, OUV = [1.35, 1.35];
-  const mode = () => document.body.dataset.tab === 'fp' ? 'fp' : 'real';
+  const mode = () => document.body.dataset.tab === 'real' ? 'real' : 'fp';
+  const inMult = () => document.body.dataset.tab === 'mult';
 
   /* the curve and P, read from the tab underneath */
   function getP() {
     if (mode() === 'real') return P.inf ? OO : { x: P.x, y: yOf(P) };
-    return F.P ? { x: F.pts[F.P - 1][0], y: F.pts[F.P - 1][1] } : OO;
+    const k = inMult() ? M.P : F.P;
+    return k ? { x: F.pts[k - 1][0], y: F.pts[k - 1][1] } : OO;
   }
   function setP(pt) {
     if (mode() === 'real') { P = { inf: false, x: pt.x, s: pt.y < 0 ? -1 : 1 }; }
+    else if (inMult()) { M.P = F.idx.get(pt.x * F.p + pt.y); setVal('mP', nameXY(M.P)); readMult(); }
     else { F.P = F.idx.get(pt.x * F.p + pt.y); }
   }
   function addR(A, B) {
@@ -1203,7 +1210,7 @@ const V3 = (() => {
   }
 
   function draw() {
-    if (!T.on || document.body.dataset.tab === 'mult') return;
+    if (!T.on || document.body.dataset.tab === 'fp') return;
     const g = T.g; if (!g || !T.W) return;
     const m = mode();
     const ink = css('--ink'), dim = css('--dim'), faint = css('--faint'), line = css('--line'), bg = css('--bg'),
@@ -1274,19 +1281,19 @@ const V3 = (() => {
     g.lineWidth = 1; g.strokeStyle = faint; g.setLineDash([2, 4]);
     for (const s of pos) if (s.ok) { const [u, v] = s.pt.inf ? OUV : floorUV(s.pt); seg(s.q, proj(u, v, 0)); }
     g.setLineDash([]);
-    g.strokeStyle = accent; g.lineWidth = 1.6; g.globalAlpha = 0.6;
+    g.strokeStyle = accent; g.lineWidth = 1.6; g.globalAlpha = inMult() ? 0.22 : 0.6;
     for (let i = 0; i + 1 < pos.length; i++) if (pos[i].ok && pos[i + 1].ok) seg(pos[i].q, pos[i + 1].q);
     g.globalAlpha = 1;
     T.Pq = proj(...floorUV(Pp), 0);
-    drawStep(ms, pos, Pp);
+    if (inMult()) drawDblAdd(pos); else drawStep(ms, pos, Pp);
     // the stacked points, far ones first
     const colorOf = pt => pt.inf ? '#FFFFFF' : m === 'fp' ? F.cols[toI(pt) - 1] : accent;
     g.font = `700 ${14 * 1.15}px ${serif}`; g.textBaseline = 'middle'; g.textAlign = 'left';
     for (const s of pos.filter(s => s.ok).sort((a, b) => b.q[2] - a.q[2])) {
       g.beginPath(); g.arc(s.q[0], s.q[1], s.n === T.hover ? 8 : 6, 0, 2 * Math.PI);
       g.fillStyle = colorOf(s.pt); g.fill(); g.lineWidth = 1.5; g.strokeStyle = s.pt.inf ? faint : bg; g.stroke();
-      if (s.n === T.hover) { g.lineWidth = 2.5; g.strokeStyle = ink; g.stroke(); }
-      if (T.N <= 24 || s.n === T.hover || s.n === 1) {
+      if (s.n === T.hover || (inMult() && s.n === M.sel)) { g.lineWidth = 2.5; g.strokeStyle = ink; g.stroke(); }
+      if (T.N <= 24 || s.n === T.hover || s.n === 1 || (inMult() && s.n === M.sel)) {
         const t = s.n === 1 ? 'P' : s.n + 'P', tw = g.measureText(t).width;
         g.fillStyle = bg; g.globalAlpha = 0.8; g.fillRect(s.q[0] + 9, s.q[1] - 10, tw + 4, 20); g.globalAlpha = 1;
         g.fillStyle = s.n === 1 ? c1 : ink; g.fillText(t, s.q[0] + 11, s.q[1]);
@@ -1294,6 +1301,22 @@ const V3 = (() => {
     }
     T.pos = pos;
     readout(pos, Pp);
+  }
+
+  /* Multiples of P tab: the double-and-add steps for k, as arrows between the stacked points
+     (the same colors as the 2D graph: one for doubling, one for adding P) */
+  function drawDblAdd(pos) {
+    T.info = null;
+    const k = M.sel; if (k == null || k < 2) return;
+    const g = T.g, cD = css('--s1'), cA = css('--s2');
+    for (const [n0, n1, kind] of dblAdd(k)) {
+      const s0 = pos[n0 - 1], s1 = pos[n1 - 1]; if (!s0 || !s1 || !s0.ok || !s1.ok) continue;
+      const [x0, y0] = s0.q, [x1, y1] = s1.q, L = Math.hypot(x1 - x0, y1 - y0); if (L < 1) continue;
+      const ux = (x1 - x0) / L, uy = (y1 - y0) / L, a = 9, bx = x1 - ux * a, by = y1 - uy * a, col = kind === 'double' ? cD : cA;
+      g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 2.8;
+      g.beginPath(); g.moveTo(x0 + ux * a, y0 + uy * a); g.lineTo(bx, by); g.stroke();
+      g.beginPath(); g.moveTo(bx, by); g.lineTo(bx - ux * 12 - uy * 6, by - uy * 12 + ux * 6); g.lineTo(bx - ux * 12 + uy * 6, by - uy * 12 - ux * 6); g.closePath(); g.fill();
+    }
   }
 
   /* how kP is made, on the floor: the line through P and (k-1)P meets the curve again at -kP;
@@ -1356,6 +1379,7 @@ const V3 = (() => {
     if (mode() === 'fp') h += `<span><span class="lab">order of P:</span> ${order()}</span>`;
     const off = pos.filter(s => !s.ok).map(s => s.n);
     if (off.length) h += `<span class="lab">off the floor: n = ${off.slice(0, 8).join(', ')}${off.length > 8 ? ', …' : ''}</span>`;
+    if (inMult()) { const k = M.sel; if (k != null) h += `<span><b>${k}P = ${name(fromI(M.mults.length ? M.mults[k % M.mults.length] : 0))}</b></span>` + chainHtml(k); $('r3').innerHTML = h; return; }
     const I = T.info;
     if (I) h += `<span><span class="lab">${I.k}P:</span> the line through P and ${I.k === 2 ? 'P (tangent)' : (I.k - 1) + 'P'} meets the curve again at −${I.k}P = ${name(I.third)}; <span class="lab">mirror</span> → ${I.k}P = ${name(I.sum)}</span>`;
     if (T.hover != null && pos[T.hover - 1]) h += `<span>${T.hover}P = ${name(pos[T.hover - 1].pt)}</span>`;
@@ -1365,21 +1389,28 @@ const V3 = (() => {
   /* controls */
   function setN(n) { T.N = Math.max(1, Math.min(n, 99)); $('v3N').textContent = T.N; setK(T.k); }
   function setK(k) { T.k = Math.max(2, Math.min(k, Math.max(2, T.N))); $('v3K').textContent = 'k = ' + T.k; draw(); }
-  function freshN() { T.hover = null; T.N = mode() === 'fp' ? Math.max(2, order()) : 8; $('v3N').textContent = T.N; setK(Math.min(3, T.N)); }
+  function freshN() {
+    T.hover = null;
+    if (inMult()) { T.N = Math.max(2, Math.min(99, Math.max(order(), M.sel || 0))); $('v3N').textContent = T.N; draw(); return; }
+    T.N = mode() === 'fp' ? Math.max(2, order()) : 8; $('v3N').textContent = T.N; setK(Math.min(3, T.N));
+  }
   function sync() {
-    const on = T.on && document.body.dataset.tab !== 'mult';
+    const on = T.on && document.body.dataset.tab !== 'fp';
     document.body.dataset.v3d = on ? '1' : '';
     $('go3d').classList.toggle('on', T.on);
     $('go3d').textContent = T.on ? 'back to 2D' : 'Multiples of P in 3D';
+    $('m3d').classList.toggle('on', T.on);   // same label on and off, so the bar never reflows
+    $('mBars').disabled = T.on;
+    $('sub3').textContent = inMult() ? 'drag P on the floor; click a point of the stack to make it k. Arrows: double-and-add for kP. Drag elsewhere to turn, wheel to zoom.'
+      : 'drag P along the curve on the floor; click a point of the stack to see how it is made. Drag elsewhere to turn, wheel to zoom.';
     ['v3Dn', 'v3Up', 'v3Play', 'v3kDn', 'v3kUp'].forEach(id => $(id).disabled = !T.on);
-    ['sS', 'sPlay', 'latChk'].forEach(id => $(id).disabled = T.on);
     if (on) { size(); draw(); }
   }
   function toggle(v) {
     T.on = v == null ? !T.on : v;
     if (T.on) freshN();
     sync();
-    if (!T.on) { if (document.body.dataset.tab === 'fp') { pairChanged(); drawFp(); } else { sizeReal(); drawReal(); } }
+    if (!T.on) { if (inMult()) { sizeMult(); drawMult(); } else { sizeReal(); drawReal(); } }
   }
   $('go3d').onclick = () => toggle();
   $('v3Up').onclick = () => setN(T.N + 1);
@@ -1421,6 +1452,7 @@ const V3 = (() => {
   cv.addEventListener('pointerup', e => {
     const [x, y] = mpos(e);
     if (drag && drag.P) { if (mode() === 'fp') freshN(); }
+    else if (drag && !drag.moved && inMult()) { if (T.hover != null) setMultK(T.hover); else { const b = nearestFloor(x, y, 14); if (b) { setP(b); freshN(); } } }
     else if (drag && !drag.moved) {
       if (T.hover != null && T.hover >= 2) setK(T.hover);
       else { const b = nearestFloor(x, y, 14); if (b) { setP(b); if (mode() === 'fp') freshN(); else draw(); } }
@@ -1435,7 +1467,7 @@ const V3 = (() => {
 
 /* ---------- start ---------- */
 setVal('fp', F.p); setVal('fa', F.a); setVal('fb', F.b);
-computeFp(); defaultsMult();
+computeFp(); defaultsMult(); readMult();
 sizeReal(); resetView();
 {
   buildCurve();
