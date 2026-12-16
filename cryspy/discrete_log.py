@@ -25,7 +25,7 @@ from .number_theory import (crt, factorize, find_gen, gcd, is_gen, isqrt,
 # Brute force. Kept for timing comparisons.
 # ---------------------------------------------------------------------------
 
-def dlog_slow(g: int, h: int, p: int) -> int:
+def dlog_slow(g: int, h: int, p: int) -> int | None:
     """Discrete log mod p by trying x = 0, 1, 2, ..., multiplying by g each time.
 
     Args:
@@ -36,6 +36,7 @@ def dlog_slow(g: int, h: int, p: int) -> int:
     Returns:
         The smallest x with g^x = h mod p, or None if h is not a power of g
     """
+    h %= p
     product = 1
     for i in range(p):
         if product == h:
@@ -45,7 +46,7 @@ def dlog_slow(g: int, h: int, p: int) -> int:
 
 
 # Recomputes g^i from scratch each time: slower than dlog_slow.
-def dlog_slowest(g: int, h: int, p: int) -> int:
+def dlog_slowest(g: int, h: int, p: int) -> int | None:
     """Discrete log mod p by trying x = 0, 1, 2, ..., computing each g^x from scratch.
 
     Args:
@@ -56,6 +57,7 @@ def dlog_slowest(g: int, h: int, p: int) -> int:
     Returns:
         The smallest x with g^x = h mod p, or None if h is not a power of g
     """
+    h %= p
     for i in range(p):
         if pow(g, i, p) == h:
             return i
@@ -430,12 +432,16 @@ def dlog(g: int, h: int, p: int) -> int | None:
     depends on the size of p rather than on the primes of p - 1.
 
     Args:
-        g: log base
+        g: log base, not a multiple of p
         h: log value
         p: prime modulus
 
     Returns:
-        x with g^x = h mod p, or None if h is not a power of g
+        x with g^x = h mod p, or None if h is not a power of g (or g or h
+        is a multiple of p)
+
+    Raises:
+        ValueError: if p - 1, or p itself, is too big for the methods here
     """
     g, h = g % p, h % p
     if g == 0 or h == 0:

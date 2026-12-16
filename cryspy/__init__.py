@@ -19,7 +19,7 @@ from .discrete_log import (dlog, dlog_index_calculus, dlog_pohlig_hellman_iterat
                            dlog_pohlig_hellman_recursive, dlog_rho, dlog_slow,
                            dlog_slowest, dlog_split, dlog_window, index_calculus_descent,
                            index_calculus_table, order_of)
-from .speedups import (dlog_index_calculus_fast, factor_qs_fast, index_calculus_descent_fast,
+from .speedups import (dlog_from_table, dlog_index_calculus_fast, factor_qs_fast, index_calculus_descent_fast,
                        index_calculus_table_fast, is_smooth_fast)
 from .stack import Blocker, CryptoStack
 from . import discrete_log, factoring, speedups

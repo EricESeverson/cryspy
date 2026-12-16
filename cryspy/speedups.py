@@ -183,6 +183,18 @@ def try_square(n: int, relations: list, used: int, primes: list[int]) -> int | N
 
 _S = {}
 
+# The biggest smoothness bound these methods will build a factor base for.
+# primes_under(B) keeps a list of B entries, so a bound much past this runs
+# out of memory before any work starts.
+MAX_B = 2 * 10 ** 7
+
+
+def _check_bound(B: int, what: str) -> None:
+    """Raise ValueError when the smoothness bound B is too big to sieve up to."""
+    if B > MAX_B:
+        raise ValueError(f"{what}: the smoothness bound B = {B} is bigger than "
+                         f"MAX_B = {MAX_B}, so the number is too big for this method")
+
 
 def _setup(n, B, roots="tonelli", powers=True, small=30, slack=2.0,
            width=1 << 20, numpy=True):
@@ -289,11 +301,16 @@ def factor_qs_fast(n: int, B: int | None = None, c: float = 0.5, *,
         cores: processes collecting relations
         save: file for relations; a run with the same n, B and width resumes
         time_limit: give up (returning None) after this many seconds; with
-            save, the next run picks up from there
+            save, the next run picks up from there. Checked between blocks
+            of the sieve, so a run can go a little past it. Numbers below
+            10^12 are factored directly and ignore it.
         log: a function to call with progress lines (for example print)
 
     Returns:
         a factor d of n with 1 < d < n, or None if n is prime or time ran out
+
+    Raises:
+        ValueError: if B is bigger than MAX_B, or save holds a different run
     """
     if n < 10 ** 12:
         d = factor(n)
@@ -307,6 +324,9 @@ def factor_qs_fast(n: int, B: int | None = None, c: float = 0.5, *,
         return None
     if B is None:
         B = int(L(n) ** c)
+    _check_bound(B, "factor_qs_fast")
+    if time_limit is not None and time_limit <= 0:
+        return None
     t0 = time.time()
     args = (n, B, roots, powers, small, slack, width, numpy)
     _setup(*args)
@@ -324,6 +344,9 @@ def factor_qs_fast(n: int, B: int | None = None, c: float = 0.5, *,
     if save and os.path.exists(save):
         with open(save) as f:
             lines = [json.loads(line) for line in f if line.strip()]
+        if lines and lines[0] != header:
+            raise ValueError(f"{save} holds relations for a different run "
+                             f"({lines[0]}); pass a new file name")
         if lines and lines[0] == header:
             for rec in lines[1:]:
                 loaded += [(int(x), [tuple(p) for p in e]) for x, e in rec["rels"]]
@@ -371,7 +394,7 @@ def factor_qs_fast(n: int, B: int | None = None, c: float = 0.5, *,
             d = take(rels)
             if d:
                 return d
-            if time_limit and time.time() - t0 > time_limit:
+            if time_limit is not None and time.time() - t0 > time_limit:
                 return None
             b += 1
     import multiprocessing as mp
@@ -388,7 +411,7 @@ def factor_qs_fast(n: int, B: int | None = None, c: float = 0.5, *,
             if d:
                 pool.terminate()
                 return d
-            if time_limit and time.time() - t0 > time_limit:
+            if time_limit is not None and time.time() - t0 > time_limit:
                 pool.terminate()
                 return None
 
@@ -797,6 +820,7 @@ def index_calculus_table_fast(g: int, p: int, B: int | None = None, c: float = 0
         return None
     if B is None:
         B = int(L(p) ** c)
+    _check_bound(B, "index_calculus_table_fast")
     primes = [q for q in primes_under(max(B, 10)) if q < p]
     if relations == "sieve":
         width = min(p - isqrt(p) - 1, sieve_size or max(4096, 16 * len(primes)))

@@ -56,3 +56,34 @@ def test_dlog_no_answer():
     g = 2                                        # 2 has order 11 mod 23
     assert cp.dlog(g, 5, p) is None              # 5 is not a power of 2 mod 23
     assert cp.dlog(g, 4, p) == 2
+
+
+def test_too_big_raises_instead_of_running_out_of_memory():
+    import pytest
+    p = cp.next_prime(2 ** 256 - 10000)
+    q = cp.next_prime(2 ** 256 - 20000)
+    with pytest.raises(ValueError):
+        cp.factor_qs_fast(p * q, time_limit=0.001)
+    with pytest.raises(ValueError):
+        cp.factor(p * q)
+
+
+def test_time_limit_zero_means_no_time():
+    n = 100000000000031 * 200000000000027
+    assert cp.factor_qs_fast(n, time_limit=0) is None
+
+
+def test_save_file_from_another_run_is_never_overwritten(tmp_path):
+    import pytest
+    path = tmp_path / "relations.jsonl"
+    path.write_text('{"n": "12345", "B": 10, "width": 1000}\n')
+    before = path.read_bytes()
+    n = 100000000000031 * 200000000000027
+    with pytest.raises(ValueError):
+        cp.factor_qs_fast(n, save=str(path), time_limit=1)
+    assert path.read_bytes() == before
+
+
+def test_brute_force_logs_reduce_h():
+    assert cp.dlog_slow(2, 27, 23) == cp.dlog_slow(2, 4, 23) == 2
+    assert cp.dlog_slowest(2, 27, 23) == 2

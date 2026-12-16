@@ -439,7 +439,13 @@ def factor_rho(n: int) -> int:
     """Finds a factor of n by Pollard rho, iterating x -> x^2 + c mod n.
 
     Retries with a new c and seed when the tortoise meets the hare.
-    When n is prime it returns n itself.
+
+    Args:
+        n: a composite number (on a prime, rho can keep retrying for a long
+            time; factor() checks is_prime first)
+
+    Returns:
+        A factor of n bigger than 1.
     """
     add = 1
     seed = random.randint(0, n)
@@ -476,6 +482,13 @@ def factor_diff_squares(n: int) -> int:
 
     Starts at x = isqrt(n) and counts x up until x^2 - n is a square, so it
     is fast when n has two factors close to sqrt(n).
+
+    Args:
+        n: an odd composite number (see the comment above for what happens
+            otherwise)
+
+    Returns:
+        x - y, a factor of n.
     """
     x = isqrt(n)
     while not (isqrt(x**2 - n)**2 == x**2 - n):
@@ -527,6 +540,10 @@ def factor(n: int) -> int:
 
     Returns:
         A factor d of n with 1 < d < n, or n itself when n is prime.
+
+    Raises:
+        ValueError: if n is too big for the quadratic sieve (see
+            cryspy.speedups.MAX_B)
     """
     for p in SMALL_PRIMES:
         if n % p == 0:
