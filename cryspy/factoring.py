@@ -3,7 +3,7 @@
 Every factor_ function here takes n and returns a factor d with 1 < d < n,
 or None when it finds none. In the order we met them:
 
-    factor                    trial division                    about p steps, p the smallest prime factor
+    factor_trial              trial division                    about p steps, p the smallest prime factor
     factor_rho                Pollard rho                       about sqrt(p) steps
     factor_p_minus_1          Pollard p - 1                     fast when p - 1 has only small primes
     factor_diff_squares       n = x^2 - y^2                     fast when p and q are close
@@ -16,12 +16,13 @@ The last three find smooth relations x^2 = (a smooth number) mod n, then
 use linear algebra mod 2 to multiply some of them into X^2 = Y^2 mod n,
 so gcd(X - Y, n) is probably a factor.
 
-    from cryspy.factoring import factor_p_minus_1, factor_quadratic_sieve
+cryspy.factor(n) picks a method for you (see its docstring). Every method is
+also cryspy.<name>, for example cp.factor_quadratic_sieve(n).
 """
 import math
 import random
 
-from .number_theory import (factor, factor_diff_squares, factor_rho, gcd,
+from .number_theory import (factor_trial, factor_diff_squares, factor_rho, gcd,
                             is_prime, isqrt, primes_under)
 
 

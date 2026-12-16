@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parity Lights v6</title>
+<style>
+  :root { --bg:#fff; --fg:#1d1d1f; --muted:#8a8a90; --line:#d6d6dc; --bar:#f6f6f9;
+    --on:#ffc83d; --onEdge:#c99400; --off:#e9e9ee; --pick:#7b3fbf; --pickBg:#f1e8fb; --hov:#2f7de1;
+    --one:#3a3a40; --zero:#f1f1f4; --ok:#1f9a55; --bad:#c0392b; }
+  html,body { margin:0; min-height:100%; background:var(--bg); color:var(--fg);
+    font-family:-apple-system,"Helvetica Neue",Arial,sans-serif; font-size:18px; }
+  #bar { display:flex; flex-wrap:wrap; gap:10px 14px; align-items:center; padding:8px 14px;
+    background:var(--bar); border-bottom:1px solid var(--line); position:relative; }
+  .title { font-size:1.3em; font-weight:700; }
+  .ver { font-size:.65em; color:var(--muted); font-weight:400; margin-left:4px; }
+  .sep { width:1px; align-self:stretch; background:var(--line); }
+  button { font:inherit; font-size:.9em; padding:4px 10px; border:1px solid var(--line); background:#fff; border-radius:7px; cursor:pointer; }
+  button.quiet { border-style:dashed; color:var(--muted); }
+  .tabs button.cur { background:var(--fg); color:#fff; border-color:var(--fg); }
+  .tabs { display:flex; gap:4px; }
+  .pop { position:absolute; top:100%; z-index:5; background:#fff; border:1px solid #d0d0d8; border-radius:10px;
+    box-shadow:0 6px 22px rgba(0,0,0,.15); padding:12px 14px; font-size:.9em; display:none; min-width:260px; }
+  .pop.open { display:block; }
+  .pop .row { display:flex; gap:6px; align-items:center; margin:8px 0; flex-wrap:wrap; }
+  .pop button.cur { border-color:var(--pick); color:var(--pick); font-weight:700; }
+  .note { color:var(--muted); font-size:.85em; font-variant-numeric:tabular-nums; }
+  main { padding:16px 22px; }
+  .view { display:none; gap:40px; align-items:flex-start; flex-wrap:wrap; }
+  .view.cur { display:flex; }
+  .stats { font-size:1.05em; margin:0 0 12px; font-variant-numeric:tabular-nums; display:flex; gap:22px; flex-wrap:wrap; }
+  .stats b { font-weight:700; }
+  .msg { font-size:1.05em; margin-top:16px; min-height:1.5em; }
+
+  /* grid */
+  #board { display:grid; gap:10px; }
+  .cell { border-radius:50%; background:var(--off); border:3px solid #cfcfd6; cursor:pointer; position:relative;
+    display:flex; align-items:center; justify-content:center; font-size:.8em; color:var(--muted); user-select:none; }
+  .cell.on { background:var(--on); border-color:var(--onEdge); box-shadow:0 0 14px rgba(255,200,61,.75); color:#6b5000; }
+  .cell.pressed::after { content:""; position:absolute; inset:-9px; border:3px solid var(--pick); border-radius:50%; }
+  .cell.tog { outline:3px dashed var(--hov); outline-offset:3px; }
+
+  /* matrices */
+  table.mx { border-collapse:separate; border-spacing:0; font-variant-numeric:tabular-nums; }
+  table.mx td, table.mx th { padding:0; text-align:center; }
+  table.mx th { font-weight:600; color:var(--muted); font-size:.85em; }
+  table.mx td.lab { text-align:right; padding-right:10px; color:var(--muted); white-space:nowrap; }
+  table.mx tr.r { cursor:pointer; }
+  table.mx tr.r.pressed td { background:var(--pickBg); }
+  table.mx tr.r.pressed td.lab { color:var(--pick); font-weight:700; }
+  table.mx tr.r.hov td { background:#e6f0fc; }
+  table.mx tr.r.hov td.lab { color:var(--hov); }
+  .sq { display:inline-block; box-sizing:border-box; border-radius:3px; background:var(--zero); border:1px solid #dcdce2;
+    vertical-align:middle; position:relative; }
+  .sq.one { background:var(--one); border-color:var(--one); }
+  tr.pressed .sq.one { background:var(--pick); border-color:var(--pick); }
+  tr.sum .sq.one, tr.lit .sq.one { background:var(--on); border-color:var(--onEdge); }
+  tr.start .sq.one { background:#b9b9c0; border-color:#b9b9c0; }
+  .sq .e { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:.72em; color:var(--muted); }
+  .sq.one .e { color:#fff; }
+  tr.sum .sq.one .e, tr.lit .sq.one .e { color:#5a4300; }
+  tr.sumline td { border-top:2px solid var(--fg); }
+  tr.gap td { height:6px; }
+  td.cg, th.cg { padding-left:6px !important; }
+  /* columns: one per button / relation */
+  table.mx td[data-i], table.mx th[data-i] { cursor:pointer; }
+  table.mx td.pc { background:var(--pickBg); }
+  table.mx td.pc .sq.one { background:var(--pick); border-color:var(--pick); }
+  table.mx th.pc { color:var(--pick); font-weight:700; }
+  table.mx td.hc, table.mx th.hc { background:#e6f0fc; }
+  table.mx th.hc { color:var(--hov); }
+  table.mx td.sumc .sq.one, table.mx td.litc .sq.one { background:var(--on); border-color:var(--onEdge); }
+  table.mx td.sumc .sq.one .e, table.mx td.litc .sq.one .e { color:#5a4300; }
+  table.mx td.stc .sq.one { background:#b9b9c0; border-color:#b9b9c0; }
+  table.mx .sl { border-left:2px solid var(--fg); padding-left:6px !important; }
+  table.mx th.ex, table.mx td.ex { padding:0 4px !important; }
+  .vl { writing-mode:vertical-rl; transform:rotate(180deg); display:inline-block; padding-bottom:4px; }
+  table.mx tr.gap td { height:6px; }
+
+  /* relations */
+  #rmx th { padding:0 3px 6px; white-space:nowrap; }
+  #rmx tr.hx th { color:var(--fg); font-size:.95em; font-weight:700; padding-bottom:2px; }
+  #rmx tr.hf th { color:var(--fg); font-weight:400; }
+  #rmx td.lab { font-weight:700; color:var(--fg); }
+  #rmx td.e2 { font-size:.9em; color:var(--muted); min-width:3em; }
+  #rHov { min-height:1.4em; color:var(--fg); }
+  #rres { font-size:1.15em; line-height:1.75; font-variant-numeric:tabular-nums; flex:none; width:380px; overflow-wrap:anywhere; }
+  #vRel { flex-wrap:nowrap; gap:30px; }
+  #vRel > div:first-child { flex:1 1 auto; min-width:0; overflow:auto; }
+  #rres button { font-size:.8em; margin-top:12px; }
+  #rmx table.A td[data-i], #rmx table.vec td.vc { line-height:0; }
+  #rmx .sq { line-height:1; }
+  #rmx td.lab, #rmx th { line-height:1.1; }
+  #rmx tr.crow td.lab { color:var(--pick); font-weight:700; }
+  #rmx tr.cgap td { height:10px; }
+  .ok { color:var(--ok); font-weight:700; } .bad { color:var(--bad); font-weight:700; }
+  .big { font-size:1.1em; }
+  /* the product A · c = s (mod 2) */
+  .prod { position:relative; display:flex; align-items:flex-start; gap:0; padding-bottom:34px; }
+  .prod > * { flex:none; }
+  .prod .op { font-size:1.7em; padding:0 16px; line-height:1; color:var(--fg); }
+  .prod .op.dot { font-size:3em; font-weight:700; padding:0 10px; }
+  .prod .op.m2 { font-size:1.1em; color:var(--fg); padding-left:12px; white-space:nowrap; }
+  .prod table.vec td.lab { padding-right:8px; }
+  .prod td.vc .sq { display:inline-flex; align-items:center; justify-content:center; font-size:.8em; color:var(--muted); }
+  .prod td.vc .sq.one { color:#fff; }
+  .prod td.vc.lit .sq.one { color:#5a4300; }
+  .prod td.num { text-align:right; padding:0 4px 0 18px; color:var(--fg); }
+  .brk { position:absolute; box-sizing:border-box; border:2.5px solid var(--fg); width:8px; pointer-events:none; }
+  table.vec.cv td.vc .sq.one { background:var(--pick); border-color:var(--pick); }
+  .prod td.litc .sq.one { color:#5a4300; }
+  #rmx table.vec td.lab { font-weight:400; color:var(--muted); }
+  #rmx table.vec tr.pc td.lab { color:var(--pick); font-weight:700; }
+  .brk.l { border-right:none; } .brk.r { border-left:none; }
+  .brk.ok { border-color:var(--ok); }
+  .nm { position:absolute; font-weight:700; font-size:1.05em; transform:translateX(-50%); white-space:nowrap; }
+  .nm.ok { color:var(--ok); }
+  .nm.dim { font-weight:400; color:var(--muted); }
+  table.mx tr.hc td.lab, table.vec tr.hc td.lab { color:var(--hov); }
+  table.vec tr.hc td { background:#e6f0fc; }
+  table.vec tr.pc td.lab { color:var(--pick); font-weight:700; }
+</style>
+</head>
+<body>
+<div id="bar">
+  <span class="title">Parity Lights<span class="ver">v6</span></span>
+  <div class="tabs"><button id="tGrid">grid</button><button id="tRel">relations</button></div>
+  <div class="sep"></div>
+  <span id="gBtns"><button id="gClear">clear</button> <button id="gSolve" class="quiet">solve</button>
+    <button id="gQuiet" class="quiet">quiet pattern</button></span>
+  <span id="rBtns"><button id="rClear">clear</button> <button id="rFind" class="quiet">find</button></span>
+  <span id="cnt" class="note"></span>
+  <div class="sep"></div>
+  <button id="ctlBtn">Controls</button>
+  <div class="pop" id="ctlPop">
+    <div id="gCtl">
+      <div class="row">size <span id="sizes"></span></div>
+      <div class="row">start <button id="sOff">all off</button> <button id="sRand">random</button></div>
+      <div class="row"><label><input type="checkbox" id="gLab" checked> labels on the grid</label></div>
+    </div>
+    <div id="rCtl">
+      <div class="row">n <span id="presets"></span></div>
+      <div class="row"><label><input type="checkbox" id="rExp"> show exponents</label></div>
+    </div>
+  </div>
+</div>
+<main>
+  <section class="view" id="vGrid">
+    <div>
+      <div class="stats" id="gStats1"></div>
+      <div id="board"></div>
+      <div class="msg" id="gMsg"></div>
+    </div>
+    <div>
+      <div class="stats" id="gStats"></div>
+      <div class="prod" id="gmx"></div>
+    </div>
+  </section>
+  <section class="view" id="vRel">
+    <div>
+      <div class="stats" id="rStats"></div>
+      <div class="stats" id="rHov"></div>
+      <div class="prod" id="rmx"></div>
+    </div>
+    <div id="rres"></div>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const SUP = {0:'⁰',1:'¹',2:'²',3:'³',4:'⁴',5:'⁵',6:'⁶',7:'⁷',8:'⁸',9:'⁹'};
+const sup = k => String(k).split('').map(c => SUP[c]).join('');
+
+/* ---------- F2 linear algebra on arrays of 0/1 ---------- */
+// rows: array of R vectors of length C. Returns rank, null space basis (combos c with cA = 0),
+// and a solver for cA = t.
+function f2(rows) {
+  const R = rows.length, piv = [];   // piv: {col, v, c}
+  const nul = [];
+  rows.forEach((row, i) => {
+    let v = row.slice(), c = Array(R).fill(0); c[i] = 1;
+    for (const p of piv) if (v[p.col]) { v = v.map((a, j) => a ^ p.v[j]); c = c.map((a, j) => a ^ p.c[j]); }
+    const col = v.indexOf(1);
+    if (col < 0) { nul.push(c); return; }
+    for (const p of piv) if (p.v[col]) { p.v = p.v.map((a, j) => a ^ v[j]); p.c = p.c.map((a, j) => a ^ c[j]); }
+    piv.push({ col, v, c });
+  });
+  function solve(t) {
+    let v = t.slice(), c = Array(R).fill(0);
+    for (const p of piv) if (v[p.col]) { v = v.map((a, j) => a ^ p.v[j]); c = c.map((a, j) => a ^ p.c[j]); }
+    return v.some(Boolean) ? null : c;
+  }
+  return { rank: piv.length, nul, solve };
+}
+function span(basis) {   // all nonzero combinations
+  const out = [];
+  for (let k = 1; k < (1 << basis.length); k++) {
+    let c = basis[0].map(() => 0);
+    basis.forEach((b, j) => { if (k >> j & 1) c = c.map((a, i) => a ^ b[i]); });
+    out.push(c);
+  }
+  return out;
+}
+const xorRows = (rows, sel, C) => rows.reduce((s, r, i) => sel[i] ? s.map((a, j) => a ^ r[j]) : s, Array(C).fill(0));
+
+/* ---------- the product picture: A · c = s (mod 2) ----------
+   A is a table with body rows tr.r; c (class cv) is centred on A's rows; vectors of class rv line up with A's rows. */
+function vecHTML(vals, o) {   // o: kind 'cv' | 'rv', nm, pitch, sq, cls, labels, digits, num, pc, gap(k), fs, ok, nobrk
+  let h = `<table class="mx vec ${o.kind}${o.nobrk ? ' nobrk' : ''}" data-nm="${o.nm || ''}"${o.ok ? ' data-ok="1"' : ''}>`;
+  vals.forEach((v, k) => {
+    if (o.gap && o.gap(k)) h += `<tr class="gap"><td colspan="2"></td></tr>`;
+    const di = o.kind === 'cv' ? ` data-i="${k}"` : '';
+    h += `<tr class="${o.pc && o.pc[k] ? 'pc' : ''}"${di}>` + (o.labels ? `<td class="lab"${di} style="${o.fs || ''}">${o.labels[k]}</td>` : '') +
+      (o.num ? `<td class="num" style="height:${o.pitch}px">${v}</td>` :
+      `<td class="vc ${o.cls || ''}"${di} style="height:${o.pitch}px;width:${o.pitch}px"><span class="sq ${v & 1 ? 'one' : ''}" style="width:${o.sq}px;height:${o.sq}px">${o.digits ? (v & 1) : ''}</span></td>`) +
+      `</tr>`;
+  });
+  return h + `</table>`;
+}
+const opHTML = (t, cls = '') => `<div class="op ${t === '·' ? 'dot ' : ''}${cls}">${t}</div>`;
+function layoutProd(box) {
+  const R = e => e.getBoundingClientRect(), kids = [...box.children];
+  box.querySelectorAll('.brk,.nm').forEach(e => e.remove());
+  kids.forEach(e => e.style.marginTop = '0px');
+  const A = box.querySelector('table.A'), rows = A.querySelectorAll('tr.r');
+  if (!rows.length || !A.offsetHeight) return;
+  const tA = R(rows[0]).top - R(A).top, hA = R(rows[rows.length - 1]).bottom - R(rows[0]).top, mid = tA + hA / 2;
+  const cv = box.querySelector('table.cv'), hc = cv ? cv.offsetHeight : 0, sh = Math.max(0, hc / 2 - mid);
+  [...box.children].forEach(e => {
+    const top = e === A ? sh : e === cv ? sh + mid - hc / 2 : e.classList.contains('rv') ? sh + tA : sh + mid - e.offsetHeight / 2;
+    e.style.marginTop = top + 'px';
+  });
+  const B = R(box);
+  const mark = (cells, nm, ok, brk) => {
+    if (!cells.length) return;
+    const rs = [...cells].map(R), l = Math.min(...rs.map(r => r.left)) - 6, r = Math.max(...rs.map(r => r.right)) + 6;
+    const t = Math.min(...rs.map(r => r.top)) - 4, b = Math.max(...rs.map(r => r.bottom)) + 4;
+    if (brk) ['l', 'r'].forEach(sd => { const d = document.createElement('div'); d.className = `brk ${sd}${ok ? ' ok' : ''}`;
+      d.style.cssText = `left:${(sd === 'l' ? l : r - 8) - B.left}px;top:${t - B.top}px;height:${b - t}px`; box.appendChild(d); });
+    if (nm) { const d = document.createElement('div'); d.className = `nm${ok ? ' ok' : ''}${brk ? '' : ' dim'}`; d.textContent = nm;
+      d.style.cssText = `left:${(l + r) / 2 - B.left}px;top:${b + 4 - B.top}px`; box.appendChild(d); }
+  };
+  mark(A.querySelectorAll('tr.r td[data-i]'), 'A', false, true);
+  box.querySelectorAll('table.vec').forEach(t => mark(t.querySelectorAll('td.vc, td.num'), t.dataset.nm, !!t.dataset.ok, !t.classList.contains('nobrk')));
+}
+
+/* ---------- grid ---------- */
+const G = { N: 5, start: null, pressed: null, A: null, alg: null, quiet: [], qi: -1, msg: '' };
+function gridMatrix(N) {
+  const A = [];
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    const v = Array(N * N).fill(0);
+    [[0,0],[1,0],[-1,0],[0,1],[0,-1]].forEach(([dr, dc]) => {
+      const rr = r + dr, cc = c + dc;
+      if (rr >= 0 && rr < N && cc >= 0 && cc < N) v[rr * N + cc] = 1;
+    });
+    A.push(v);
+  }
+  return A;
+}
+function gSetSize(N) {
+  G.N = N; G.A = gridMatrix(N); G.alg = f2(G.A);
+  G.quiet = span(G.alg.nul); G.qi = -1;
+  G.start = Array(N * N).fill(0); G.pressed = Array(N * N).fill(0); G.msg = '';
+}
+const lab = i => `(${Math.floor(i / G.N) + 1},${i % G.N + 1})`;
+function gRender() {
+  const N = G.N, C = N * N;
+  const sum = xorRows(G.A, G.pressed, C);
+  const lights = sum.map((a, j) => a ^ G.start[j]);
+  const hasStart = G.start.some(Boolean);
+  const cs = Math.min(84, Math.floor(430 / N));
+  $('board').style.gridTemplateColumns = `repeat(${N}, ${cs}px)`;
+  $('board').innerHTML = lights.map((on, i) =>
+    `<div class="cell ${on ? 'on' : ''} ${G.pressed[i] ? 'pressed' : ''}" data-i="${i}" style="width:${cs}px;height:${cs}px">` +
+    ($('gLab').checked ? lab(i) : '') + `</div>`).join('');
+  const np = G.pressed.reduce((a, b) => a + b, 0), nl = lights.reduce((a, b) => a + b, 0);
+  $('gStats1').innerHTML = `<span>pressed <b>${np}</b></span><span>lit <b>${nl}</b></span>`;
+  $('gStats').innerHTML = `<span>A: <b>${C} × ${C}</b></span><span>rank <b>${G.alg.rank}</b></span>` +
+    `<span>null space dim <b>${C - G.alg.rank}</b></span>`;
+  // A · c = s (mod 2): A has one column per button, one row per cell; c = the pressed buttons
+  const pitch = Math.max(17, Math.min(28, Math.floor(620 / (C + 4))));
+  const sq = pitch - 4;
+  const fs = pitch < 22 ? 'font-size:14px' : 'font-size:16px';
+  const box = a => `<span class="sq ${a ? 'one' : ''}" style="width:${sq}px;height:${sq}px"></span>`;
+  const cg = i => i % N === 0 && i ? ' cg' : '';
+  let h = `<table class="mx A"><tr><th></th>` + G.A.map((_, i) => `<th data-i="${i}" class="${G.pressed[i] ? 'pc' : ''}${cg(i)}" style="${fs}"><span class="vl">${lab(i)}</span></th>`).join('') + `</tr>`;
+  for (let j = 0; j < C; j++) {
+    if (j % N === 0 && j) h += `<tr class="gap"><td colspan="${C + 1}"></td></tr>`;
+    h += `<tr class="r"><td class="lab" style="${fs}">${lab(j)}</td>` +
+      G.A.map((col, i) => `<td data-i="${i}" class="${G.pressed[i] ? 'pc' : ''}${cg(i)}" style="height:${pitch}px;width:${pitch}px">${box(col[j])}</td>`).join('') + `</tr>`;
+  }
+  h += `</table>`;
+  const vo = { pitch, sq, digits: true, gap: k => k % N === 0 && k, fs };
+  h += opHTML('·') + vecHTML(G.pressed, { ...vo, kind: 'cv', nm: 'c', labels: G.A.map((_, i) => lab(i)), pc: G.pressed });
+  if (hasStart) h += opHTML('+') + vecHTML(G.start, { ...vo, kind: 'rv', nm: 'start', cls: 'stc' }) + opHTML('=') + vecHTML(lights, { ...vo, kind: 'rv', nm: 'lights', cls: 'litc' });
+  else h += opHTML('=') + vecHTML(sum, { ...vo, kind: 'rv', nm: 's', cls: 'litc' });
+  h += opHTML('(mod 2)', 'm2');
+  $('gmx').innerHTML = h; layoutProd($('gmx'));
+  $('gMsg').innerHTML = G.msg;
+  $('cnt').textContent = G.qi >= 0 && G.quiet.length ? `quiet ${G.qi + 1} / ${G.quiet.length}` : '';
+}
+function gHover(i) {
+  document.querySelectorAll('#gmx .hc').forEach(e => e.classList.remove('hc'));
+  document.querySelectorAll('#board .tog').forEach(e => e.classList.remove('tog'));
+  if (i == null) return;
+  document.querySelectorAll(`#gmx [data-i="${i}"]`).forEach(e => e.classList.add('hc'));
+  G.A[i].forEach((a, j) => { if (a) document.querySelector(`#board .cell[data-i="${j}"]`).classList.add('tog'); });
+}
+function gPress(i) { G.pressed[i] ^= 1; G.qi = -1; G.msg = ''; gRender(); gHover(i); }
+$('board').onclick = e => { const t = e.target.closest('.cell'); if (t) gPress(+t.dataset.i); };
+$('gmx').onclick = e => { const t = e.target.closest('[data-i]'); if (t) gPress(+t.dataset.i); };
+$('board').onmouseover = e => { const t = e.target.closest('.cell'); gHover(t ? +t.dataset.i : null); };
+$('gmx').onmouseover = e => { const t = e.target.closest('[data-i]'); gHover(t ? +t.dataset.i : null); };
+$('board').onmouseleave = $('gmx').onmouseleave = () => gHover(null);
+function gSolve() {
+  G.qi = -1;
+  const c = G.alg.solve(G.start);
+  if (!c) { G.pressed = G.start.map(() => 0); G.msg = '<span class="bad">no solution</span>'; gRender(); return; }
+  let best = c;   // fewest presses among all solutions
+  for (const q of G.quiet) { const d = c.map((a, j) => a ^ q[j]); if (d.reduce((a, b) => a + b) < best.reduce((a, b) => a + b)) best = d; }
+  G.pressed = best; G.msg = ''; gRender();
+}
+function gQuiet() {
+  if (!G.quiet.length) { G.msg = 'none'; G.qi = -1; gRender(); return; }
+  G.qi = (G.qi + 1) % G.quiet.length; G.pressed = G.quiet[G.qi].slice(); G.msg = ''; gRender();
+}
+$('gClear').onclick = () => { G.pressed = G.pressed.map(() => 0); G.qi = -1; G.msg = ''; gRender(); };
+$('gSolve').onclick = gSolve;
+$('gQuiet').onclick = gQuiet;
+$('sOff').onclick = () => { G.start = G.start.map(() => 0); G.pressed = G.pressed.map(() => 0); G.qi = -1; G.msg = ''; gRender(); };
+$('sRand').onclick = () => { do { G.start = G.start.map(() => Math.random() < .5 ? 1 : 0); } while (!G.start.some(Boolean));
+  G.pressed = G.pressed.map(() => 0); G.qi = -1; G.msg = ''; gRender(); };
+$('gLab').onchange = gRender;
+$('sizes').innerHTML = [3, 4, 5, 6].map(k => `<button data-k="${k}">${k} × ${k}</button>`).join(' ');
+$('sizes').onclick = e => { const b = e.target.closest('button'); if (!b) return; gSetSize(+b.dataset.k); markSizes(); gRender(); };
+const markSizes = () => document.querySelectorAll('#sizes button').forEach(b => b.classList.toggle('cur', +b.dataset.k === G.N));
+
+/* ---------- relations ---------- */
+// n = 9929401 = 3967 · 2503: factor base 2 and primes p <= 43 with n a square mod p;
+// the first 15 smooth f(x) = x^2 - n for x from 3152 up (x = 3154 to 3248). Checked in python.
+const PRESETS = {
+  // n = 4861081 = 859 · 5659: factor base 2 and primes p <= 41 with n a square mod p (29 drops out);
+  // the first 14 smooth f(x) = x^2 - n for x from 2205 up (x = 2206 to 2244). No dependency uses fewer than 6 columns. Checked in python.
+  4861081: { n: 4861081, primes: [2,3,5,7,11,13,17,19,23,31,37,41], rel: [[2206,5355,[0,2,1,1,0,0,1,0,0,0,0,0]],[2207,9768,[3,1,0,0,1,0,0,0,0,0,1,0]],[2209,18600,[3,1,2,0,0,0,0,0,0,1,0,0]],[2211,27440,[4,0,1,3,0,0,0,0,0,0,0,0]],[2213,36288,[6,4,0,1,0,0,0,0,0,0,0,0]],[2215,45144,[3,3,0,0,1,0,0,1,0,0,0,0]],[2218,58443,[0,1,0,1,2,0,0,0,1,0,0,0]],[2221,71760,[4,1,1,0,0,1,0,0,1,0,0,0]],[2225,89544,[3,1,0,1,0,1,0,0,0,0,0,1]],[2231,116280,[3,2,1,0,0,0,1,1,0,0,0,0]],[2234,129675,[0,1,2,1,0,1,0,1,0,0,0,0]],[2240,156519,[0,3,0,0,1,0,1,0,0,1,0,0]],[2241,161000,[3,0,3,1,0,0,0,0,1,0,0,0]],[2244,174455,[0,0,1,0,0,0,0,0,1,0,1,1]]] },
+  9929401: { n: 9929401, primes: [2,3,5,11,13,19,23,29,31,37,41,43], rel: [
+    [3154,18315,[0,2,1,1,0,0,0,0,0,1,0,0]],[3155,24624,[4,4,0,0,0,1,0,0,0,0,0,0]],[3159,49880,[3,0,1,0,0,0,0,1,0,0,0,1]],
+    [3163,75168,[5,4,0,0,0,0,0,1,0,0,0,0]],[3169,113160,[3,1,1,0,0,0,1,0,0,0,1,0]],[3171,125840,[4,0,1,2,1,0,0,0,0,0,0,0]],
+    [3173,138528,[5,2,0,0,1,0,0,0,0,1,0,0]],[3179,176640,[9,1,1,0,0,0,1,0,0,0,0,0]],[3191,253080,[3,2,1,0,0,1,0,0,0,1,0,0]],
+    [3199,304200,[3,2,2,0,2,0,0,0,0,0,0,0]],[3209,368280,[3,3,1,1,0,0,0,0,1,0,0,0]],[3210,374699,[0,0,0,0,1,1,0,0,0,1,1,0]],
+    [3221,445440,[10,1,1,0,0,0,0,1,0,0,0,0]],[3227,484128,[5,2,0,0,0,0,0,0,0,0,2,0]],[3248,620103,[0,1,0,1,0,1,1,0,0,0,0,1]] ] },
+  // v1 example: x from 49 to 67, x^2 - 2329 smooth over 2, 3, 5, 19, 23, 29
+  2329: { n: 2329, primes: [2,3,5,19,23,29], rel: [
+    [49,72,[3,2,0,0,0,0]], [50,171,[0,2,0,1,0,0]], [52,375,[0,1,3,0,0,0]], [53,480,[5,1,1,0,0,0]],
+    [55,696,[3,1,0,0,0,1]], [57,920,[3,0,1,0,1,0]], [58,1035,[0,2,1,0,1,0]], [59,1152,[7,2,0,0,0,0]],
+    [61,1392,[4,1,0,0,0,1]], [67,2160,[4,3,1,0,0,0]] ] },
+};
+const Rl = { P: null, pressed: [], alg: null, deps: [], di: -1, rows: null, hov: null };
+function rSet(n) {
+  const P = PRESETS[n]; Rl.P = P;
+  Rl.rows = P.rel.map(r => r[2].map(k => k & 1));
+  Rl.alg = f2(Rl.rows);
+  const b = Rl.alg.nul;
+  Rl.deps = b.length <= 5 ? span(b) : b;
+  Rl.di = -1; Rl.pressed = P.rel.map(() => 0);
+  document.querySelectorAll('#presets button').forEach(e => e.classList.toggle('cur', +e.dataset.n === n));
+}
+function fact(e, primes) {
+  const s = e.map((k, i) => k ? primes[i] + (k > 1 ? sup(k) : '') : '').filter(Boolean).join('·');
+  return s || '1';
+}
+function gcdB(a, b) { a = a < 0n ? -a : a; while (b) [a, b] = [b, a % b]; return a; }
+function rRender() {
+  const P = Rl.P, m = P.primes.length, R = P.rel.length, showE = $('rExp').checked;
+  const sums = P.primes.map((_, j) => P.rel.reduce((a, r, i) => a + (Rl.pressed[i] ? r[2][j] : 0), 0));
+  const par = sums.map(s => s & 1);
+  const dim = R - Rl.alg.rank;
+  $('rStats').innerHTML = `<span>n = <b>${P.n}</b></span>${P.B ? `<span>B = <b>${P.B}</b></span>` : ''}<span>m = <b>${m}</b> rows</span><span>R = <b>${R}</b> columns</span>` +
+    `<span>rank <b>${Rl.alg.rank}</b></span><span>null space dim <b>${dim}</b> ≥ R − m = ${R - m}</span>`;
+  // sizes: the matrix fits beside the result column. When c as a column would not fit (many relations),
+  // c becomes a row under A (its entries under their columns), and the x / f(x) headers go when columns are narrow
+  const availW = innerWidth - 380 - 30 - 50, availH = innerHeight - 170;
+  const tall = R > 14 || P.rel.some(r => String(r[1]).length > 6), hdrN = tall ? 160 : 70;
+  const pitchN = Math.min(38, Math.floor((availH - hdrN) / Math.max(R, m)), Math.floor((availW - 330) / (R + 2)));
+  const wide = pitchN < 16, heads = !wide || R * 15 <= availW - 260;
+  const pitch = wide ? Math.max(4, Math.min(38, Math.floor((availH - (heads ? 160 : 20)) / (m + 1.6)))) : pitchN;   // row height
+  const pw = wide ? Math.max(4, Math.min(38, Math.floor((availW - 260) / R))) : pitch;   // column width
+  const S = Math.min(pitch, pw) >= 12 ? Math.min(pitch, pw) - 6 : Math.min(pitch, pw) - 1, hfs = tall || wide ? `font-size:${Math.min(15, Math.max(9, Math.min(pitch, pw) - 4))}px` : '';
+  const sq = (k, i, cls = '') => `<td${i != null ? ` data-i="${i}"` : ''} class="${cls}" style="width:${pw}px;height:${pitch}px"><span class="sq ${k & 1 ? 'one' : ''}" style="width:${S}px;height:${S}px">` +
+    (showE && k && S >= 14 ? `<span class="e">${k}</span>` : '') + `</span></td>`;
+  const pc = i => Rl.pressed[i] ? 'pc' : '';
+  const th = (i, t) => `<th data-i="${i}" class="${pc(i)}" style="${hfs}">${tall ? `<span class="vl">${t}</span>` : t}</th>`;
+  // A · c = s (mod 2): A is m × R (rows = primes, columns = relations), c = the picked relations
+  let h = `<table class="mx A">`;
+  if (heads) {
+    h += `<tr class="hx"><th style="text-align:right;padding-right:10px">x</th>` + P.rel.map((r, i) => th(i, r[0])).join('') + `</tr>`;
+    h += `<tr class="hf"><th style="text-align:right;padding-right:10px">f(x)</th>` + P.rel.map((r, i) => th(i, r[1])).join('') + `</tr>`;
+  }
+  const lfs = pitch < 26 ? `font-size:${Math.max(7, pitch - 2)}px;line-height:1` : '';
+  P.primes.forEach((p, j) => { h += `<tr class="r"><td class="lab" style="${lfs}">${p}</td>` + P.rel.map((r, i) => sq(r[2][j], i, pc(i))).join('') + `</tr>`; });
+  if (wide) h += `<tr class="cgap"><td colspan="${R + 1}"></td></tr><tr class="crow"><td class="lab" style="${lfs}">c</td>` + P.rel.map((r, i) => sq(Rl.pressed[i], i, pc(i) + (Rl.pressed[i] ? '' : ''))).join('') + `</tr>`;
+  h += `</table>`;
+  const vo = { pitch, sq: S, digits: S >= 12, fs: pitch < 26 ? `font-size:${Math.max(9, pitch - 5)}px;line-height:1` : '' };
+  const zero = Rl.pressed.some(Boolean) && par.every(k => !k);
+  if (wide) h += opHTML('<i>A</i>&thinsp;<i>c</i> =') + vecHTML(par, { ...vo, kind: 'rv', nm: 's', cls: 'litc', ok: zero }) + opHTML('(mod 2)', 'm2');
+  else h += opHTML('·') + vecHTML(Rl.pressed, { ...vo, kind: 'cv', nm: 'c', labels: P.rel.map(r => r[0]), pc: Rl.pressed }) +
+    opHTML('=') + vecHTML(par, { ...vo, kind: 'rv', nm: 's', cls: 'litc', ok: zero }) + opHTML('(mod 2)', 'm2');
+  if (showE) h += vecHTML(sums, { pitch, kind: 'rv', nm: 'sum', num: true, nobrk: true });
+  $('rmx').innerHTML = h; layoutProd($('rmx'));
+  // result
+  const idx = Rl.pressed.map((on, i) => on ? i : -1).filter(i => i >= 0);
+  let out = '';
+  if (idx.length && par.every(k => !k)) {
+    const n = BigInt(P.n);
+    let X = 1n; idx.forEach(i => X = X * BigInt(P.rel[i][0]) % n);
+    let Y = 1n; P.primes.forEach((p, j) => { for (let k = 0; k < sums[j] / 2; k++) Y = Y * BigInt(p) % n; });
+    const g = gcdB(X - Y, n);
+    const list = a => a.length > 10 ? `${a.slice(0, 3).join(' · ')} · … · ${a[a.length - 1]} &nbsp;<span style="color:var(--muted)">(${a.length} values)</span>` : a.join(' · ');
+    out = `<div>${list(idx.map(i => P.rel[i][1]))}</div>` +
+      `<div class="big">= (${fact(sums.map(s => s / 2), P.primes)})²</div>` +
+      `<div style="margin-top:10px">X = ${list(idx.map(i => P.rel[i][0]))}</div>` +
+      `<div class="big">X ≡ ${X} &nbsp; (mod ${P.n})</div>` +
+      `<div class="big">Y = ${fact(sums.map(s => s / 2), P.primes)} ≡ ${Y}</div>` +
+      `<div class="big" style="margin-top:10px">gcd(X − Y, n) = ${g}</div>` +
+      (g > 1n && g < n ? `<div class="big ok">${P.n} = ${g < n / g ? g : n / g} · ${g < n / g ? n / g : g}</div>` : `<div class="big bad">trivial</div>`) +
+      (P.custom && window.parent !== window ? `<button id="toSR" type="button">show on the Smooth Rows map</button>` : '');
+  }
+  $('rres').innerHTML = out;
+  rHover(Rl.hov);
+  $('cnt').textContent = Rl.di >= 0 ? `${Rl.di + 1} / ${Rl.deps.length}` : '';
+}
+function rHover(i) {
+  Rl.hov = i;
+  document.querySelectorAll('#rmx .hc').forEach(x => x.classList.remove('hc'));
+  if (i == null) { $('rHov').innerHTML = ''; return; }
+  document.querySelectorAll(`#rmx [data-i="${i}"]`).forEach(x => x.classList.add('hc'));
+  const r = Rl.P.rel[i], minus = BigInt(r[0]) ** 2n - BigInt(Rl.P.n) === BigInt(r[1]);
+  $('rHov').innerHTML = `x = ${r[0]}: &nbsp;${r[0]}² ${minus ? '−' : 'mod'} ${Rl.P.n} = ${r[1]} = ${fact(r[2], Rl.P.primes)}`;
+}
+$('rmx').onclick = e => { const t = e.target.closest('[data-i]'); if (!t) return; Rl.pressed[+t.dataset.i] ^= 1; Rl.di = -1; rRender(); };
+$('rmx').onmouseover = e => { const t = e.target.closest('[data-i]'); rHover(t ? +t.dataset.i : null); };
+$('rmx').onmouseleave = () => rHover(null);
+$('rClear').onclick = () => { Rl.pressed = Rl.pressed.map(() => 0); Rl.di = -1; rRender(); };
+$('rFind').onclick = () => { if (!Rl.deps.length) return; Rl.di = (Rl.di + 1) % Rl.deps.length; Rl.pressed = Rl.deps[Rl.di].slice(); rRender(); };
+$('rExp').onchange = rRender;
+$('rres').onclick = e => { if (!e.target.closest('#toSR')) return;
+  window.parent.postMessage({ go: 'smooth', pick: Rl.P.rel.filter((r, i) => Rl.pressed[i]).map(r => r[0]) }, '*'); };
+window.addEventListener('resize', () => { if (tab === 'rel') rRender(); });
+$('presets').innerHTML = Object.keys(PRESETS).sort((a, b) => b - a).map(n => `<button data-n="${n}">${n}</button>`).join(' ');
+$('presets').onclick = e => { const b = e.target.closest('button'); if (!b) return; rSet(+b.dataset.n); rRender(); };
+
+/* ---------- tabs, popover ---------- */
+let tab = 'grid';
+function setTab(t) {
+  tab = t;
+  $('vGrid').classList.toggle('cur', t === 'grid'); $('vRel').classList.toggle('cur', t === 'rel');
+  $('tGrid').classList.toggle('cur', t === 'grid'); $('tRel').classList.toggle('cur', t === 'rel');
+  $('gBtns').style.display = $('gCtl').style.display = t === 'grid' ? '' : 'none';
+  $('rBtns').style.display = $('rCtl').style.display = t === 'rel' ? '' : 'none';
+  t === 'grid' ? gRender() : rRender();
+}
+$('tGrid').onclick = () => setTab('grid');
+$('tRel').onclick = () => setTab('rel');
+$('ctlBtn').onclick = e => { e.stopPropagation(); $('ctlPop').classList.toggle('open'); $('ctlPop').style.left = $('ctlBtn').offsetLeft + 'px'; };
+$('ctlPop').onclick = e => e.stopPropagation();
+document.onclick = () => $('ctlPop').classList.remove('open');
+
+/* ---------- hash for screenshots ----------
+   #tab=grid&N=5&start=0110...&press=0,6&solve=1&quiet=k&hov=i&ctl=1
+   #tab=rel&n=2329&press=0,2&find=k&exp=1&rhov=i */
+const H = Object.fromEntries(location.hash.slice(1).split('&').filter(Boolean).map(s => s.split('=')));
+gSetSize(+H.N >= 3 && +H.N <= 6 ? +H.N : 5); markSizes();
+// relations from Smooth Rows: #tab=rel&n=<n>&B=<B>&xs=<x list>. f(x) = x^2 mod n, factored over the primes p <= B;
+// the rows are the primes that divide at least one f(x)
+if (H.n && H.B && H.xs) {
+  const nB = BigInt(H.n), B = +H.B, PB = [];
+  for (let p = 2; p <= B; p++) if (PB.every(q => p % q)) PB.push(p);
+  const rel = [];
+  [...new Set(H.xs.split(',').map(Number))].filter(x => x > 0).sort((a, b) => a - b).forEach(x => {
+    let f = BigInt(x) * BigInt(x) % nB, c = f; const e = PB.map(p => { let k = 0; const q = BigInt(p); while (c > 0n && c % q === 0n) { c /= q; k++; } return k; });
+    if (c === 1n) rel.push([x, Number(f), e]);
+  });
+  const used = PB.map((_, i) => rel.some(r => r[2][i] > 0));
+  if (rel.length) PRESETS[H.n] = { n: Number(H.n), B, custom: true, primes: PB.filter((_, i) => used[i]), rel: rel.map(r => [r[0], r[1], r[2].filter((_, i) => used[i])]) };
+}
+$('presets').innerHTML = Object.keys(PRESETS).sort((a, b) => b - a).map(n => `<button data-n="${n}">${n}</button>`).join(' ');
+rSet(PRESETS[H.n] ? +H.n : 4861081);
+if (H.exp) $('rExp').checked = true;
+if (H.lab === '0') $('gLab').checked = false;
+const list = s => s ? s.split(',').map(Number) : [];
+if (H.tab === 'rel') {
+  if (H.find) { for (let k = 0; k < +H.find; k++) $('rFind').onclick(); }
+  else list(H.press).forEach(i => Rl.pressed[i] = 1);
+} else {
+  if (H.start && H.start.length === G.N * G.N) G.start = H.start.split('').map(Number);
+  list(H.press).forEach(i => G.pressed[i] = 1);
+}
+setTab(H.tab === 'rel' ? 'rel' : 'grid');
+if (tab === 'grid') {
+  if (H.solve) gSolve();
+  if (H.quiet) for (let k = 0; k < +H.quiet; k++) gQuiet();
+  if (H.hov) gHover(+H.hov);
+}
+if (tab === 'rel' && H.rhov) rHover(+H.rhov);
+if (H.ctl) $('ctlBtn').click();
+// dump=1 (relations tab): what the page draws, read back from the page, as JSON in a hidden <pre id="dump"> for testing
+if (tab === 'rel' && H.dump) {
+  const bits = sel => [...document.querySelectorAll(sel)].map(e => e.classList.contains('one') ? 1 : 0);
+  const P = Rl.P, m = P.primes.length, out = { n: P.n, primes: P.primes, xs: P.rel.map(r => r[0]), fs: P.rel.map(r => r[1]),
+    A: [...document.querySelectorAll('#rmx table.A tr.r')].map(tr => [...tr.querySelectorAll('td[data-i] .sq')].map(e => e.classList.contains('one') ? 1 : 0)),
+    stats: $('rStats').textContent, deps: [] };
+  Rl.deps.forEach(d => {
+    Rl.pressed = d.slice(); rRender();
+    out.deps.push({ c: bits('#rmx table.cv td.vc .sq'), s: bits('#rmx table.rv td.vc .sq'), res: $('rres').innerText });
+  });
+  Rl.pressed = Rl.pressed.map(() => 0); rRender();
+  const pre = document.createElement('pre'); pre.id = 'dump'; pre.style.display = 'none'; pre.textContent = JSON.stringify(out); document.body.appendChild(pre);
+}
+</script>
+<script>/* Website copy: no version label (Eric, Dec 5 2026); local file: keeps it. */
+if (location.protocol !== 'file:') { document.title = document.title.replace(/\s+v\d+$/, ''); document.querySelectorAll('.ver').forEach(e => e.remove()); }</script>
+</body>
+</html>

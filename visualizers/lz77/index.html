@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LZ77 Toy Demo</title>
+<style>
+:root{--bg:#fff;--fg:#1d1d1f;--mute:#6b6b70;--line:#d8d8de;--hist:#eef0f4;--src:#ffd37a;--look:#9fd3ff;--lit:#c9f2c7;--card:#fafafc;--later:#5a5a60;--ci:#1f7a1f;--cd:#a35a00;--cl:#1a5fb4}
+@media (prefers-color-scheme: dark){:root{--bg:#161618;--fg:#eee;--mute:#9a9aa2;--line:#3a3a40;--hist:#26262c;--src:#8a6414;--look:#1f5c8a;--lit:#2e5e2c;--card:#1d1d21;--later:#a8a8b0;--ci:#7ed67b;--cd:#f0a848;--cl:#79b8ff}}
+body{background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,sans-serif;margin:0;padding:16px;max-width:1100px}
+h1{font-size:1.3rem;margin:0 0 8px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+input[type=text]{font:1.1rem ui-monospace,monospace;padding:6px;flex:1;min-width:260px;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:6px}
+input[type=number]{width:4em;font:inherit;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:4px}
+button{font:inherit;padding:5px 12px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg);cursor:pointer}
+button:hover{border-color:var(--mute)}
+.tape{display:flex;flex-wrap:wrap;gap:2px;margin:10px 0}
+.cell{width:1.7em;text-align:center;font:1.35rem ui-monospace,monospace;border:1px solid var(--line);border-radius:4px;padding:3px 0;position:relative}
+.cell small{display:block;font-size:.55rem;color:var(--mute)}
+.done{background:var(--hist)} .src{background:var(--src)} .look{background:var(--look)} .litc{background:var(--lit)}
+.legend span{display:inline-block;padding:1px 8px;border-radius:4px;margin-right:6px;font-size:.85rem}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:760px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px}
+.card h2{font-size:1rem;margin:0 0 6px}
+table{border-collapse:collapse;width:100%;font:.95rem ui-monospace,monospace}
+td,th{padding:2px 6px;border-bottom:1px solid var(--line);text-align:left}
+tr.cur{outline:2px solid var(--src)}
+.big{font:1.2rem ui-monospace,monospace;word-break:break-all}
+.ok{color:#2a8a2a;font-weight:600}.bad{color:#c33;font-weight:600}
+.mute{color:var(--mute);font-size:.9rem}
+details{margin-top:14px}
+.fl{font-weight:700}.ci{color:var(--ci)}.cd{color:var(--cd)}.cl{color:var(--cl)}
+#final{margin-top:16px}#final .stream{font:1.15rem/1.9 ui-monospace,monospace;word-break:break-all}
+.tk{padding:1px 2px;margin-right:6px;border-radius:3px;border-bottom:2px solid var(--line)}.tk.cur{background:var(--src)}
+.tot{font-size:1.4rem;font-weight:700}summary{cursor:pointer;font-weight:600}
+</style>
+</head>
+<body>
+<h1>LZ77 greedy parsing on A = <span id="ashow"></span></h1>
+<div class="row">
+  alphabet:
+  <label>_ABC&hellip; with <input type="number" id="an" min="2" max="27" value="5"> symbols</label>
+  <button id="doge">_DOGE</button>
+  <label>or type one: <input type="text" id="alph" value="_ABCD" spellcheck="false" autocomplete="off" style="flex:0;min-width:10em"></label>
+</div>
+<div class="row">
+  <input type="text" id="inp" value="BAD_BAD_BAD_CAB_BAD_DAB_BAD_CAB" spellcheck="false" autocomplete="off">
+</div>
+<div class="row" id="presets"></div>
+<div class="row">
+  <label>min match length <input type="number" id="minlen" value="2" min="1"></label>
+  <label>window (blank = all history) <input type="number" id="win" min="1" placeholder="&infin;"></label>
+  <label><input type="checkbox" id="cheaper"> match only if it saves bits</label>
+</div>
+<div class="row">
+  <button id="reset">&#x23EE; reset</button>
+  <button id="back">&#x25C0; back</button>
+  <button id="step">step &#x25B6;</button>
+  <button id="play">&#x25B6; play</button>
+  <button id="end">end &#x23ED;</button>
+  <span class="mute" id="status"></span>
+</div>
+<div class="legend"><span class="done">history</span><span class="src">match source</span><span class="look">copied / lookahead</span><span class="litc">literal</span></div>
+<div class="tape" id="tape"></div>
+<div class="grid">
+  <div class="card"><h2>Encoder tokens</h2><table id="toks"></table></div>
+  <div class="card"><h2>Decoder (reads the bitstream only)</h2>
+    <div class="big" id="decout"></div>
+    <p class="mute" id="dectrace"></p>
+    <h2>Bit budget</h2>
+    <div id="budget"></div>
+  </div>
+</div>
+<div class="card" id="final"><h2>Final bitstream</h2>
+  <div class="tot" id="tot"></div>
+  <div class="mute"><span class="fl">flag</span> &middot; <span class="ci">letter index</span> &middot; <span class="cd">&gamma;(d)</span> &middot; <span class="cl">&gamma;(l)</span> &middot; one underlined group per token; the current token is highlighted</div>
+  <div class="stream" id="stream"></div>
+  <div class="mute">as one string, in bytes of 8:</div>
+  <div class="stream" id="bytes" style="font-size:1rem"></div>
+</div>
+<details class="mute"><summary>How the bits are counted</summary><p>Format (LZSS style, one choice among many): literal = <code>0</code> + <span id="kb1"></span>-bit index (<span id="idx"></span>), <span id="kb2"></span> bits total.
+Match = <code>1</code> + &gamma;(d) + &gamma;(l), where &gamma; is Elias gamma: &gamma;(1)=1, &gamma;(2)=010, &gamma;(3)=011, &gamma;(4)=00100, |&gamma;(n)| = 2&lfloor;log<sub>2</sub>n&rfloor;+1.
+Match copies l symbols starting d back in the decoder's output, one at a time, so l &gt; d (overlap) is allowed.
+Baseline = <span id="kb3"></span> bits per symbol (fixed width, &lceil;log<sub>2</sub><span id="asz"></span>&rceil;). No header and no byte padding are counted; bytes shown are &lceil;bits/8&rceil;.
+Greedy: longest match in the window, ties broken by smallest distance.</p></details>
+<script>
+const LETTERS="ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+let A="_ABCD",K=3; // K = literal index width = ceil(log2 |A|)
+const PRESETS=[
+ ["short, expands","BAD_CAB"],
+ ["suggested","BAD_BAD_BAD_CAB_BAD_DAB_BAD_CAB"],
+ ["periodic, wins big","BAD_CAB_BAD_CAB_BAD_CAB_BAD_CAB_"],
+ ["greedy loses","DAD_BAD_CAB_DAB_ADD_BAD_CAB_DAD_BAD_DAB_CAB_ADD_"],
+ ["overlap run","AAAAAAAAAAAAAAAAAAAA"],
+ ["DOGE repeats","DOGE_DOGE_DOGE_GOOD_DOGE_DOG_DOGE_"],
+ ["DOGE periodic","GOOD_DOGE_GOOD_DOGE_GOOD_DOGE_"]];
+const glen=n=>2*(31-Math.clz32(n))+1;
+const gamma=n=>{const b=n.toString(2);return "0".repeat(b.length-1)+b};
+function encode(s,minlen,win,cheaper){
+  const toks=[];let i=0;
+  while(i<s.length){
+    let bd=0,bl=0;const lo=win?Math.max(0,i-win):0;
+    for(let j=lo;j<i;j++){let l=0;while(i+l<s.length&&s[j+l]===s[i+l])l++;
+      if(l>bl||(l===bl&&l>0&&i-j<bd)){bd=i-j;bl=l}}
+    if(bl>=minlen&&(!cheaper||1+glen(bd)+glen(bl)<(1+K)*bl)){toks.push({t:"M",d:bd,l:bl,pos:i,bits:"1"+gamma(bd)+gamma(bl),parts:[["fl","1"],["cd",gamma(bd)],["cl",gamma(bl)]]});i+=bl}
+    else{toks.push({t:"L",a:s[i],pos:i,bits:"0"+A.indexOf(s[i]).toString(2).padStart(K,"0"),parts:[["fl","0"],["ci",A.indexOf(s[i]).toString(2).padStart(K,"0")]]});i++}
+  }
+  return toks;
+}
+function decode(b){
+  const out=[],trace=[];let i=0;
+  const rg=()=>{let z=0;while(b[i]==="0"){z++;i++}const v=parseInt(b.slice(i,i+z+1),2);i+=z+1;return v};
+  while(i<b.length){
+    if(b[i++]==="0"){const a=A[parseInt(b.slice(i,i+K),2)];i+=K;out.push(a);trace.push(a)}
+    else{const d=rg(),l=rg();for(let k=0;k<l;k++)out.push(out[out.length-d]);trace.push(`(${d},${l})`)}
+  }
+  return {out:out.join(""),trace};
+}
+const $=id=>document.getElementById(id);
+const colored=(t,sep)=>t.parts.map(([c,b])=>`<span class="${c}">${b}</span>`).join(sep);
+let s="",toks=[],k=0,timer=null;
+function rebuild(){
+  s=clean($("inp").value);
+  $("inp").value=s;
+  const w=parseInt($("win").value)||0;
+  toks=encode(s,Math.max(1,parseInt($("minlen").value)||1),w,$("cheaper").checked);
+  k=Math.min(k,toks.length);render();
+}
+function render(){
+  const cur=k>0?toks[k-1]:null,cls=new Array(s.length).fill("");
+  const doneTo=cur?cur.pos:0;
+  for(let i=0;i<doneTo;i++)cls[i]="done";
+  if(cur){if(cur.t==="L")cls[cur.pos]="litc";
+    else{for(let i=cur.pos-cur.d;i<cur.pos-cur.d+cur.l;i++)if(i<cur.pos)cls[i]="src";
+         for(let i=cur.pos;i<cur.pos+cur.l;i++)cls[i]=(i<cur.pos+cur.l&&i>=cur.pos-cur.d+cur.l&&i-cur.d>=cur.pos)?"look src":"look"}}
+  $("tape").innerHTML=[...s].map((c,i)=>`<div class="cell ${cls[i]}" style="${cur&&i>=(cur.pos+(cur.l||1))?"color:var(--later)":""}">${c}<small>${i}</small></div>`).join("");
+  $("toks").innerHTML="<tr><th>#</th><th>pos</th><th>token</th><th>bits</th><th>cost</th><th>vs raw</th></tr>"+
+    toks.map((t,i)=>{const n=t.t==="L"?1:t.l;const sv=K*n-t.bits.length;
+      return `<tr class="${i===k-1?"cur":""}" style="${i>=k?"color:var(--later)":""}"><td>${i+1}</td><td>${t.pos}</td><td>${t.t==="L"?"Lit("+t.a+")":`Match(${t.d},${t.l})${t.l>t.d?" overlap":""}`}</td><td>${colored(t," ")}</td><td>${t.bits.length}</td><td>${sv>0?"+":""}${sv}</td></tr>`}).join("");
+  const shown=toks.slice(0,k),bits=shown.map(t=>t.bits).join(""),all=toks.map(t=>t.bits).join("");
+  const d=decode(bits),full=decode(all);
+  $("decout").textContent=d.out||" ";
+  $("dectrace").textContent=d.trace.join(" ");
+  $("stream").innerHTML=toks.map((t,i)=>`<span class="tk${i===k-1?" cur":""}">${colored(t,"")}</span>`).join("")||"(empty)";
+  $("bytes").textContent=(all.match(/.{1,8}/g)||[]).join(" ");
+  const pad=(8-all.length%8)%8;
+  $("tot").innerHTML=`${all.length} bits <span class="mute" style="font-size:1rem;font-weight:400">vs raw ${K*s.length} bits (${K} per symbol) &middot; ${toks.length} tokens &middot; ${Math.ceil(all.length/8)} bytes if padded with ${pad} zero bit${pad===1?"":"s"}</span>`;
+  const done=shown.reduce((a,t)=>a+(t.t==="L"?1:t.l),0);
+  const okFull=full.out===s;
+  $("budget").innerHTML=`so far: ${done} symbols, raw ${K*done} bits, LZ ${bits.length} bits<br>
+   whole string: n = ${s.length}, raw ${K*s.length} bits (${Math.ceil(K*s.length/8)} bytes), LZ ${all.length} bits (${Math.ceil(all.length/8)} bytes),
+   ratio ${s.length?(all.length/(K*s.length)).toFixed(3):"-"}, ${s.length?(all.length/s.length).toFixed(2):"-"} bits/symbol<br>
+   round trip of full bitstream: <span class="${okFull?"ok":"bad"}">${okFull?"decodes exactly":"MISMATCH"}</span>`;
+  $("status").textContent=`token ${k} of ${toks.length}`;
+}
+function stop(){clearInterval(timer);timer=null;$("play").innerHTML="&#x25B6; play"}
+$("step").onclick=()=>{stop();if(k<toks.length)k++;render()};
+$("back").onclick=()=>{stop();if(k>0)k--;render()};
+$("reset").onclick=()=>{stop();k=0;render()};
+$("end").onclick=()=>{stop();k=toks.length;render()};
+$("play").onclick=()=>{if(timer)return stop();if(k>=toks.length)k=0;$("play").innerHTML="&#x23F8; pause";
+  timer=setInterval(()=>{if(k>=toks.length)return stop();k++;render()},900)};
+for(const id of["inp","minlen","win"])$(id).addEventListener("input",()=>{stop();k=0;rebuild()});
+$("cheaper").addEventListener("change",()=>{stop();k=0;rebuild()});
+const fits=str=>[...str].every(c=>A.includes(c));
+// Uppercase input only when the alphabet has no lowercase; spaces become _ when _ is a symbol.
+function clean(v){
+  if(A===A.toUpperCase())v=v.toUpperCase();
+  if(A.includes("_"))v=v.replace(/ /g,"_");
+  return [...v].filter(c=>A.includes(c)).join("");
+}
+function setAlphabet(str){
+  const syms=[...new Set([...str].filter(c=>!/\s/.test(c)))];
+  if(syms.length<2)return;
+  A=syms.join("");K=Math.max(1,Math.ceil(Math.log2(A.length)));
+  if(document.activeElement!==$("alph"))$("alph").value=A;
+  $("ashow").textContent="{"+[...A].join(", ")+"}";
+  for(const id of["kb1","kb3"])$(id).textContent=K;
+  $("kb2").textContent=K+1;$("asz").textContent=A.length;
+  $("idx").textContent=[...A].map((c,i)=>c+"="+i.toString(2).padStart(K,"0")).join(", ");
+  $("presets").innerHTML=PRESETS.map((p,i)=>`<button data-i="${i}" ${fits(p[1])?"":"disabled"}>${p[0]}</button>`).join("");
+  if(!fits($("inp").value)){const p=PRESETS.find(p=>fits(p[1]));$("inp").value=p?p[1]:A+A+A;}
+  stop();k=0;rebuild();
+}
+$("presets").onclick=e=>{const i=e.target.dataset.i;if(i===undefined)return;$("inp").value=PRESETS[i][1];stop();k=0;rebuild()};
+$("an").oninput=e=>{const n=Math.min(27,Math.max(2,+e.target.value||2));setAlphabet("_"+LETTERS.slice(0,n-1))};
+$("doge").onclick=()=>setAlphabet("_DOGE");
+$("alph").oninput=e=>setAlphabet(e.target.value);
+document.addEventListener("keydown",e=>{if(e.target.tagName==="INPUT")return;if(e.key==="ArrowRight")$("step").click();if(e.key==="ArrowLeft")$("back").click()});
+setAlphabet("_ABCD");
+</script>
+</body>
+</html>

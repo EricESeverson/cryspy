@@ -1,3 +1,4 @@
+"""Encoders: turn a message into bytes and back."""
 from abc import ABC, abstractmethod
 
 
