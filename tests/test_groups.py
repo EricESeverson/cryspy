@@ -1,7 +1,5 @@
-"""The groups in groups.py, and the dunder methods that make them read like math.
-
-From Eric's PR #102: the groups, the dlogs in every group, and
-Diffie-Hellman and ElGamal in every group. The dunder tests were added here.
+"""The groups in groups.py, the dlogs and protocols written once for every
+group, and the dunder methods that make groups read like math.
 
 Run from the repo folder with:  python3 -m pytest tests/test_groups.py
 """
@@ -14,23 +12,11 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import pytest
 
-from cryspy.dlog import dlog_window
+from cryspy.discrete_log import dlog_window
 from cryspy.group_dlog import dlog_bsgs, dlog_pohlig_hellman, dlog_rho
 from cryspy.group_protocols import (dh_public, dh_shared, elgamal_decrypt,
                                     elgamal_encrypt, private_exponent)
-from cryspy.groups import (Element, EllipticCurve, F2nStar, Zp, ZpStar, _roots,
-                           count_points, hasse_candidates)
-
-CLASS_CURVE = EllipticCurve(2, 2, 17)            # the class example
-AES_FIELD = F2nStar(0b100011011)                 # F_256
-
-
-def first_point(E):
-    """The point with the smallest x."""
-    for x in range(E.p):
-        found = _roots(x, (x ** 3 + E.a * x + E.b) % E.p, E.p)
-        if found:
-            return found[0]
+from cryspy.groups import Element, Zn, ZpStar
 
 
 def ph_rho(G, g, h):
@@ -38,33 +24,19 @@ def ph_rho(G, g, h):
 
 
 ALL = [dlog_bsgs, dlog_pohlig_hellman, ph_rho]
-GROUPS = [(ZpStar(1019), 2), (ZpStar(1000003), 2), (AES_FIELD, 3),
-          (CLASS_CURVE, (5, 1)), (EllipticCurve(3, 7, 10007), first_point(EllipticCurve(3, 7, 10007)))]
+GROUPS = [(ZpStar(1019), 2), (ZpStar(1000003), 2), (Zn(1000), 3), (Zn(2 ** 20), 5)]
 
 
 # ---------- the groups ----------
 
-def test_class_curve():
-    assert CLASS_CURVE.order() == 19
-    assert CLASS_CURVE.power((5, 1), 2) == (6, 3)
-    assert CLASS_CURVE.power((5, 1), 19) is None
-    assert len(CLASS_CURVE.points()) == 19
-    assert all(CLASS_CURVE.is_point(P) for P in CLASS_CURVE.points())
+def test_power_is_native():
+    """ZpStar and Zn do power their own way; it agrees with square-and-multiply."""
+    from cryspy.groups import Group
+    for G, g in GROUPS:
+        for k in [0, 1, 2, 7, 1000, -3]:
+            assert G.power(g, k) == Group.power(G, g, k)
 
 
-def test_aes_field():
-    assert AES_FIELD.op(0x57, 0x83) == 0xc1      # the example in FIPS 197
-    assert all(AES_FIELD.op(a, AES_FIELD.inv(a)) == 1 for a in range(1, 256))
-
-
-@pytest.mark.parametrize("a, b, p", [(2, 2, 17), (2, 2, 1000003), (3, 7, 10007), (1, 1, 101)])
-def test_curve_order(a, b, p):
-    E = EllipticCurve(a, b, p)
-    N = count_points(a, b, p)
-    P = first_point(E)
-    assert E.is_point(P)
-    assert E.power(P, N) is None
-    assert N in hasse_candidates(E, P)
 
 
 # ---------- the dlogs ----------
@@ -117,38 +89,26 @@ def test_elgamal_and_eve(G, g):
 # ---------- the dunder methods ----------
 
 def test_membership():
-    assert (5, 1) in CLASS_CURVE and None in CLASS_CURVE
-    assert (5, 2) not in CLASS_CURVE
-    assert (22, 1) not in CLASS_CURVE            # 22 = 5 mod 17, but not reduced
-    assert "hi" not in CLASS_CURVE
+    assert "hi" not in ZpStar(17)
     assert 3 in ZpStar(17) and 0 not in ZpStar(17) and 17 not in ZpStar(17)
-    assert 255 in AES_FIELD and 256 not in AES_FIELD
+    assert 0 in Zn(17) and 16 in Zn(17) and 17 not in Zn(17)
 
 
 def test_equal_groups():
     assert ZpStar(17) == ZpStar(17) and ZpStar(17) != ZpStar(19)
-    assert EllipticCurve(2, 2, 17) == EllipticCurve(19, -15, 17)   # same a, b mod 17
-    assert ZpStar(17) != EllipticCurve(2, 2, 17)
+    assert ZpStar(17) != Zn(17)
     assert len({ZpStar(17), ZpStar(17), ZpStar(19)}) == 2
     assert repr(ZpStar(17)) == "ZpStar(p=17)"
-    assert repr(CLASS_CURVE) == "EllipticCurve(a=2, b=2, p=17)"
+    assert repr(Zn(17)) == "Zn(n=17)"
 
 
 def test_call_checks_membership():
-    assert isinstance(CLASS_CURVE((5, 1)), Element)
+    assert isinstance(ZpStar(17)(5), Element)
     with pytest.raises(ValueError):
-        CLASS_CURVE((5, 2))
+        Zn(17)(17)
     with pytest.raises(ValueError):
         ZpStar(17)(0)
 
-
-def test_curve_notation():
-    E = CLASS_CURVE
-    P = E((5, 1))
-    assert (P + P).value == (6, 3) == (2 * P).value == (P * 2).value == (P ** 2).value
-    assert 19 * P == E(None) and not (19 * P)    # the identity is falsy
-    assert P - P == E(None) and P + -P == E(None)
-    assert 3 * P + 4 * P == 7 * P
 
 
 def test_mod_p_notation():
@@ -164,14 +124,14 @@ def test_mod_p_notation():
         -g
 
 
-def test_zp_notation():
-    """Zp is written +, so k * a is a power."""
-    G = Zp(26)
+def test_zn_notation():
+    """Zn is written +, so k * a is a power."""
+    G = Zn(26)
     a, b = G(5), G(23)
     assert (a + b).value == 2 and (3 * a).value == 15 and (-a).value == 21
     assert (a - b).value == 8 and 26 * a == G(0) and not G(0)
     assert G.power(5, 3) == 15 == G.op(G.op(5, 5), 5)
-    assert 0 in G and 26 not in G and Zp(26) != ZpStar(26)
+    assert 0 in G and 26 not in G and Zn(26) != ZpStar(26)
 
 
 def test_mixing_groups_raises():
@@ -180,5 +140,5 @@ def test_mixing_groups_raises():
 
 
 def test_elements_hash():
-    E = CLASS_CURVE
-    assert len({E((5, 1)), 20 * E((5, 1)), E((6, 3))}) == 2
+    G = ZpStar(17)
+    assert len({G(3), G(3) ** 17, G(9)}) == 2       # 3^17 = 3 mod 17

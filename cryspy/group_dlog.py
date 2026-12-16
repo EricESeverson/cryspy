@@ -2,15 +2,22 @@
 
 Each function finds x with g^x = h in a group G, or returns None if there
 is none. They use only G.op, G.inv, G.identity, G.power and G.order, so the
-same code runs mod p, in F_(2^n) and on an elliptic curve.
+same code runs in ZpStar(p), in Zn(n), and in any group added later.
 
-These are the plain versions. The fast special cases for Z_p stay in dlog.py
-(index calculus, for one, has no version on a curve).
+Why G.op(a, b) and not a * b: groups are written differently (a curve
+writes P + Q and kP, numbers mod p write g * h and g^k), and one algorithm
+cannot use both. G.op and G.power are the neutral names. They also work on
+plain values, so nothing is wrapped inside the loops.
 
-    from cryspy.groups import EllipticCurve
+These are the plain versions. The fast special cases for numbers mod p stay
+in discrete_log.py and speedups.py: index calculus needs a factor base of
+small primes, which only the integers have. cryspy.dlog(g, h, G) chooses:
+ZpStar(p) goes to the integer methods, any other group comes here.
+
+    from cryspy.groups import ZpStar
     from cryspy.group_dlog import dlog_pohlig_hellman
-    E = EllipticCurve(2, 2, 17)
-    dlog_pohlig_hellman(E, (5, 1), (6, 3))      # 2, since 2(5, 1) = (6, 3)
+    G = ZpStar(1019)
+    dlog_pohlig_hellman(G, 2, G.power(2, 500))      # 500
 """
 
 import random
@@ -28,13 +35,18 @@ def dlog_bsgs(G, g, h, n: int | None = None) -> int | None:
         G: the group.
         g, h: elements of G.
         n: the order of g, or any multiple of it. Default |G|.
+
+    Returns:
+        x with g^x = h, or None if h is not a power of g.
     """
     n = n or G.order()
     m = isqrt(n) + 1
+    # baby steps: g^j -> j, keeping the smallest j for each element
     baby, e = {}, G.identity
     for j in range(m):
         baby.setdefault(e, j)
         e = G.op(e, g)
+    # giant steps: h, h g^-m, h g^-2m, ...; a match h g^-km = g^j gives x = km + j
     giant, y = G.power(g, -m), h
     for k in range(m + 1):
         if y in baby:
@@ -54,6 +66,9 @@ def dlog_rho(G, g, h, n: int) -> int | None:
         G: the group.
         g, h: elements of G.
         n: the order of g, a prime (Pohlig-Hellman reduces to this case).
+
+    Returns:
+        x with g^x = h, or None if h is not a power of g.
     """
     if G.power(g, n) != G.identity or G.power(h, n) != G.identity:
         return None                              # h is not in <g>
@@ -61,6 +76,7 @@ def dlog_rho(G, g, h, n: int) -> int | None:
         return dlog_bsgs(G, g, h, n)
 
     def step(x, a, b):
+        """One step of the walk, keeping track of x = g^a h^b."""
         s = hash(x) % 3
         if s == 0:
             return G.op(x, g), (a + 1) % n, b
@@ -68,10 +84,12 @@ def dlog_rho(G, g, h, n: int) -> int | None:
             return G.op(x, x), 2 * a % n, 2 * b % n
         return G.op(x, h), a, (b + 1) % n
 
-    while True:                                  # new random start if a walk is useless
+    # a walk can end in a useless collision (B = b); then start again elsewhere
+    while True:
         a, b = random.randrange(n), random.randrange(n)
         x = G.op(G.power(g, a), G.power(h, b))
         X, A, B = x, a, b
+        # tortoise x takes one step, hare X takes two, until they meet
         while True:
             x, a, b = step(x, a, b)
             X, A, B = step(*step(X, A, B))
@@ -92,6 +110,9 @@ def dlog_pohlig_hellman(G, g, h, n: int | None = None, solve=dlog_bsgs) -> int |
         g, h: elements of G.
         n: the order of g, or any multiple of it. Default |G|.
         solve: the dlog for each prime order q: dlog_bsgs or dlog_rho.
+
+    Returns:
+        x with g^x = h, or None if h is not a power of g.
     """
     n = n or G.order()
     x, mod = 0, 1
@@ -99,6 +120,7 @@ def dlog_pohlig_hellman(G, g, h, n: int | None = None, solve=dlog_bsgs) -> int |
         gq = G.power(g, n // q)                  # order q (or 1)
         xq = 0
         for i in range(e):
+            # strip the digits found so far, then push into the order-q subgroup
             hi = G.power(G.op(h, G.power(g, -xq)), n // q ** (i + 1))
             if hi == G.identity:
                 digit = 0
@@ -109,8 +131,10 @@ def dlog_pohlig_hellman(G, g, h, n: int | None = None, solve=dlog_bsgs) -> int |
                 if digit is None:
                     return None
             xq += digit * q ** i
-        qe = q ** e                              # CRT: x mod mod, xq mod qe
+        # CRT: combine x mod `mod` with xq mod q^e
+        qe = q ** e
         x += mod * ((xq - x) * pow(mod, -1, qe) % qe)
         mod *= qe
     x %= mod
+    # a final check catches h outside <g>
     return x if G.power(g, x) == h else None
