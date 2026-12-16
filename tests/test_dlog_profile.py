@@ -1,7 +1,7 @@
 """The discrete log profiler's answer checking, and one small run."""
 import io
 
-from cryspy.dlog_profile import judge, test_dlog, CASES, FAMILIES
+from cryspy.profiling.dlog_profile import judge, test_dlog, CASES, FAMILIES
 
 
 def test_judge_accepts_any_x_that_works():

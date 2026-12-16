@@ -1,0 +1,586 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pratt Certificate</title>
+<script>try{if(localStorage.getItem('handout-motif')==='hd')document.documentElement.dataset.motif='hd';}catch(e){}</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/dreampulse/computer-modern-web-font@master/font/Serif/cmun-serif.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/dreampulse/computer-modern-web-font@master/font/Typewriter/cmun-typewriter.css">
+<style>
+:root {
+  --bg: #FFFFFF; --panel: #F3F3F8; --box: #EDEDF5; --box-line: #C7C6DC; --box-rule: #B9B8D3;
+  --line: #DCDBEA; --ink: #1C1B2E; --dim: #55546E; --faint: #8E8DA6; --accent: #3B397B;
+  --tint: #E3E3F0; --err: #A3322A; --hi: #F2C14E; --tick: #D9531E;
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100;
+  --s5: #e87ba4; --s6: #008300; --s7: #6250d6; --s8: #e34948;
+  --serif: "Computer Modern Serif", "Latin Modern Roman", Georgia, serif;
+  --mono: "Computer Modern Typewriter", "Latin Modern Mono", ui-monospace, Menlo, monospace;
+}
+:root[data-motif="hd"] {
+  --bg: #17171F; --panel: #121219; --box: #212030; --box-line: #3A3956; --box-rule: #44436A;
+  --line: #33324A; --ink: #E9E8F3; --dim: #A7A6C0; --faint: #75748F; --accent: #A6A3EE;
+  --tint: #2C2B45; --err: #FF8F80; --hi: #8A6A12; --tick: #FF8A50;
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
+  --s5: #d55181; --s6: #008300; --s7: #9085e9; --s8: #e66767;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--panel); color: var(--ink); font: 17px/1.45 var(--serif); }
+main { max-width: 1400px; margin: 0 auto; padding: 18px 16px 40px; }
+header { position: relative; margin-bottom: 14px; }
+h1 { font-size: 2.2rem; font-weight: 700; margin: 0; }
+.mode { position: absolute; top: -.2rem; right: 0; display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
+  font: 15px var(--serif); color: var(--ink); background: none; padding: 4px 9px; border: 1px solid transparent; border-radius: 4px; }
+.mode:hover { background: var(--tint); border-color: var(--box-rule); color: var(--accent); }
+@media (max-width: 560px) { .mode { position: static; margin: 0 0 1rem auto; display: flex; width: max-content; } }
+
+.win { background: var(--bg); border: 1px solid var(--box-line); border-left: 4px solid var(--box-rule); border-radius: 6px;
+  margin-bottom: 14px; min-width: 0; max-width: 100%; }
+.win:hover, .win:focus-within { border-left-color: var(--accent); }
+.win > h2 { margin: 0; padding: 6px 12px; background: var(--box); border-bottom: 1px solid var(--box-rule);
+  font-size: 1.05rem; font-weight: 700; border-radius: 0 6px 0 0; }
+.win > .body { padding: 10px 12px; }
+.sub { font-weight: 400; color: var(--dim); }
+
+.controls { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: end; }
+.controls label { display: flex; flex-direction: column; font-size: .9rem; color: var(--dim); }
+.pin { display: flex; gap: 4px; align-items: center; }
+input[type=text] { font: 1.1rem var(--mono); padding: 4px 7px; border: 1px solid var(--box-line);
+  border-radius: 4px; background: var(--bg); color: var(--ink); }
+input[type=text]:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+#n { width: min(40ch, 80vw); }
+#digits { width: 4ch; }
+button.pre { font: .95rem var(--serif); padding: 3px 10px; border-radius: 4px; cursor: pointer;
+  border: 1px solid var(--box-line); background: var(--bg); color: var(--ink); }
+button.pre:hover { background: var(--tint); color: var(--accent); }
+button.pre.on { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+button.pre:disabled { opacity: .4; cursor: default; }
+.presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.err { color: var(--err); }
+.summary { margin-top: 10px; font-size: 1.05rem; }
+.summary .ok { color: var(--tick); font-weight: 700; }
+
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 470px); gap: 14px; align-items: start; }
+@media (max-width: 1100px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+
+/* certificate table */
+.tablewrap { overflow-x: auto; }
+table.cert { border-collapse: collapse; width: 100%; font-size: .98rem; }
+table.cert th { font-weight: 700; text-align: left; padding: 5px 8px; border-bottom: 2px solid var(--ink); white-space: nowrap; }
+table.cert td { padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.cert tr.row.flash td { background: var(--tint); }
+table.cert tr.row.hid { display: none; }
+.num { font-family: var(--mono); overflow-wrap: anywhere; }
+td.ncol { white-space: nowrap; }
+td.ncol .num { overflow-wrap: normal; }
+.rk { color: var(--faint); font-size: .85rem; margin-right: 6px; }
+td.a { font-family: var(--mono); text-align: center; white-space: nowrap; }
+.rej { display: block; font-size: .78rem; color: var(--faint); cursor: help; }
+.layout.wide { grid-template-columns: minmax(0, 1fr); }
+.layout.wide #sieve { max-width: 1100px; }
+.fac { font-family: var(--mono); }
+.fac .q { padding: 0 2px; border-radius: 3px; cursor: pointer; }
+.fac .q.big { color: var(--accent); text-decoration: underline; text-decoration-style: dotted; }
+.fac .q.small { background: var(--tint); }
+.fac .q:hover { background: var(--hi); color: var(--ink); }
+.chk { display: inline-block; margin: 0 14px 3px 0; font-family: var(--mono); max-width: 100%; overflow-wrap: anywhere; }
+table.stacked tr.row:not(.chks) td { border-bottom: none; padding-bottom: 2px; }
+table.stacked tr.chks .chk { display: block; }
+table.stacked thead tr:first-child th { border-bottom: none; padding-bottom: 0; }
+table.stacked tr.sh th { font-weight: 400; color: var(--dim); font-size: .92rem; padding-top: 0; }
+.chk sup { font-size: .72em; overflow-wrap: anywhere; }
+.tk { color: var(--tick); font-weight: 700; font-family: var(--serif); margin-left: 3px; }
+.bad { color: var(--err); font-weight: 700; font-family: var(--serif); margin-left: 3px; }
+.leaf { color: var(--dim); font-size: .92rem; }
+.stepbar { display: flex; gap: 6px; align-items: center; margin: 4px 0 8px; flex-wrap: wrap; }
+.stepbar .lab { color: var(--dim); font-size: .92rem; margin-left: 6px; }
+
+/* tree */
+#tree { overflow: auto; max-height: 78vh; }
+#tree svg { display: block; width: 100%; height: auto; }
+#tree text { font-family: var(--mono); font-size: 14px; dominant-baseline: central; fill: var(--ink); }
+#tree .edge { fill: none; stroke: var(--box-rule); stroke-width: 1.4; }
+#tree .tn rect { fill: var(--bg); stroke: var(--accent); stroke-width: 1.4; }
+#tree .tn.big { cursor: pointer; }
+#tree .tn.big:hover rect { fill: var(--hi); }
+#tree .tn.leaf rect { fill: var(--tint); stroke: var(--tick); stroke-width: 1.6; }
+#tree .tn .ri { fill: var(--faint); font-size: 11px; }
+#tree .hid { opacity: .12; }
+
+/* sieve */
+#sieve svg { display: block; width: 100%; height: auto; user-select: none; }
+#sieve text { font-family: var(--mono); dominant-baseline: central; text-anchor: middle; }
+#sieve .cell rect { fill: var(--bg); stroke: var(--line); }
+#sieve .cell.one text { fill: var(--faint); }
+#sieve .cell.dead text { fill: var(--faint); }
+#sieve .cell.prime rect { fill: var(--tint); }
+#sieve .cell.prime text { font-weight: 700; fill: var(--ink); }
+#sieve .cell.cur rect { fill: var(--hi); }
+#sieve .cell.used rect { stroke: var(--tick); stroke-width: 2.5; }
+#sieve .cell.ping rect { fill: var(--hi); }
+#sieve .x { stroke-width: 1.6; stroke-linecap: round; }
+.legend { margin-top: 8px; font-size: .92rem; color: var(--dim); }
+.legend .sw { display: inline-block; width: 12px; height: 12px; border-radius: 2px; vertical-align: -1px; margin: 0 3px 0 8px; }
+.legend .ring { display: inline-block; width: 12px; height: 12px; border: 2.5px solid var(--tick); vertical-align: -1px; margin: 0 3px 0 8px; }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Pratt Certificate</h1>
+  <button class="mode" id="mode" type="button"></button>
+</header>
+
+<section class="win">
+  <div class="body">
+    <div class="controls">
+      <label>Number to certify
+        <span class="pin"><input type="text" id="n" value="2444789759" inputmode="numeric" autocomplete="off" spellcheck="false">
+        <button class="pre" id="go" type="button">Certify</button></span>
+      </label>
+      <label>Examples
+        <span class="presets">
+          <button class="pre" data-n="2444789759" type="button">2444789759</button>
+          <button class="pre" data-n="1000000000000000000000000000000061" type="button">10<sup>30</sup> + 61</button>
+          <button class="pre" data-n="131" type="button">131</button>
+          <button class="pre" data-n="561" type="button">561</button>
+        </span>
+      </label>
+      <label>Random prime
+        <span class="pin"><input type="text" id="digits" value="15" inputmode="numeric"> digits
+        <button class="pre" id="rand" type="button">Roll</button></span>
+      </label>
+      <label>Base case: sieve every prime below
+        <span class="presets" id="bounds">
+          <button class="pre" data-b="10" type="button">10</button>
+          <button class="pre" data-b="100" type="button">100</button>
+          <button class="pre" data-b="1000" type="button">1000</button>
+        </span>
+      </label>
+    </div>
+    <div class="summary" id="summary"></div>
+  </div>
+</section>
+
+<section class="win" id="treewin">
+  <h2>Tree <span class="sub" id="treesub"></span></h2>
+  <div class="body"><div id="tree"></div></div>
+</section>
+
+<div class="layout">
+  <section class="win">
+    <h2>Certificate <span class="sub">(<i>g</i> is the smallest generator mod <i>p</i>)</span></h2>
+    <div class="body">
+      <div class="stepbar">
+        <button class="pre" id="r0" type="button" title="Hide all rows">&#9198;</button>
+        <button class="pre" id="rprev" type="button" title="Previous row">&#9664;</button>
+        <button class="pre" id="rnext" type="button" title="Next row">&#9654;</button>
+        <button class="pre" id="rall" type="button" title="Show all rows">&#9197;</button>
+        <span class="lab" id="rlab"></span>
+      </div>
+      <div class="tablewrap" id="cert"></div>
+    </div>
+  </section>
+
+  <section class="win" id="sieve">
+    <h2>Sieve of Eratosthenes <span class="sub" id="sievesub"></span></h2>
+    <div class="body">
+      <div class="stepbar">
+        <button class="pre" id="s0" type="button" title="Unsieved">&#9198;</button>
+        <button class="pre" id="sprev" type="button" title="Previous prime">&#9664;</button>
+        <button class="pre" id="snext" type="button" title="Next prime">&#9654;</button>
+        <button class="pre" id="sall" type="button" title="Fully sieved">&#9197;</button>
+        <span class="lab" id="slab"></span>
+      </div>
+      <div id="sievefig"></div>
+      <div class="legend"><span class="ring"></span>base-case prime used in the certificate</div>
+    </div>
+  </section>
+</div>
+</main>
+
+<script>(function(){var r=document.documentElement,b=document.getElementById('mode'),
+MOON='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10z"/></svg>',
+SUN='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>';
+function paint(){var d=r.dataset.motif==='hd';b.innerHTML=(d?SUN:MOON)+'<span>'+(d?'Light':'Dark')+'</span>';b.title=d?'Switch to light mode':'Switch to dark mode';}
+b.onclick=function(){var d=r.dataset.motif!=='hd';if(d)r.dataset.motif='hd';else delete r.dataset.motif;try{localStorage.setItem('handout-motif',d?'hd':'h');}catch(e){}paint();};
+paint();})();</script>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+
+// ---------- number theory (BigInt) ----------
+function powmod(a, e, m) {
+  let r = 1n; a %= m;
+  while (e > 0n) { if (e & 1n) r = r * a % m; a = a * a % m; e >>= 1n; }
+  return r;
+}
+function gcd(a, b) { while (b) [a, b] = [b, a % b]; return a < 0n ? -a : a; }
+const abs = x => x < 0n ? -x : x;
+
+const SMALL = (() => { const L = 70000, s = new Uint8Array(L), out = [];
+  for (let i = 2; i < L; i++) if (!s[i]) { out.push(i); for (let j = i * i; j < L; j += i) s[j] = 1; }
+  return out; })();
+
+// Miller-Rabin: only a guide for which branch to take; the certificate is the proof.
+function isProbablePrime(n) {
+  if (n < 2n) return false;
+  for (const p of SMALL.slice(0, 50)) { const P = BigInt(p); if (n === P) return true; if (n % P === 0n) return false; }
+  let d = n - 1n, s = 0; while (!(d & 1n)) { d >>= 1n; s++; }
+  const bases = [2n,3n,5n,7n,11n,13n,17n,19n,23n,29n,31n,37n,41n,43n,47n,53n,59n,61n,67n,71n];
+  outer: for (const a of bases) {
+    let x = powmod(a, d, n);
+    if (x === 1n || x === n - 1n) continue;
+    for (let i = 1; i < s; i++) { x = x * x % n; if (x === n - 1n) continue outer; }
+    return false;
+  }
+  return true;
+}
+
+// Pollard-Brent rho with an iteration budget.
+let budget = 0;
+function brent(n) {
+  if (!(n & 1n)) return 2n;
+  for (let c = 1n; c < 40n; c++) {
+    const f = v => (v * v + c) % n;
+    let y = 2n, r = 1, q = 1n, g = 1n, x = 0n, ys = 0n; const m = 128;
+    do {
+      x = y; for (let i = 0; i < r; i++) y = f(y);
+      let k = 0;
+      do {
+        ys = y; const lim = Math.min(m, r - k);
+        for (let i = 0; i < lim; i++) { y = f(y); q = q * abs(x - y) % n; }
+        budget -= lim; if (budget < 0) return null;
+        g = gcd(q, n); k += m;
+      } while (k < r && g === 1n);
+      r *= 2;
+    } while (g === 1n);
+    if (g === n) { do { ys = f(ys); g = gcd(abs(x - ys), n); } while (g === 1n); }
+    if (g !== n) return g;
+  }
+  return null;
+}
+// returns Map(prime -> exponent) or null if the budget ran out
+function factor(n) {
+  const F = new Map(); const add = (p, e = 1) => F.set(p, (F.get(p) || 0) + e);
+  for (const p of SMALL) {
+    const P = BigInt(p); if (P * P > n) break;
+    while (n % P === 0n) { add(P); n /= P; }
+  }
+  const stack = n > 1n ? [n] : [];
+  while (stack.length) {
+    const m = stack.pop();
+    if (m === 1n) continue;
+    if (BigInt(SMALL[SMALL.length - 1]) ** 2n > m || isProbablePrime(m)) { add(m); continue; }
+    const d = brent(m); if (d === null) return null;
+    stack.push(d, m / d);
+  }
+  return new Map([...F.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)));
+}
+
+// ---------- the certificate ----------
+// rows in depth-first order, like the book's figure
+function certify(N, B, bud = 2e7) {
+  budget = bud;
+  const rows = [], byN = new Map(), used = new Set();
+  let failure = null;
+  function go(n, depth) {
+    if (failure) return;
+    if (n < B) { used.add(Number(n)); return; }
+    if (byN.has(n)) return;
+    if (!isProbablePrime(n)) {
+      let a = null, v = null;
+      for (let t = 2n; t < 2000n && t < n; t++) { const x = powmod(t, n - 1n, n); if (x !== 1n) { a = t; v = x; break; } }
+      failure = { n, depth, kind: 'composite', a, v, g: a ? gcd(a, n) : null }; return;
+    }
+    const F = factor(n - 1n);
+    if (!F) { failure = { n, depth, kind: 'nofactor' }; return; }
+    const qs = [...F.keys()], rejected = [];
+    let a = null, checks = null, fermat = null;
+    for (let t = 2n; t < 100000n; t++) {
+      const fm = powmod(t, n - 1n, n);
+      if (fm !== 1n) { failure = { n, depth, kind: 'fermat', a: t, v: fm }; return; }
+      const cs = qs.map(q => ({ q, e: (n - 1n) / q, v: powmod(t, (n - 1n) / q, n) }));
+      const bad = cs.find(c => c.v === 1n);
+      if (bad) { if (rejected.length < 6) rejected.push({ a: t, q: bad.q }); else rejected.more = (rejected.more || 0) + 1; continue; }
+      a = t; checks = cs; fermat = fm; break;
+    }
+    if (a === null) { failure = { n, depth, kind: 'noroot' }; return; }
+    const row = { idx: rows.length, n, depth, F, a, fermat, checks, rejected };
+    rows.push(row); byN.set(n, row);
+    for (const q of qs) go(q, depth + 1);
+  }
+  go(N, 0);
+  return { rows, byN, used, failure };
+}
+
+// ---------- state ----------
+const st = { N: 2444789759n, B: 100, res: null, shown: Infinity, sstep: Infinity };
+
+function fmtN(n) { return '<span class="num">' + n.toString() + '</span>'; }
+function factorHTML(F, B, byN) {
+  return [...F.entries()].map(([q, e]) => {
+    const big = q >= BigInt(B);
+    const tgt = big ? ` data-row="${byN.get(q) ? byN.get(q).idx : ''}"` : ` data-sv="${q}"`;
+    return `<span class="q ${big ? 'big' : 'small'}"${tgt}>${q}${e > 1 ? '<sup>' + e + '</sup>' : ''}</span>`;
+  }).join(' &middot; ');
+}
+
+function render() {
+  const { rows, byN, failure } = st.res;
+  const B = st.B, N = st.N;
+  // summary
+  let s;
+  if (N < 2n) s = '<span class="err">Enter an integer &ge; 2.</span>';
+  else if (N < BigInt(B)) {
+    s = isProbablePrime(N)
+      ? `<span class="ok">${N} is prime</span>: it is below ${B}, so the sieve certifies it directly.`
+      : `<span class="err">${N} is not prime</span>: the sieve crosses it out.`;
+  } else if (failure && failure.n === N) {
+    if (failure.kind === 'fermat') s = `<span class="err">N is not prime.</span> Fermat fails: ${failure.a}<sup>N&minus;1</sup> mod N = ${fmtN(failure.v)} &ne; 1.`;
+    else if (failure.kind === 'composite') {
+      budget = 2e7; const F = factor(N);
+      s = `<span class="err">${N} is not prime</span>` +
+          (F ? `: ${N} = ${[...F.entries()].map(([p, e]) => p + (e > 1 ? '<sup>' + e + '</sup>' : '')).join(' &middot; ')}.` : '.');
+      if (failure.a) {
+        s += ` Fermat first fails at base ${failure.a}: ${failure.a}<sup>${N - 1n}</sup> mod ${N} = ${fmtN(failure.v)} &ne; 1.`;
+        if (failure.g > 1n && failure.a > 2n) s += ` But ${failure.a} shares the factor ${failure.g} with ${N}; ${failure.a === 3n ? 'base 2 passes.' : `every base from 2 to ${failure.a - 1n} passes.`}`;
+      }
+    }
+    else if (failure.kind === 'nofactor') s = `<span class="err">Could not factor ${N} &minus; 1 in the time allowed.</span> Try a smaller number.`;
+    else s = `<span class="err">No generator found.</span>`;
+  } else if (failure) {
+    s = `<span class="err">Stuck at ${fmtN(failure.n)}</span>: ` + (failure.kind === 'nofactor' ? 'could not factor its <i>p</i> &minus; 1 in the time allowed.' : 'it did not certify.');
+  } else {
+    const exps = rows.reduce((t, r) => t + 1 + r.checks.length, 0);
+    const digits = rows.reduce((t, r) => t + r.n.toString().length, 0);
+    s = `<span class="ok">${fmtN(N)} is certified prime.</span> ${N.toString().length} digits; ` +
+        `${rows.length} row${rows.length === 1 ? '' : 's'}, ${exps} modular exponentiations, ` +
+        `${st.res.used.size} base-case prime${st.res.used.size === 1 ? '' : 's'} from the sieve.`;
+  }
+  $('summary').innerHTML = s;
+
+  // table
+  if (!rows.length && !(failure && failure.n !== N)) {
+    $('cert').innerHTML = N >= 2n && N < BigInt(B) ? `<p class="leaf">No rows needed: N &lt; ${B}.</p>` : '';
+  } else {
+    // long numbers: put each row's checks on their own full-width line underneath
+    const stacked = rows.some(r => r.n.toString().length > 12);
+    const chkHead = '<i>g</i><sup>(<i>p</i>&minus;1)/<i>q</i></sup> mod <i>p</i> &ne; 1 for each prime <i>q</i> | <i>p</i> &minus; 1';
+    let h = `<table class="cert${stacked ? ' stacked' : ''}"><thead><tr><th><i>p</i></th><th><i>p</i> &minus; 1</th><th><i>g</i></th><th><i>g</i><sup><i>p</i>&minus;1</sup> mod <i>p</i></th>` +
+            (stacked ? `</tr><tr class="sh"><th></th><th colspan="3">${chkHead}</th>` : `<th>${chkHead}</th>`) + '</tr></thead><tbody>';
+    for (const r of rows) {
+      const hid = r.idx >= st.shown ? ' hid' : '';
+      const nrej = r.rejected.length + (r.rejected.more || 0);
+      const rej = nrej
+        ? `<span class="rej" title="${r.rejected.map(x => `g = ${x.a} fails at q = ${x.q}`).join('\n')}${r.rejected.more ? '\n…' : ''}">${nrej === 1 ? '2 fails' : '2&ndash;' + (r.a - 1n) + ' fail'}</span>` : '';
+      const chks = r.checks.map(c =>
+        `<span class="chk">${r.a}<sup>${c.e}</sup> = ${c.v}${c.v === r.n - 1n ? ' (&minus;1)' : ''}<span class="tk">&check;</span></span>`).join('');
+      h += `<tr class="row${hid}" id="row${r.idx}"><td class="ncol"><span class="rk">${r.idx + 1}</span>${fmtN(r.n)}</td>` +
+           `<td class="fac">${factorHTML(r.F, B, byN)}</td>` +
+           `<td class="a">${r.a}${rej}</td>` +
+           `<td class="a">1<span class="tk">&check;</span></td>` +
+           (stacked ? `</tr><tr class="row chks${hid}"><td></td><td colspan="3">${chks}</td></tr>` : `<td>${chks}</td></tr>`);
+    }
+    if (failure && failure.n !== N) h += `<tr><td colspan="${stacked ? 4 : 5}" class="err">Stuck at ${fmtN(failure.n)}.</td></tr>`;
+    h += '</tbody></table>';
+    $('cert').innerHTML = h;
+  }
+  const shown = Math.min(st.shown, rows.length);
+  document.querySelector('#cert').previousElementSibling.style.display = rows.length ? '' : 'none';
+  $('rlab').textContent = rows.length ? `row ${shown} of ${rows.length}` : '';
+  $('r0').disabled = $('rprev').disabled = shown === 0;
+  $('rnext').disabled = $('rall').disabled = shown >= rows.length;
+
+  renderTree();
+  renderSieve();
+}
+
+// ---------- tree: p -> each prime q | p - 1, root at left ----------
+function renderTree() {
+  const { rows, byN } = st.res, B = BigInt(st.B);
+  if (!rows.length) { $('treewin').style.display = 'none'; return; }
+  $('treewin').style.display = '';
+  const shown = Math.min(st.shown, rows.length);
+  const short = n => { const s = n.toString(); return s.length > 14 ? s.slice(0, 5) + '…' + s.slice(-4) : s; };
+  // build (repeated small primes appear once per parent, as in the recursion)
+  let leaves = 0, count = 0;
+  const depthW = [];
+  function build(n, d, seen) {
+    count++;
+    const row = n >= B ? byN.get(n) : null;
+    const node = { n, d, row, label: short(n), kids: [] };
+    depthW[d] = Math.max(depthW[d] || 0, node.label.length + (row ? String(row.idx + 1).length + 1 : 0));
+    if (row && !seen.has(n)) {
+      const s2 = new Set(seen); s2.add(n);
+      node.kids = [...row.F.keys()].map(q => build(q, d + 1, s2));
+    }
+    if (!node.kids.length) node.y = leaves++;
+    else node.y = (node.kids[0].y + node.kids[node.kids.length - 1].y) / 2;
+    return node;
+  }
+  const root = build(st.N, 0, new Set());
+  const CH = 8.4, GAP = 46, RH = 26, PADX = 10;
+  const xs = [0];
+  for (let d = 0; d < depthW.length; d++) xs[d + 1] = xs[d] + depthW[d] * CH + 2 * PADX + GAP;
+  const W = xs[depthW.length] - GAP, H = leaves * RH;
+  let edges = '', nodes = '';
+  (function draw(nd, parentHidden) {
+    const hidden = parentHidden || (nd.row && nd.row.idx >= shown);
+    const w = nd.label.length * CH + 2 * PADX + (nd.row ? (String(nd.row.idx + 1).length + 1) * CH : 0);
+    const x = xs[nd.d], y = nd.y * RH + RH / 2;
+    nd.x2 = x + w;
+    for (const k of nd.kids) {
+      const kx = xs[k.d], ky = k.y * RH + RH / 2, mx = (x + w + kx) / 2;
+      const kh = hidden || (k.row && k.row.idx >= shown);
+      edges += `<path class="edge${kh ? ' hid' : ''}" d="M${x + w},${y} C${mx},${y} ${mx},${ky} ${kx},${ky}"/>`;
+      draw(k, hidden);
+    }
+    const cls = nd.row ? 'tn big' : 'tn leaf';
+    const data = nd.row ? `data-row="${nd.row.idx}"` : `data-sv="${nd.n}"`;
+    const tag = nd.row ? `<tspan class="ri">${nd.row.idx + 1} </tspan>` : '';
+    nodes += `<g class="${cls}${hidden ? ' hid' : ''}" ${data}><title>${nd.n}</title>` +
+             `<rect x="${x}" y="${y - RH / 2 + 3}" width="${w}" height="${RH - 6}" rx="${nd.row ? 4 : 9}"/>` +
+             `<text x="${x + PADX}" y="${y}">${tag}${nd.label}</text></g>`;
+  })(root, false);
+  $('tree').innerHTML = `<svg viewBox="-2 -2 ${W + 4} ${H + 4}" style="max-width:${W + 4}px">${edges}${nodes}</svg>`;
+  $('treesub').textContent = `(${count} primes; children of p are the primes dividing p − 1; ovals are base cases)`;
+}
+
+// ---------- sieve ----------
+const PAL = ['--s1','--s2','--s3','--s4','--s5','--s6','--s7','--s8'];
+function renderSieve() {
+  const B = st.B;
+  const cols = B <= 10 ? 10 : B <= 100 ? 10 : 40, rowsN = Math.ceil((B - 1) / cols) || 1;
+  // cells 1 .. B-1 (the base case is N < B)
+  const spf = new Int32Array(B);
+  const sp = [];
+  for (let i = 2; i < B; i++) if (!spf[i]) { spf[i] = i; if (i * i < B) sp.push(i); for (let j = i * i; j < B; j += i) if (!spf[j]) spf[j] = i; }
+  const k = Math.min(st.sstep, sp.length);   // primes used so far
+  const done = k >= sp.length;
+  document.querySelector('.layout').classList.toggle('wide', B > 100);
+  const cw = B <= 100 ? 40 : 26, fs = B <= 100 ? 15 : 10.5;
+  let h = `<svg viewBox="-1 -1 ${cols * cw + 2} ${rowsN * cw + 2}" role="img" aria-label="Sieve of Eratosthenes up to ${B - 1}">`;
+  for (let i = 1; i < B; i++) {
+    const x = ((i - 1) % cols) * cw, y = Math.floor((i - 1) / cols) * cw;
+    let cls = 'cell', mark = '';
+    if (i === 1) cls += ' one';
+    else {
+      const p = spf[i], pi = sp.indexOf(p);
+      const crossed = p !== i && pi >= 0 && pi < k;
+      // a prime is circled once the sieve reaches it; after the last step, all survivors are prime
+      const known = p === i && (done || i < sp[k]);
+      if (crossed) {
+        cls += ' dead';
+        const col = `var(${PAL[pi % PAL.length]})`, m = cw * .2;
+        mark = `<line class="x" x1="${x + m}" y1="${y + cw - m}" x2="${x + cw - m}" y2="${y + m}" stroke="${col}"/>`;
+      } else if (p === i && (pi === k && !done)) cls += ' cur';
+      else if (p === i && known) cls += ' prime';
+      if (p === i && st.res.used.has(i)) cls += ' used';
+    }
+    h += `<g class="${cls}" data-c="${i}"><rect x="${x}" y="${y}" width="${cw}" height="${cw}"/>` +
+         `<text x="${x + cw / 2}" y="${y + cw / 2}" font-size="${fs}">${i}</text>${mark}</g>`;
+  }
+  h += '</svg>';
+  $('sievefig').innerHTML = h;
+  $('sievesub').textContent = `(1 to ${B - 1})`;
+  $('slab').innerHTML = done
+    ? `done: every composite below ${B} has a prime factor &le; &radic;${B - 1}`
+    : k === 0 ? 'nothing crossed out yet' : `crossed out multiples of ${sp.slice(0, k).join(', ')}; next ${sp[k]}`;
+  $('s0').disabled = $('sprev').disabled = k === 0;
+  $('snext').disabled = $('sall').disabled = done;
+  st._sp = sp.length;
+}
+
+// ---------- wiring ----------
+function run() {
+  const t = $('n').value.replace(/[\s,_]/g, '');
+  if (!/^\d+$/.test(t)) { $('summary').innerHTML = '<span class="err">Enter a positive integer.</span>'; return; }
+  st.N = BigInt(t);
+  $('summary').textContent = 'working…';
+  setTimeout(() => {
+    st.res = st.N >= 2n ? certify(st.N, BigInt(st.B)) : { rows: [], byN: new Map(), used: new Set(), failure: null };
+    st.shown = Infinity;
+    render();
+    // Default view keeps a clean URL (website card); any other example gets a shareable hash.
+    const dflt = st.N === 2444789759n && st.B === 100;
+    try { history.replaceState(null, '', dflt ? location.pathname + location.search : `#n=${st.N}&b=${st.B}`); } catch (e) {}
+  }, 10);
+}
+function setB(b) {
+  st.B = b; st.sstep = Infinity;
+  document.querySelectorAll('#bounds .pre').forEach(x => x.classList.toggle('on', +x.dataset.b === b));
+  run();
+}
+$('go').onclick = run;
+$('n').addEventListener('keydown', e => { if (e.key === 'Enter') run(); });
+document.querySelectorAll('.presets [data-n]').forEach(bt => bt.onclick = () => { $('n').value = bt.dataset.n; run(); });
+document.querySelectorAll('#bounds .pre').forEach(bt => bt.onclick = () => setB(+bt.dataset.b));
+$('rand').onclick = () => {
+  const d = Math.max(2, Math.min(60, parseInt($('digits').value) || 15));
+  // re-roll (up to 30 times) past primes whose N - 1 chains are too slow to factor here
+  let n;
+  for (let tries = 0; tries < 30; tries++) {
+    let s = String(1 + Math.floor(Math.random() * 9));
+    const buf = new Uint32Array(d); crypto.getRandomValues(buf);
+    for (let i = 1; i < d; i++) s += buf[i] % 10;
+    n = BigInt(s) | 1n;
+    while (!isProbablePrime(n)) n += 2n;
+    if (!certify(n, BigInt(st.B), 2e6).failure) break;
+  }
+  $('n').value = n.toString(); run();
+};
+const nrows = () => st.res ? st.res.rows.length : 0;
+$('r0').onclick = () => { st.shown = 0; render(); };
+$('rprev').onclick = () => { st.shown = Math.max(0, Math.min(st.shown, nrows()) - 1); render(); };
+$('rnext').onclick = () => { st.shown = Math.min(nrows(), Math.min(st.shown, nrows()) + 1); render(); flash(st.shown - 1); };
+$('rall').onclick = () => { st.shown = Infinity; render(); };
+$('s0').onclick = () => { st.sstep = 0; renderSieve(); };
+$('sprev').onclick = () => { st.sstep = Math.max(0, Math.min(st.sstep, st._sp) - 1); renderSieve(); };
+$('snext').onclick = () => { st.sstep = Math.min(st._sp, Math.min(st.sstep, st._sp) + 1); renderSieve(); };
+$('sall').onclick = () => { st.sstep = Infinity; renderSieve(); };
+
+function flash(i) {
+  const tr = $('row' + i); if (!tr) return;
+  tr.classList.add('flash'); setTimeout(() => tr.classList.remove('flash'), 900);
+}
+// factor chips: big -> jump to its row; small -> light up the sieve cell
+$('cert').addEventListener('click', e => {
+  const q = e.target.closest('.q'); if (!q) return;
+  if (q.dataset.row) {
+    const i = +q.dataset.row;
+    if (i >= st.shown) { st.shown = i + 1; render(); }
+    const tr = $('row' + i); tr.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); flash(i);
+  }
+});
+$('cert').addEventListener('mouseover', e => {
+  const q = e.target.closest('.q.small');
+  document.querySelectorAll('#sieve .ping').forEach(c => c.classList.remove('ping'));
+  if (q) { const c = document.querySelector(`#sieve [data-c="${q.dataset.sv}"]`); if (c) c.classList.add('ping'); }
+});
+
+// tree nodes: big -> jump to its row; leaf -> light up the sieve cell
+$('tree').addEventListener('click', e => {
+  const g = e.target.closest('.tn.big'); if (!g) return;
+  const i = +g.dataset.row;
+  if (i >= st.shown) { st.shown = i + 1; render(); }
+  const tr = $('row' + i); tr.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); flash(i);
+});
+$('tree').addEventListener('mouseover', e => {
+  const g = e.target.closest('.tn.leaf');
+  document.querySelectorAll('#sieve .ping').forEach(c => c.classList.remove('ping'));
+  if (g) { const c = document.querySelector(`#sieve [data-c="${g.dataset.sv}"]`); if (c) c.classList.add('ping'); }
+});
+
+// hash: #n=...&b=...
+(function init() {
+  const mn = /[#&]n=(\d+)/.exec(location.hash), mb = /[#&]b=(\d+)/.exec(location.hash);
+  if (mn) $('n').value = mn[1];
+  const b = mb && [10, 100, 1000].includes(+mb[1]) ? +mb[1] : 100;
+  setB(b);
+})();
+</script>
+</body>
+</html>
