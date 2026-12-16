@@ -2,7 +2,7 @@
 
 The versions in factoring.py and discrete_log.py are the ones from the board. This
 module keeps their ideas and changes how the work is done, so that each
-change can be switched on and off and timed (issues #44, #45, #46):
+change can be switched on and off and timed:
 
     factor_qs_fast(n, ...)                 the quadratic sieve
     dlog_index_calculus_fast(g, h, p, ...) index calculus
@@ -28,8 +28,7 @@ the primes the sieve says divide it, and the linear algebra mod 2 keeps
 each row as one Python int (bit j set when prime j has an odd exponent)
 and runs as the relations come in.
 
-    from cryspy.speedups import factor_qs_fast
-    factor_qs_fast(n, cores=8, save="relations.jsonl")
+    cp.factor_qs_fast(n, cores=8, save="relations.jsonl")
 """
 import itertools
 import json
@@ -97,7 +96,7 @@ def lift_root(n: int, q: int, k: int, r: int) -> int:
 
 
 # ---------------------------------------------------------------------------
-# Smoothness with a quick test first (issue #44).
+# Smoothness with a quick test first.
 # a is B-smooth exactly when a divides a big enough power of P, the product
 # of the primes up to B. So compute P mod a, square it a few times mod a,
 # and see if that is 0. Only the few a that pass are divided out.
@@ -285,7 +284,7 @@ def factor_qs_fast(n: int, B: int | None = None, c: float = 0.5, *,
     Args:
         n: the number to factor
         B: the smoothness bound; by default L(n)^c
-        c: the exponent for the default B (issue #46)
+        c: the exponent for the default B
         roots, numpy, powers, small, slack, width: see the module docstring
         cores: processes collecting relations
         save: file for relations; a run with the same n, B and width resumes

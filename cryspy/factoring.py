@@ -16,7 +16,8 @@ The last three find smooth relations x^2 = (a smooth number) mod n, then
 use linear algebra mod 2 to multiply some of them into X^2 = Y^2 mod n,
 so gcd(X - Y, n) is probably a factor.
 
-    from cryspy.factoring import factor_p_minus_1, factor_quadratic_sieve
+cryspy.factor(n) picks a method for you (see its docstring). Every method is
+also cryspy.<name>, for example cp.factor_quadratic_sieve(n).
 """
 import math
 import random

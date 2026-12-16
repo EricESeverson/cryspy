@@ -26,7 +26,16 @@ from .number_theory import (crt, factorize, find_gen, gcd, is_gen, isqrt,
 # ---------------------------------------------------------------------------
 
 def dlog_slow(g: int, h: int, p: int) -> int:
-    """returns log_g(h) mod p"""
+    """Discrete log mod p by trying x = 0, 1, 2, ..., multiplying by g each time.
+
+    Args:
+        g: log base
+        h: log value
+        p: modulus
+
+    Returns:
+        The smallest x with g^x = h mod p, or None if h is not a power of g
+    """
     product = 1
     for i in range(p):
         if product == h:
@@ -37,7 +46,16 @@ def dlog_slow(g: int, h: int, p: int) -> int:
 
 # Recomputes g^i from scratch each time: slower than dlog_slow.
 def dlog_slowest(g: int, h: int, p: int) -> int:
-    """returns log_g(h) mod p"""
+    """Discrete log mod p by trying x = 0, 1, 2, ..., computing each g^x from scratch.
+
+    Args:
+        g: log base
+        h: log value
+        p: modulus
+
+    Returns:
+        The smallest x with g^x = h mod p, or None if h is not a power of g
+    """
     for i in range(p):
         if pow(g, i, p) == h:
             return i

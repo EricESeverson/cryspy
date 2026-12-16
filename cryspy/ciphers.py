@@ -1,3 +1,4 @@
+"""Ciphers on numbers: addition, affine, exponentiation, power, RSA and ElGamal."""
 from abc import ABC, abstractmethod
 import secrets
 

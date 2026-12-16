@@ -141,8 +141,13 @@ def mult_inverse(a: int, n: int) -> int:
 # Possible improvement for huge n: Newton's method takes far fewer steps
 # (each one a big division).
 def isqrt(n: int) -> int:
-    """
-    returns floor(n ** 0.5), but without float artifacts
+    """The integer square root: floor(sqrt(n)), with no floats.
+
+    Args:
+        n: a nonnegative integer
+
+    Returns:
+        The biggest r with r^2 <= n.
     """
     # if n has L bits, floor(sqrt(n)) has (L + 1) // 2 bits, so it lies in
     # [2^(new_len - 1), 2^new_len)
@@ -216,8 +221,13 @@ def factorize_trial(n: int) -> dict[int, int]:
 
 
 def totient(n: int) -> int:
-    """
-    returns totient value of n
+    """Euler's totient: how many of 1, ..., n are relatively prime to n.
+
+    Args:
+        n: a positive integer
+
+    Returns:
+        The product of p^(e - 1) (p - 1) over the prime powers p^e of n.
     """
     factorization = factorize(n)
     # n * (1 - 1/p_1) * ... * (1 - 1/p_k)
@@ -233,8 +243,15 @@ def totient(n: int) -> int:
 
 # Pass factorize(p - 1) as factorization to avoid factoring it again.
 def is_gen(g: int, p: int, factorization: dict[int, int] | None = None) -> bool:
-    """
-    returns true iff g is a generator mod p
+    """Is g a generator mod p, so that its powers give every nonzero number mod p?
+
+    Args:
+        g: the candidate
+        p: a prime
+        factorization: factorize(p - 1), if already known
+
+    Returns:
+        True when g^((p - 1)/q) is not 1 mod p for every prime q of p - 1.
     """
     if pow(g, p - 1, p) != 1:
         return False
@@ -297,8 +314,13 @@ def find_gens(p: int) -> list[int]:
 # Possible improvement: the list takes n entries of memory. A segmented sieve
 # (n numbers at a time), as an iterator, would not.
 def primes_under(n: int) -> list[int]:
-    """
-    returns all primes less than or equal to n
+    """The primes up to n, by the sieve of Eratosthenes.
+
+    Args:
+        n: an integer, at least 1
+
+    Returns:
+        Every prime p with p <= n, smallest first.
     """
     max = isqrt(n)
     primes = []
@@ -559,8 +581,13 @@ def factorize(n: int) -> dict[int, int]:
 
 # Possible improvement: a faster version (for example, skip even numbers).
 def next_prime(n: int) -> int:
-    """
-    Returns the next prime larger than n
+    """The smallest prime bigger than n.
+
+    Args:
+        n: an integer
+
+    Returns:
+        The first of n + 1, n + 2, ... that is_prime accepts.
     """
     i = n+1
     while not is_prime(i):
