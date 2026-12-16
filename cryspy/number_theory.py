@@ -3,9 +3,28 @@ import random
 
 
 def _gcd(a: int, b: int) -> int:
-    """gcd of two integers, by the Euclidean algorithm."""
+    """gcd of two integers, by the Euclidean algorithm (a loop)."""
+    while b != 0:
+        a, b = b, a % b
+    return a
+
+
+def gcd_recursive(a: int, b: int) -> int:
+    """gcd of two integers, by the Euclidean algorithm, written recursively.
+
+    The board version, kept as example code. Nothing else in cryspy calls it:
+    Python stops a recursion after about 1000 calls, and the Euclidean
+    algorithm takes about 0.58 steps per bit, so this raises RecursionError
+    on numbers of roughly 1700 bits and up. gcd() uses the loop instead.
+
+    Args:
+        a, b: nonnegative integers.
+
+    Returns:
+        The gcd of a and b.
+    """
     if b == 0: return a
-    return _gcd(b, a % b)
+    return gcd_recursive(b, a % b)
 
 
 # gcd() = 0 and lcm() = 1.
@@ -81,10 +100,29 @@ def vgcd(u: tuple[int, int], v: tuple[int, int]) -> tuple[int, int]:
         The last pair whose second entry is not 0. Its second entry is the
         gcd of the starting second entries.
     """
+    while v[1] != 0:
+        q, r = divmod(u[1], v[1])
+        u, v = v, (u[0] - q*v[0], r)    # w = u - q v
+    return u
+
+
+def vgcd_recursive(u: tuple[int, int], v: tuple[int, int]) -> tuple[int, int]:
+    """vgcd, written recursively: the board version, kept as example code.
+
+    Same steps and answer as vgcd(). Nothing else in cryspy calls it, because
+    it raises RecursionError on numbers of roughly 1700 bits and up (see
+    gcd_recursive).
+
+    Args:
+        u, v: pairs (c, r).
+
+    Returns:
+        The last pair whose second entry is not 0.
+    """
     if v[1] == 0: return u
     q, r = divmod(u[1], v[1])
     w = (u[0] - q*v[0], r)    # w = u - q v
-    return vgcd(v, w)
+    return vgcd_recursive(v, w)
 
 
 def mult_inverse(a: int, n: int) -> int:
