@@ -18,3 +18,4 @@
 | [`speedups.py`](speedups.py) | faster quadratic sieve and index calculus, for the Powers of Ten Walk |
 | [`profiling/`](profiling/) | answer checking and timing tables for your own `is_prime`, factoring and dlog functions |
 | [`unit1_test/`](unit1_test/) | the data behind the Unit 1 test (ciphertexts, toy English) |
+| [`unit2_test/`](unit2_test/) | the numbers behind the Unit 2 test figures (the years, power maps, smooth rows) |
