@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Times-a Cycles</title>
+<script>try{if(localStorage.getItem('handout-motif')==='hd')document.documentElement.dataset.motif='hd';}catch(e){}</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/dreampulse/computer-modern-web-font@master/font/Serif/cmun-serif.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/dreampulse/computer-modern-web-font@master/font/Typewriter/cmun-typewriter.css">
+<style>
+:root {
+  --bg: #FFFFFF; --panel: #F3F3F8; --box: #EDEDF5; --box-line: #C7C6DC; --box-rule: #B9B8D3;
+  --line: #DCDBEA; --ink: #1C1B2E; --dim: #55546E; --faint: #8E8DA6; --accent: #3B397B;
+  --tint: #E3E3F0; --err: #A3322A; --errbg: #FBE3E0; --hi: #F2C14E;
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100;
+  --s5: #e87ba4; --s6: #008300; --s7: #6250d6; --s8: #e34948;
+  --serif: "Computer Modern Serif", "Latin Modern Roman", Georgia, serif;
+  --mono: "Computer Modern Typewriter", "Latin Modern Mono", ui-monospace, Menlo, monospace;
+  --ts: 1.15;
+}
+:root[data-motif="hd"] {
+  --bg: #17171F; --panel: #121219; --box: #212030; --box-line: #3A3956; --box-rule: #44436A;
+  --line: #33324A; --ink: #E9E8F3; --dim: #A7A6C0; --faint: #75748F; --accent: #A6A3EE;
+  --tint: #2C2B45; --err: #FF8F80; --errbg: #4A2320; --hi: #8A6A12;
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
+  --s5: #d55181; --s6: #008300; --s7: #9085e9; --s8: #e66767;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--panel); color: var(--ink); font: calc(17px * var(--ts))/1.45 var(--serif); }
+
+/* one toolbar across the window */
+#bar { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center;
+  padding: 8px 14px; background: var(--box); border-bottom: 1px solid var(--box-rule); }
+#bar .title { font-size: 1.3em; font-weight: 700; white-space: nowrap; }
+.grp { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+.sep { width: 1px; align-self: stretch; background: var(--box-rule); }
+button { font: .9em var(--serif); padding: 3px 10px; border-radius: 5px; cursor: pointer;
+  border: 1px solid var(--box-line); background: var(--bg); color: var(--ink); white-space: nowrap; }
+button:hover { background: var(--tint); color: var(--accent); }
+button.on { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+button:disabled { opacity: .4; cursor: default; }
+input[type=text] { font: 1.05em var(--mono); width: 4.5ch; padding: 2px 6px; border: 1px solid var(--box-line);
+  border-radius: 4px; background: var(--bg); color: var(--ink); text-align: center; }
+input[type=text]:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+input[type=range] { accent-color: var(--accent); width: 150px; }
+.var { font-style: italic; font-size: 1.1em; }
+.small { font-size: .85em; color: var(--dim); white-space: nowrap; }
+#sum { flex-basis: 100%; font-size: 1em; }
+#sum .bad { color: var(--err); }
+#err { color: var(--err); }
+.right { margin-left: auto; }
+
+.pop { position: absolute; z-index: 30; background: var(--bg); border: 1px solid var(--box-line); border-radius: 8px;
+  box-shadow: 0 6px 22px rgba(0,0,0,.18); padding: 12px 14px; font-size: .9em; width: min(400px, 92vw); display: none; }
+.pop.open { display: block; }
+.pop .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+.pop .lab { font-size: .78em; text-transform: uppercase; letter-spacing: .06em; color: var(--faint); margin: 10px 0 4px; }
+.pop .lab:first-child { margin-top: 0; }
+.pop p { margin: 4px 0; line-height: 1.4; }
+
+main { padding: 14px 14px 40px; }
+.win { background: var(--bg); border: 1px solid var(--box-line); border-left: 4px solid var(--box-rule); border-radius: 6px;
+  margin-bottom: 14px; min-width: 0; }
+.win > h2 { margin: 0; padding: 5px 12px; background: var(--box); border-bottom: 1px solid var(--box-rule);
+  font-size: 1.05em; font-weight: 700; border-radius: 0 6px 0 0; }
+.win > .body { padding: 10px 12px; }
+.sub { font-weight: 400; color: var(--dim); }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+@media (max-width: 1000px) { .pair { grid-template-columns: minmax(0, 1fr); } }
+.fig svg { display: block; width: 100%; height: auto; max-height: 82vh; user-select: none; }
+#values svg { max-width: 640px; margin: 0 auto; }
+#plot svg { max-width: 600px; margin: 0 auto; }
+#values [data-x], #plot [data-x] { cursor: pointer; }
+svg text { font-family: var(--mono); }
+.halo { fill: var(--hi); opacity: .6; }
+#cycles { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: flex-end; justify-content: center; }
+.comp { display: flex; flex-direction: column; align-items: center; cursor: pointer; border-radius: 8px; padding: 2px 4px; }
+.comp:hover { background: var(--tint); }
+.comp.dim { opacity: .18; }
+.comp .cap { font-size: .85em; color: var(--dim); text-align: center; line-height: 1.25; }
+.more { color: var(--dim); align-self: center; }
+
+table.ord { border-collapse: collapse; font-size: .95em; }
+table.ord th, table.ord td { padding: 3px 10px; border-bottom: 1px solid var(--line); text-align: center; vertical-align: top; }
+table.ord th { color: var(--dim); font-weight: 400; }
+table.ord td.els { text-align: left; }
+table.ord td.bad { color: var(--err); background: var(--errbg); font-weight: 700; }
+table.ord .els button { font: .9em var(--mono); padding: 0 6px; margin: 1px; border-color: var(--line); }
+table.ord .els button.on { background: var(--hi); border-color: var(--hi); color: var(--ink); }
+.ordhead { margin: 0 0 8px; }
+</style>
+</head>
+<body>
+
+<div id="bar">
+  <span class="title">x &rarr; ax mod n</span>
+  <div class="grp">
+    <span class="var">n</span>
+    <button id="nPrev" type="button" title="n &minus; 1 (&darr;)">&#9664;</button>
+    <input type="text" id="nIn" value="19" inputmode="numeric" autocomplete="off">
+    <button id="nNext" type="button" title="n + 1 (&uarr;)">&#9654;</button>
+    <span id="presets" class="grp"></span>
+  </div>
+  <div class="sep"></div>
+  <div class="grp">
+    <span class="var">a</span>
+    <button id="aPrev" type="button" title="a &minus; 1 (&larr;)">&#9664;</button>
+    <input type="text" id="aIn" value="2" inputmode="numeric" autocomplete="off">
+    <button id="aNext" type="button" title="a + 1 (&rarr;)">&#9654;</button>
+  </div>
+  <div class="sep"></div>
+  <div class="grp">
+    <button id="dUnits" type="button">units</button>
+    <button id="dAll" type="button">all of &#8484;<sub>n</sub></button>
+  </div>
+  <div class="sep"></div>
+  <div class="grp">
+    <span class="small">walk from 1: <span id="wlab"></span></span>
+    <input type="range" id="walk" min="0" max="18" value="18" title="chords drawn along 1, a, a&sup2;, &hellip;">
+    <button id="play" type="button" title="morph between value order and clock order (m)">Morph</button>
+    <input type="range" id="morph" min="0" max="1000" value="0" title="value order to clock order">
+  </div>
+  <div class="sep"></div>
+  <div class="grp">
+    <button id="pmK" type="button">(x, a<sup>x</sup>)</button>
+    <button id="pmX" type="button">(x, ax)</button>
+  </div>
+  <span id="err" hidden></span>
+  <div class="grp right">
+    <button data-pop="pview" type="button">View &#9662;</button>
+    <button data-pop="phelp" type="button">?</button>
+    <button id="mode" type="button"></button>
+  </div>
+  <span id="sum"></span>
+</div>
+
+<div class="pop" id="pview">
+  <div class="lab">Label points by</div>
+  <div class="row"><button data-lab="x" type="button">value x</button><button data-lab="k" type="button">step k</button><button data-lab="none" type="button">none</button></div>
+  <div class="lab">Chords off the walk from 1</div>
+  <div class="row"><button data-oth="1" type="button">draw them</button><button data-oth="0" type="button">hide them</button></div>
+  <div class="lab">Below the two pictures</div>
+  <div class="row"><button data-low="1" type="button">show cycles and orders</button><button data-low="0" type="button">hide</button></div>
+  <div class="lab">Text size</div>
+  <div class="row"><button data-ts="1" type="button">normal</button><button data-ts="1.15" type="button">large</button><button data-ts="1.35" type="button">huge</button></div>
+</div>
+<div class="pop" id="phelp">
+  <div class="lab">Values</div>
+  <p>The residues around a circle with an arrow from x to ax mod n. Full chords follow the walk 1 &rarr; a &rarr; a<sup>2</sup> &rarr; &hellip; (slider in the toolbar); the other chords start elsewhere. Hollow points are left out (non-units in units mode).</p>
+  <p><b>Clock order</b> (Morph) lays the pieces end to end: first the walk from 1, then each other cycle in its own order. Label by step k to see each piece count 0, 1, 2, &hellip;</p>
+  <div class="lab">Powers</div>
+  <p>(x, a<sup>x</sup> mod n): dashed lines mark where the powers start repeating. (x, ax mod n): one step of the map.</p>
+  <div class="lab">Below</div>
+  <p><b>Cycles</b> pulls the chord picture apart, one piece per drawing, all at the same scale. Dashed arrows are trees, which only appear when a is not a unit. <b>Orders</b> counts units of each order d against &phi;(d) and solutions of x<sup>d</sup> = 1 against d; red cannot happen mod a prime.</p>
+  <div class="lab">Clicks and keys</div>
+  <p>Click a point or a piece to pick out its piece. Click a unit in Orders to make it a.</p>
+  <p>&larr; &rarr; change a &middot; &uarr; &darr; change n &middot; u units / all &middot; m morph &middot; Esc clears</p>
+</div>
+
+<main>
+  <div class="pair">
+    <section class="win"><h2 id="valuesTitle"></h2><div class="body fig" id="values"></div></section>
+    <section class="win"><h2 id="plotTitle"></h2><div class="body fig" id="plot"></div></section>
+  </div>
+  <div id="lower">
+    <section class="win"><h2 id="cyTitle"></h2><div class="body"><div id="cycles"></div></div></section>
+    <section class="win"><h2 id="orTitle"></h2><div class="body"><div id="orders"></div></div></section>
+  </div>
+</main>
+
+<script>(function(){var r=document.documentElement,b=document.getElementById('mode'),
+MOON='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10z"/></svg>',
+SUN='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>';
+function paint(){var d=r.dataset.motif==='hd';b.innerHTML=(d?SUN:MOON);b.title=d?'Switch to light mode':'Switch to dark mode';}
+b.onclick=function(){var d=r.dataset.motif!=='hd';if(d)r.dataset.motif='hd';else delete r.dataset.motif;try{localStorage.setItem('handout-motif',d?'hd':'h');}catch(e){}paint();};
+paint();})();</script>
+
+<script>
+(function(){
+const $ = id => document.getElementById(id);
+const NMAX = 1000, CMAX = 120;
+const PRESETS = [7, 13, 19, 31, 8, 9, 12, 15, 21, 24];
+const TAU = 2 * Math.PI;
+
+function gcd(a, b) { while (b) { [a, b] = [b, a % b]; } return a; }
+function factor(n) { const f = []; for (let d = 2; d * d <= n; d++) { if (n % d === 0) { let e = 0; while (n % d === 0) { n /= d; e++; } f.push([d, e]); } } if (n > 1) f.push([n, 1]); return f; }
+function phi(n) { let r = n; for (const [q] of factor(n)) r = r / q * (q - 1); return r; }
+function divisors(n) { const d = []; for (let i = 1; i <= n; i++) if (n % i === 0) d.push(i); return d; }
+function facStr(n) { const f = factor(n); if (f.length === 1 && f[0][1] === 1) return 'prime'; return f.map(([q, e]) => q + (e > 1 ? '<sup>' + e + '</sup>' : '')).join('&middot;'); }
+function ordOf(x, n) { if (gcd(x, n) !== 1) return 0; let y = x % n, k = 1; while (y !== 1 % n) { y = y * x % n; k++; } return k; }
+function P(r, f) { return [r * Math.sin(TAU * f), -r * Math.cos(TAU * f)]; }
+function fx(v) { return Math.round(v * 100) / 100; }
+const col = i => i < 0 ? 'var(--faint)' : `var(--s${(i % 8) + 1})`;
+function marker(id, color) {
+  return `<marker id="${id}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:${color}"/></marker>`;
+}
+function shorten(x1, y1, x2, y2, d1, d2) {
+  const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1;
+  return [x1 + dx * d1 / L, y1 + dy * d1 / L, x2 - dx * d2 / L, y2 - dy * d2 / L];
+}
+
+const st = { n: 19, a: 2, all: false, sel: -1, lab: 'x', oth: true, low: true, pm: 'k', t: 0, w: null, h: null };
+let M = null;
+
+function compute() {
+  const n = st.n, a = st.a, unit = gcd(a, n) === 1;
+  const useAll = st.all || !unit;
+  const inDom = x => useAll || gcd(x, n) === 1;
+  const f = x => a * x % n;
+  const dom = []; for (let x = 0; x < n; x++) if (inDom(x)) dom.push(x);
+  const cid = new Array(n).fill(-1), onCyc = new Array(n).fill(false);
+  const comps = [];
+  for (const x0 of dom) {
+    if (cid[x0] >= 0) continue;
+    const path = [], where = new Map();
+    let y = x0;
+    while (cid[y] < 0 && !where.has(y)) { where.set(y, path.length); path.push(y); y = f(y); }
+    let id;
+    if (cid[y] >= 0) id = cid[y];
+    else { id = comps.length; const cyc = path.slice(where.get(y)); cyc.forEach(z => onCyc[z] = true); comps.push({ cyc, nodes: [] }); }
+    path.forEach(z => cid[z] = id);
+  }
+  dom.forEach(x => comps[cid[x]].nodes.push(x));
+  const kids = new Array(n).fill(null).map(() => []);
+  dom.forEach(x => { if (!onCyc[x]) kids[f(x)].push(x); });
+  // the walk 1, a, a^2, ... up to the first repeat
+  const one = 1 % n, walk = [], wIdx = new Map();
+  { let y = one; while (!wIdx.has(y)) { wIdx.set(y, walk.length); walk.push(y); y = f(y); } }
+  const mu = wIdx.get(f(walk[walk.length - 1])), lam = walk.length - mu;  // tail length, period
+  comps.forEach(c => {
+    c.min = Math.min(...c.nodes);
+    c.has1 = c.nodes.includes(one);
+    const s = c.cyc.includes(one) ? one : Math.min(...c.cyc);
+    const cyc = [s]; let y = f(s); while (y !== s) { cyc.push(y); y = f(y); } c.cyc = cyc;
+    c.g = gcd(c.cyc[0], n);
+  });
+  comps.sort((p, q) => (q.has1 - p.has1) || (p.min - q.min));
+  comps.forEach((c, i) => c.nodes.forEach(x => cid[x] = i));
+  // clock order: the walk from 1, then each other cycle in its own order, then tree points
+  const order = [], seen = new Set();
+  const push = x => { if (!seen.has(x)) { seen.add(x); order.push(x); } };
+  walk.forEach(push);
+  comps.forEach(c => c.cyc.forEach(push));
+  comps.forEach(c => { const q = [...c.cyc]; while (q.length) { const x = q.shift(); kids[x].slice().sort((u, v) => u - v).forEach(y => { push(y); q.push(y); }); } });
+  const opos = new Array(n).fill(-1); order.forEach((x, i) => opos[x] = i);
+  // step labels: k with a^k = x on the walk, else the index around its own cycle
+  const kLab = new Array(n).fill('');
+  comps.forEach(c => c.cyc.forEach((x, j) => kLab[x] = j));
+  walk.forEach((x, k) => kLab[x] = k);
+  M = { n, a, unit, useAll, inDom, f, dom, cid, onCyc, kids, comps, walk, wIdx, mu, lam, order, opos, kLab, pathSet: new Set(walk) };
+  if (st.w === null || st.w > walk.length) st.w = walk.length;
+}
+
+const opSel = i => st.sel < 0 || st.sel === i ? 1 : 0.12;
+
+function drawValues() {
+  const { n, inDom, f, cid, wIdx, order, opos, kLab, dom } = M, t = st.t;
+  const Rv = 250, big = n > 72, S = Rv + (big || st.lab === 'none' ? 20 : 40);
+  const ang = x => opos[x] < 0 ? x / n : (1 - t) * (x / n) + t * (opos[x] / order.length);
+  let s = `<svg viewBox="${-S} ${-S} ${2 * S} ${2 * S}" role="img" aria-label="Residues mod ${n} on a circle with chords x to ${M.a}x">`;
+  s += '<defs>' + [...Array(8).keys()].map(i => marker('vm' + i, col(i))).join('') + '</defs>';
+  s += `<circle r="${Rv}" fill="none" style="stroke:var(--line)"/>`;
+  const dotR = big ? 2.2 : 4;
+  for (const x of dom) {
+    const y = f(x), i = cid[x], wj = wIdx.has(x) ? wIdx.get(x) : -1;
+    const onWalk = wj >= 0 && wj < st.w;
+    if (!onWalk && (!st.oth || wj >= 0)) continue;
+    const [x1, y1] = P(Rv, ang(x));
+    if (y === x) {
+      const [lx, ly] = P(Rv + (big ? 6 : 10), ang(x));
+      s += `<circle cx="${fx(lx)}" cy="${fx(ly)}" r="${big ? 4 : 7}" fill="none" style="stroke:${col(i)};stroke-width:1.4;opacity:${opSel(i)}"/>`;
+      continue;
+    }
+    const [x2, y2] = P(Rv, ang(y));
+    const [a1, b1, a2, b2] = shorten(x1, y1, x2, y2, dotR + 1, dotR + 2);
+    const w = onWalk ? (big ? 1.2 : 1.8) : (big ? .8 : 1.2);
+    const o = (onWalk ? (big ? .7 : .9) : (big ? .4 : .55)) * opSel(i);
+    const dash = M.onCyc[x] ? '' : ';stroke-dasharray:5 4';
+    s += `<line x1="${fx(a1)}" y1="${fx(b1)}" x2="${fx(a2)}" y2="${fx(b2)}" style="stroke:${col(i)};stroke-width:${w};opacity:${o}${dash}"${n <= 120 ? ` marker-end="url(#vm${i % 8})"` : ''}/>`;
+  }
+  for (let x = 0; x < n; x++) {
+    const d = inDom(x), i = d ? cid[x] : -1, fa = ang(x), [cx, cy] = P(Rv, fa);
+    if (!d) {   // left out: fades as the layout morphs
+      if (t < 1) {
+        s += `<circle cx="${fx(cx)}" cy="${fx(cy)}" r="${dotR - .5}" style="fill:none;stroke:var(--faint);opacity:${1 - t}"/>`;
+        if (!big && st.lab === 'x') { const [lx, ly] = P(Rv + 22, fa); s += `<text x="${fx(lx)}" y="${fx(ly)}" text-anchor="middle" dominant-baseline="central" font-size="${n > 40 ? 11 : 15}" style="fill:var(--faint);opacity:${1 - t}">${x}</text>`; }
+      }
+      continue;
+    }
+    if (st.h === x) s += `<circle class="halo" cx="${fx(cx)}" cy="${fx(cy)}" r="${big ? 6 : 11}"/>`;
+    s += `<circle data-x="${x}" cx="${fx(cx)}" cy="${fx(cy)}" r="${x === 1 % n ? dotR + 1.5 : dotR}" style="fill:${x === 1 % n ? 'var(--ink)' : col(i)};opacity:${opSel(i)}"/>`;
+    if (!big && st.lab !== 'none') {
+      const [lx, ly] = P(Rv + 22, fa);
+      const lab = st.lab === 'k' ? kLab[x] : x;
+      const fill = st.lab === 'k' ? (M.pathSet.has(x) ? 'var(--accent)' : col(i)) : 'var(--ink)';
+      s += `<text data-x="${x}" x="${fx(lx)}" y="${fx(ly)}" text-anchor="middle" dominant-baseline="central" font-size="${n > 40 ? 11 : 15}" style="fill:${fill};opacity:${opSel(i)};font-weight:${M.pathSet.has(x) ? 700 : 400}">${lab}</text>`;
+    }
+  }
+  s += '</svg>';
+  $('values').innerHTML = s;
+  const what = M.useAll ? `0 to ${n - 1}` : `units mod ${n}`;
+  $('valuesTitle').innerHTML = `Values ${what} <span class="sub">&nbsp; chords x &rarr; ${M.a}x mod ${n}${st.lab === 'k' ? '; labels k' : ''}</span>`;
+  $('wlab').textContent = `${st.w} of ${M.walk.length}`;
+  $('walk').max = M.walk.length; $('walk').value = st.w;
+  $('morph').value = Math.round(t * 1000);
+}
+
+function drawPlot() {
+  const { n, a, f, cid, mu, lam, dom, inDom } = M, big = n > 61;
+  const byK = st.pm === 'k';
+  const kmax = Math.max(n - 1, mu + 2 * lam);
+  const xmax = byK ? kmax : n - 1;
+  const W = 480, H = 460, ml = 46, mr = 14, mt = 14, mb = 40, iw = W - ml - mr, ih = H - mt - mb;
+  const X = v => ml + v / xmax * iw, Y = v => mt + ih - v / (n - 1 || 1) * ih;
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${byK ? `Plot of x against ${a}^x mod ${n}` : `Plot of x against ${a}x mod ${n}`}">`;
+  const stepOf = m => m <= 20 ? 2 : m <= 61 ? 10 : m <= 200 ? 20 : 100;
+  for (let v = 0; v <= xmax; v += stepOf(xmax)) {
+    s += `<line x1="${fx(X(v))}" y1="${mt}" x2="${fx(X(v))}" y2="${mt + ih}" style="stroke:var(--line)"/>`;
+    s += `<text x="${fx(X(v))}" y="${mt + ih + 15}" text-anchor="middle" font-size="12" style="fill:var(--dim)">${v}</text>`;
+  }
+  for (let v = 0; v <= n - 1; v += stepOf(n - 1)) {
+    s += `<line x1="${ml}" y1="${fx(Y(v))}" x2="${ml + iw}" y2="${fx(Y(v))}" style="stroke:var(--line)"/>`;
+    s += `<text x="${ml - 6}" y="${fx(Y(v))}" text-anchor="end" dominant-baseline="central" font-size="12" style="fill:var(--dim)">${v}</text>`;
+  }
+  s += `<rect x="${ml}" y="${mt}" width="${iw}" height="${ih}" fill="none" style="stroke:var(--box-rule)"/>`;
+  s += `<text x="${ml + iw / 2}" y="${H - 6}" text-anchor="middle" font-size="14" style="fill:var(--ink);font-family:var(--serif)">x</text>`;
+  s += `<text transform="translate(13 ${mt + ih / 2}) rotate(-90)" text-anchor="middle" font-size="14" style="fill:var(--ink);font-family:var(--serif)">${byK ? `${a}^x mod ${n}` : `${a}x mod ${n}`}</text>`;
+  const rad = big ? 2.6 : 4.5;
+  if (byK) {
+    // repeats: a^k = a^(k + lam) once k >= mu
+    for (let k = mu + lam; k <= kmax; k += lam)
+      s += `<line x1="${fx(X(k))}" y1="${mt}" x2="${fx(X(k))}" y2="${mt + ih}" style="stroke:var(--accent);stroke-width:1.3;stroke-dasharray:5 4;opacity:.7"/>`;
+    if (mu > 0) s += `<line x1="${fx(X(mu))}" y1="${mt}" x2="${fx(X(mu))}" y2="${mt + ih}" style="stroke:var(--err);stroke-width:1.3;stroke-dasharray:2 3;opacity:.8"/>`;
+    let v = 1 % n;
+    for (let k = 0; k <= kmax; k++) {
+      const first = k < mu + lam, i = cid[v];
+      if (st.h === v) s += `<circle class="halo" cx="${fx(X(k))}" cy="${fx(Y(v))}" r="${rad * 2.2}"/>`;
+      s += `<circle data-x="${v}" cx="${fx(X(k))}" cy="${fx(Y(v))}" r="${rad}" style="fill:${first ? col(i) : 'none'};stroke:${col(i)};stroke-width:1.3"><title>x = ${k}: ${a}^${k} = ${v}</title></circle>`;
+      v = f(v);
+    }
+  } else {
+    for (let x = 0; x < n; x++) {
+      const v = f(x), d = inDom(x), i = d ? cid[x] : -1;
+      if (st.h === x) s += `<circle class="halo" cx="${fx(X(x))}" cy="${fx(Y(v))}" r="${rad * 2.2}"/>`;
+      s += `<circle data-x="${d ? x : ''}" cx="${fx(X(x))}" cy="${fx(Y(v))}" r="${rad}" style="fill:${d ? col(i) : 'none'};stroke:${col(i)};opacity:${d ? opSel(i) : .6}"><title>x = ${x}: ${a}&#183;${x} = ${v}</title></circle>`;
+    }
+  }
+  s += '</svg>';
+  $('plot').innerHTML = s;
+  let sub;
+  if (byK) sub = mu === 0 ? `(x, ${a}<sup>x</sup> mod ${n}); repeats every ${lam}` : `(x, ${a}<sup>x</sup> mod ${n}); tail of ${mu}, then repeats every ${lam}`;
+  else sub = `(x, ${a}x mod ${n})`;
+  $('plotTitle').innerHTML = `${byK ? 'Powers' : 'One step'} <span class="sub">&nbsp; ${sub}</span>`;
+}
+
+function drawComp(c, i) {
+  const { kids, pathSet } = M;
+  const L = c.cyc.length;
+  let fs = 16;
+  let R = L === 1 ? 0 : Math.max(26, L * fs * 1.75 / TAU);
+  if (R > 240) { R = 240; fs = Math.max(4, R * TAU / (L * 1.75)); }
+  const leaves = x => kids[x].length ? kids[x].reduce((t, y) => t + leaves(y), 0) : 1;
+  const depth = x => kids[x].length ? 1 + Math.max(...kids[x].map(depth)) : 0;
+  const D = Math.max(0, ...c.cyc.map(depth));
+  const step = 34;
+  const pos = new Map(), edges = [];
+  function spread(x, dep, f0, f1) {
+    const ks = kids[x]; if (!ks.length) return;
+    const tot = ks.reduce((t, y) => t + leaves(y), 0);
+    let g = f0;
+    ks.forEach(y => { const w = (f1 - f0) * leaves(y) / tot; pos.set(y, P(R + dep * step, g + w / 2)); edges.push([y, x]); spread(y, dep + 1, g, g + w); g += w; });
+  }
+  c.cyc.forEach((x, j) => {
+    pos.set(x, P(R, j / L));
+    spread(x, 1, L === 1 ? 0 : (j - 0.5) / L, L === 1 ? 1 : (j + 0.5) / L);
+  });
+  const S = R + D * step + fs * 1.3 + 6;
+  const top = L === 1 && !D ? S + fs * 0.9 : S;
+  const id = 'cc' + i;
+  let s = `<svg viewBox="${fx(-S)} ${fx(-top)} ${fx(2 * S)} ${fx(S + top)}" style="width:calc(${fx(2 * S * 1.5)}px * var(--ts));height:auto" role="img" aria-label="Piece with a cycle of length ${L}">`;
+  s += `<defs>${marker(id, col(i))}</defs>`;
+  const lw = x => (fs * 0.3 * String(x).length + 3);
+  if (L >= 2) {
+    c.cyc.forEach((x, j) => {
+      const y = c.cyc[(j + 1) % L];
+      const g1 = j / L + lw(x) / (TAU * R), g2 = (j + 1) / L - lw(y) / (TAU * R);
+      if ((g2 - g1) * TAU * R > 7) {
+        const [x1, y1] = P(R, g1), [x2, y2] = P(R, g2);
+        s += `<path d="M${fx(x1)},${fx(y1)} A${fx(R)},${fx(R)} 0 0 1 ${fx(x2)},${fx(y2)}" fill="none" style="stroke:${col(i)};stroke-width:1.5" marker-end="url(#${id})"/>`;
+      }
+    });
+  } else {
+    s += `<circle cx="0" cy="${fx(-fs * 1.15)}" r="${fx(fs * 0.5)}" fill="none" style="stroke:${col(i)};stroke-width:1.4"/>`;
+  }
+  edges.forEach(([y, x]) => {
+    const [x1, y1] = pos.get(y), [x2, y2] = pos.get(x);
+    const [a1, b1, a2, b2] = shorten(x1, y1, x2, y2, fs * 0.75, fs * 0.8);
+    s += `<line x1="${fx(a1)}" y1="${fx(b1)}" x2="${fx(a2)}" y2="${fx(b2)}" style="stroke:${col(i)};stroke-width:1.2;stroke-dasharray:4 3" marker-end="url(#${id})"/>`;
+  });
+  for (const [x, [px, py]] of pos) {
+    const tf = M.onCyc[x] ? fs : Math.min(fs, 14);
+    s += `<text x="${fx(px)}" y="${fx(py)}" text-anchor="middle" dominant-baseline="central" font-size="${fx(tf)}" style="fill:${x === 1 % M.n ? 'var(--ink)' : col(i)};font-weight:${pathSet.has(x) ? 700 : 400}">${fs >= 5 ? x : ''}</text>`;
+  }
+  s += '</svg>';
+  let cap = `cycle length ${L}`;
+  if (c.nodes.length > L) cap += `<br>${c.nodes.length - L} more in trees`;
+  else if (M.unit && c.has1) cap += `<br>&lang;${M.a}&rang;`;
+  else if (M.unit && c.g === 1) cap += `<br>${c.cyc[0]}&middot;&lang;${M.a}&rang;`;
+  else if (M.useAll && c.g !== 1) cap += `<br>gcd ${c.g}`;
+  return `<div class="comp${st.sel >= 0 && st.sel !== i ? ' dim' : ''}" data-c="${i}">${s}<div class="cap">${cap}</div></div>`;
+}
+
+function drawCycles() {
+  const cs = M.comps;
+  let h = cs.slice(0, CMAX).map(drawComp).join('');
+  if (cs.length > CMAX) h += `<div class="more">&hellip; and ${cs.length - CMAX} more</div>`;
+  $('cycles').innerHTML = h;
+  const lens = {}; cs.forEach(c => { lens[c.cyc.length] = (lens[c.cyc.length] || 0) + 1; });
+  const desc = Object.keys(lens).map(Number).sort((p, q) => q - p).map(L => `${lens[L]} cycle${lens[L] === 1 ? '' : 's'} of length ${L}`).join(', ');
+  $('cyTitle').innerHTML = `Cycles <span class="sub">&nbsp; the chord picture pulled apart: ${desc}</span>`;
+}
+
+function drawOrders() {
+  const n = st.n, N = phi(n);
+  const units = []; for (let x = 1; x < n; x++) if (gcd(x, n) === 1) units.push(x);
+  if (n === 2) units.push(1);
+  const ord = new Map(units.map(x => [x, ordOf(x, n)]));
+  const lmax = Math.max(...ord.values());
+  const cnt = d => units.filter(x => ord.get(x) === d).length;
+  let h = `<p class="ordhead">`;
+  if (lmax === N) h += `Some unit has order &phi;(${n}) = ${N}: there are ${cnt(N)} primitive roots mod ${n}.`;
+  else h += `No unit has order &phi;(${n}) = ${N}. The largest order is <b>${lmax}</b>, so there is <b>no primitive root</b> mod ${n}.`;
+  h += `</p><table class="ord"><tr><th>d</th><th>units of order d</th><th>&phi;(d)</th><th>solutions of x<sup>d</sup> = 1</th><th style="text-align:left">the units of order d</th></tr>`;
+  for (const d of divisors(N)) {
+    const c = cnt(d), sol = units.filter(x => d % ord.get(x) === 0).length;
+    const els = units.filter(x => ord.get(x) === d);
+    h += `<tr><td>${d}</td><td class="${c !== phi(d) ? 'bad' : ''}">${c}</td><td>${phi(d)}</td><td class="${sol > d ? 'bad' : ''}">${sol}</td>` +
+      `<td class="els">${els.length ? els.map(x => `<button type="button" data-a="${x}" class="${x === st.a ? 'on' : ''}">${x}</button>`).join('') : '<span class="sub">none</span>'}</td></tr>`;
+  }
+  h += '</table>';
+  $('orders').innerHTML = h;
+  $('orTitle').innerHTML = `Orders in &#8484;<sub>${n}</sub><sup>*</sup> <span class="sub">&nbsp; &phi;(${n}) = ${N} units; red marks what cannot happen mod a prime</span>`;
+}
+
+function drawSummary() {
+  const { n, a, unit } = M;
+  let h = `n = ${n} (${facStr(n)}), &phi;(${n}) = ${phi(n)}`;
+  if (unit) {
+    const d = ordOf(a, n), N = phi(n);
+    h += ` &nbsp;&middot;&nbsp; ord(${a}) = ${d}`;
+    h += d === N ? ` &nbsp;&middot;&nbsp; <b>${a} is a primitive root</b>` : ` &nbsp;&middot;&nbsp; the units split into ${N}/${d} = ${N / d} cycles of ${d}`;
+  } else {
+    h += ` &nbsp;&middot;&nbsp; <span class="bad">gcd(${a}, ${n}) = ${gcd(a, n)}: ${a} is not a unit, so x &rarr; ${a}x is not one-to-one</span>`;
+  }
+  $('sum').innerHTML = h;
+  $('presets').innerHTML = PRESETS.map(q => `<button class="${q === n ? 'on' : ''}" data-n="${q}" type="button">${q}</button>`).join('');
+  $('dUnits').classList.toggle('on', !M.useAll);
+  $('dAll').classList.toggle('on', M.useAll);
+  $('dUnits').disabled = !unit;
+  $('dUnits').title = unit ? 'only the units' : 'a is not a unit, so it does not send units to units';
+  $('nIn').value = n; $('aIn').value = a;
+  $('pmK').classList.toggle('on', st.pm === 'k'); $('pmX').classList.toggle('on', st.pm === 'x');
+  document.querySelectorAll('[data-lab]').forEach(b => b.classList.toggle('on', b.dataset.lab === st.lab));
+  document.querySelectorAll('[data-oth]').forEach(b => b.classList.toggle('on', (b.dataset.oth === '1') === st.oth));
+  document.querySelectorAll('[data-low]').forEach(b => b.classList.toggle('on', (b.dataset.low === '1') === st.low));
+  $('lower').hidden = !st.low;
+}
+
+function hash() {
+  let s = `#n=${st.n}&a=${st.a}`;
+  if (st.all) s += '&all=1';
+  if (st.pm === 'x') s += '&plot=x';
+  if (st.lab !== 'x') s += '&lab=' + st.lab;
+  try { history.replaceState(null, '', s); } catch (e) {}
+}
+function redrawPics() { drawValues(); drawPlot(); if (st.low) drawCycles(); }
+function draw() { compute(); drawSummary(); drawValues(); drawPlot(); if (st.low) { drawCycles(); drawOrders(); } hash(); }
+function reset() { st.sel = -1; st.h = null; st.w = null; }
+
+function setN(v) {
+  v = Number(v);
+  if (!Number.isInteger(v) || v < 2 || v > NMAX) { $('err').hidden = false; $('err').textContent = `n from 2 to ${NMAX}`; return; }
+  $('err').hidden = true;
+  st.n = v; st.a = ((st.a % v) + v) % v; reset(); draw();
+}
+function setA(v) { v = Number(v); if (!Number.isInteger(v)) return; st.a = ((v % st.n) + st.n) % st.n; reset(); draw(); }
+function pick(x) {
+  if (x === '' || x === undefined) { st.sel = -1; st.h = null; }
+  else { x = Number(x); const i = M.cid[x]; if (st.h === x) { st.h = null; st.sel = -1; } else { st.h = x; st.sel = i; } }
+  redrawPics();
+}
+
+$('nIn').addEventListener('change', () => setN($('nIn').value.trim()));
+$('nIn').addEventListener('keydown', e => { if (e.key === 'Enter') setN($('nIn').value.trim()); });
+$('aIn').addEventListener('change', () => setA($('aIn').value.trim()));
+$('aIn').addEventListener('keydown', e => { if (e.key === 'Enter') setA($('aIn').value.trim()); });
+$('nPrev').onclick = () => setN(Math.max(2, st.n - 1));
+$('nNext').onclick = () => setN(Math.min(NMAX, st.n + 1));
+$('aPrev').onclick = () => setA(st.a - 1);
+$('aNext').onclick = () => setA(st.a + 1);
+$('presets').addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (b) setN(b.dataset.n); });
+$('dUnits').onclick = () => { st.all = false; reset(); draw(); };
+$('dAll').onclick = () => { st.all = true; reset(); draw(); };
+$('pmK').onclick = () => { st.pm = 'k'; drawSummary(); drawPlot(); hash(); };
+$('pmX').onclick = () => { st.pm = 'x'; drawSummary(); drawPlot(); hash(); };
+$('walk').addEventListener('input', () => { st.w = Number($('walk').value); drawValues(); });
+$('morph').addEventListener('input', () => { st.t = Number($('morph').value) / 1000; drawValues(); });
+$('values').addEventListener('click', e => { const t = e.target.closest('[data-x]'); pick(t ? t.dataset.x : ''); });
+$('plot').addEventListener('click', e => { const t = e.target.closest('[data-x]'); pick(t ? t.dataset.x : ''); });
+$('cycles').addEventListener('click', e => { const c = e.target.closest('[data-c]'); if (!c) return; const i = Number(c.dataset.c); st.h = null; st.sel = st.sel === i ? -1 : i; redrawPics(); });
+$('orders').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) setA(b.dataset.a); });
+let anim = null;
+function morph() {
+  if (anim) cancelAnimationFrame(anim);
+  const from = st.t, to = st.t < 0.5 ? 1 : 0, T = 2200, t0 = performance.now();
+  const ease = u => u < .5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+  const tick = now => { const u = Math.min(1, (now - t0) / T); st.t = from + (to - from) * ease(u); drawValues(); anim = u < 1 ? requestAnimationFrame(tick) : null; };
+  anim = requestAnimationFrame(tick);
+}
+$('play').onclick = morph;
+
+// popovers
+document.querySelectorAll('[data-pop]').forEach(b => b.addEventListener('click', e => {
+  e.stopPropagation();
+  const p = $(b.dataset.pop), was = p.classList.contains('open');
+  document.querySelectorAll('.pop').forEach(q => q.classList.remove('open'));
+  if (!was) {
+    p.classList.add('open');
+    const r = b.getBoundingClientRect();
+    p.style.top = (r.bottom + window.scrollY + 6) + 'px';
+    p.style.left = Math.max(8, Math.min(r.right - p.offsetWidth, window.innerWidth - p.offsetWidth - 8)) + 'px';
+  }
+}));
+document.querySelectorAll('.pop').forEach(p => p.addEventListener('click', e => e.stopPropagation()));
+document.addEventListener('click', () => document.querySelectorAll('.pop').forEach(q => q.classList.remove('open')));
+document.querySelectorAll('[data-ts]').forEach(b => b.onclick = () => {
+  document.documentElement.style.setProperty('--ts', b.dataset.ts);
+  document.querySelectorAll('[data-ts]').forEach(q => q.classList.toggle('on', q === b));
+});
+document.querySelector('[data-ts="1.15"]').classList.add('on');
+document.querySelectorAll('[data-lab]').forEach(b => b.onclick = () => { st.lab = b.dataset.lab; drawSummary(); drawValues(); hash(); });
+document.querySelectorAll('[data-oth]').forEach(b => b.onclick = () => { st.oth = b.dataset.oth === '1'; drawSummary(); drawValues(); });
+document.querySelectorAll('[data-low]').forEach(b => b.onclick = () => { st.low = b.dataset.low === '1'; draw(); });
+
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' && e.target.type === 'text') return;
+  if (e.key === 'ArrowRight') { setA(st.a + 1); e.preventDefault(); }
+  else if (e.key === 'ArrowLeft') { setA(st.a - 1); e.preventDefault(); }
+  else if (e.key === 'ArrowUp') { setN(Math.min(NMAX, st.n + 1)); e.preventDefault(); }
+  else if (e.key === 'ArrowDown') { setN(Math.max(2, st.n - 1)); e.preventDefault(); }
+  else if (e.key === 'u') { if (M.unit) { st.all = !st.all; reset(); draw(); } }
+  else if (e.key === 'm') morph();
+  else if (e.key === 'Escape') { st.sel = -1; st.h = null; document.querySelectorAll('.pop').forEach(q => q.classList.remove('open')); redrawPics(); }
+});
+
+const q = name => { const m = new RegExp('[#&]' + name + '=([0-9]+)').exec(location.hash); return m ? Number(m[1]) : undefined; };
+if (q('all') === 1) st.all = true;
+if (/[#&]plot=x/.test(location.hash)) st.pm = 'x';
+const lm = /[#&]lab=(k|none)/.exec(location.hash); if (lm) st.lab = lm[1];
+const n0 = q('n'); if (n0 >= 2 && n0 <= NMAX) st.n = n0;
+const a0 = q('a'); if (a0 !== undefined) st.a = a0 % st.n;
+draw();
+})();
+</script>
+</body>
+</html>

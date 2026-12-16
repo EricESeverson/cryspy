@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Powers Plot</title>
+<script>try{if(localStorage.getItem('handout-motif')==='hd')document.documentElement.dataset.motif='hd';}catch(e){}</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/dreampulse/computer-modern-web-font@master/font/Serif/cmun-serif.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/dreampulse/computer-modern-web-font@master/font/Typewriter/cmun-typewriter.css">
+<style>
+:root {
+  --bg: #FFFFFF; --panel: #F3F3F8; --box-line: #C7C6DC; --box-rule: #B9B8D3;
+  --line: #DCDBEA; --ink: #1C1B2E; --dim: #55546E; --accent: #3B397B; --tint: #E3E3F0; --err: #A3322A; --hi: #F2C14E;
+  --c1: #2a78d6; --c2: #eb6834;
+  --serif: "Computer Modern Serif", "Latin Modern Roman", Georgia, serif;
+  --mono: "Computer Modern Typewriter", "Latin Modern Mono", ui-monospace, Menlo, monospace;
+}
+:root[data-motif="hd"] {
+  --bg: #17171F; --panel: #121219; --box-line: #3A3956; --box-rule: #44436A;
+  --line: #2C2B40; --ink: #E9E8F3; --dim: #A7A6C0; --accent: #A6A3EE; --tint: #2C2B45; --err: #FF8F80; --hi: #8A6A12;
+  --c1: #3987e5; --c2: #e0713f;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--ink); font: 18px/1.4 var(--serif); }
+#wrap { display: flex; flex-direction: column; height: 100%; }
+#bar { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; padding: 8px 14px;
+  background: var(--panel); border-bottom: 1px solid var(--box-line); }
+.grp { display: flex; gap: 6px; align-items: center; }
+.nm { color: var(--dim); }
+.sep { width: 1px; align-self: stretch; background: var(--box-line); }
+button { font: inherit; font-size: .9em; padding: 3px 10px; border: 1px solid var(--box-line); background: var(--bg);
+  color: var(--ink); border-radius: 6px; cursor: pointer; }
+button:hover { background: var(--tint); color: var(--accent); }
+input[type=text] { font: 1em var(--mono); width: 4.2em; padding: 3px 6px; border: 1px solid var(--box-line);
+  border-radius: 5px; background: var(--bg); color: var(--ink); }
+input[type=range] { width: 220px; accent-color: var(--accent); }
+.cnt { font-family: var(--mono); min-width: 7.5em; }
+#msg { color: var(--err); }
+.panel { flex: 1; min-height: 0; display: flex; flex-direction: column; border-bottom: 1px solid var(--line); }
+.panel h2 { margin: 0; padding: 4px 14px 0; font-size: 1.15em; font-weight: 700; }
+.fig { flex: 1; position: relative; min-height: 0; }
+.fig svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.fig text { font-family: var(--mono); }
+.panel { position: relative; }
+#dictbox { padding: 6px 14px; font: 17px/1.5 var(--mono); color: var(--ink); border-bottom: 1px solid var(--line); }
+#dictbox .br { color: var(--c1); font-weight: 700; }
+.mode { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="bar">
+    <div class="grp"><span class="nm">p</span><input type="text" id="p" inputmode="numeric"></div>
+    <div class="sep"></div>
+    <div class="grp" style="color:var(--c1)"><b>1</b>
+      <span class="nm">base</span><input type="text" id="g1" inputmode="numeric">
+      <input type="range" id="n1" min="0"><span class="cnt" id="n1lab"></span>
+    </div>
+    <div class="sep"></div>
+    <div class="grp" style="color:var(--c2)"><b>2</b>
+      <span class="nm">start</span><input type="text" id="s2" inputmode="numeric">
+      <span class="nm">base</span><input type="text" id="g2" inputmode="numeric">
+      <input type="range" id="n2" min="0"><span class="cnt" id="n2lab"></span>
+    </div>
+    <div class="sep"></div>
+    <div class="grp"><span class="nm">rows hit by the first</span><input type="range" id="m" min="1" style="width:160px"><span class="cnt" id="mlab" style="min-width:2.2em"></span><span class="nm">of</span>
+      <label style="color:var(--c1)"><input type="checkbox" id="r1"> 1</label>
+      <label style="color:var(--c2)"><input type="checkbox" id="r2"> 2</label>
+    </div>
+    <div class="sep"></div>
+    <div class="grp"><span class="nm">h line</span><input type="range" id="hl" min="0" style="width:200px"><span class="cnt" id="hllab" style="min-width:2.5em"></span></div>
+    <div class="sep"></div>
+    <div class="grp">
+      <label><input type="checkbox" id="strip"> shade first m of 1</label>
+      <label><input type="checkbox" id="dict"> dict of first m of 1</label>
+      <label><input type="checkbox" id="fit"> zoom x of 2</label>
+      <label><input type="checkbox" id="on1"> draw 2 on plot 1</label>
+      <span class="nm" id="count"></span>
+    </div>
+    <span id="msg"></span>
+    <button class="mode" id="mode" type="button"></button>
+  </div>
+  <div id="dictbox" hidden></div>
+  <section class="panel"><div class="fig" id="fig"></div></section>
+</div>
+
+<script>(function(){var r=document.documentElement,b=document.getElementById('mode'),
+MOON='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10z"/></svg>',
+SUN='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>';
+function paint(){var d=r.dataset.motif==='hd';b.innerHTML=(d?SUN:MOON)+'<span>'+(d?'Light':'Dark')+'</span>';b.title=d?'Switch to light mode':'Switch to dark mode';}
+b.onclick=function(){var d=r.dataset.motif!=='hd';if(d)r.dataset.motif='hd';else delete r.dataset.motif;try{localStorage.setItem('handout-motif',d?'hd':'h');}catch(e){}paint();};
+paint();})();</script>
+
+<script>
+(function(){
+const $ = id => document.getElementById(id);
+const PMAX = 1000;
+const isPrime = n => { if (n < 2) return false; for (let d = 2; d * d <= n; d++) if (n % d === 0) return false; return true; };
+const fx = v => Math.round(v * 10) / 10;
+const st = { p: 101, g1: 2, n1: 100, s2: 67, g2: 84, n2: 5, m: 20, hl: 0, r1: true, r2: false,
+  strip: false, dict: false, fit: false, on1: false, pins: new Set() };
+
+const FLAGS = ['r1', 'r2', 'strip', 'dict', 'fit', 'on1'];
+function seq(start, base, n) { const p = st.p, out = []; let v = start % p; for (let k = 0; k < n; k++) { out.push(v); v = v * base % p; } return out; }
+
+function draw() {
+  const N = st.p - 1, p = st.p;
+  for (const k of ['n1', 'n2']) { st[k] = Math.min(st[k], N); $(k).max = N; $(k).value = st[k]; }
+  $('p').value = st.p; $('g1').value = st.g1; $('s2').value = st.s2; $('g2').value = st.g2;
+  st.m = Math.min(st.m, N); $('m').max = N; $('m').value = st.m; $('mlab').textContent = st.m;
+  st.hl = Math.min(st.hl, p - 1); $('hl').max = p - 1; $('hl').value = st.hl; $('hllab').textContent = st.hl ? st.hl : 'off';
+  $('n1lab').textContent = `${st.n1} of ${N}`; $('n2lab').textContent = `${st.n2} of ${N}`;
+  for (const k of FLAGS) $(k).checked = st[k];
+  $('count').textContent = `points computed: ${st.n1} + ${st.n2} = ${st.n1 + st.n2}`;
+  try { history.replaceState(null, '', `#p=${p}&g1=${st.g1}&n1=${st.n1}&s2=${st.s2}&g2=${st.g2}&n2=${st.n2}&m=${st.m}&hl=${st.hl}` +
+    FLAGS.map(k => `&${k}=${st[k] ? 1 : 0}`).join('')); } catch (e) {}
+
+  $('dictbox').hidden = !st.dict;
+  const el = $('fig'), W = el.clientWidth, H = el.clientHeight; if (!W || !H) return;
+  const A = seq(1, st.g1, st.n1), B = seq(st.s2, st.g2, st.n2);
+  const ml = 56, mr = 18, gap = 34, mt = 44, mb = 34;
+  const pw = (W - ml - mr - gap) / 2, ih = H - mt - mb;
+  const x0 = [ml, ml + pw + gap];
+  const NX = [N, st.fit ? Math.max(st.n2, 2) : N];
+  const X = (i, k) => x0[i] + (k + 0.5) / NX[i] * pw, Y = v => mt + ih - v / p * ih;
+  const ys = p <= 30 ? 5 : p <= 120 ? 10 : p <= 300 ? 50 : 100;
+  const xs = N <= 30 ? 2 : N <= 120 ? 10 : N <= 300 ? 20 : 100;
+  const rad = p > 300 ? 2.5 : p > 120 ? 3.5 : 5, pinned = [];
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Two plots side by side on a shared y axis mod ${p}">`;
+  // row highlights, across both panels
+  const bh = Math.max(4, ih / p * 0.9), right = x0[1] + pw;
+  const rows = (vals, c) => [...new Set(vals)].map(v =>
+    `<rect x="${ml}" y="${fx(Y(v) - bh / 2)}" width="${fx(right - ml)}" height="${fx(bh)}" style="fill:${c};opacity:.22"/>`).join('');
+  if (st.strip) s += `<rect x="${fx(x0[0])}" y="${mt}" width="${fx(Math.min(st.m, N) / N * pw)}" height="${ih}" style="fill:var(--c1);opacity:.12"/>`;
+  if (st.r1) s += rows(A.slice(0, st.m), 'var(--c1)');
+  if (st.r2) s += rows(B.slice(0, st.m), 'var(--c2)');
+  for (let v = 0; v < p; v += ys) {
+    s += `<line x1="${ml}" y1="${fx(Y(v))}" x2="${fx(right)}" y2="${fx(Y(v))}" style="stroke:var(--line)"/>`;
+    s += `<text x="${ml - 7}" y="${fx(Y(v))}" text-anchor="end" dominant-baseline="central" font-size="14" style="fill:var(--dim)">${v}</text>`;
+  }
+  const titles = [`(x, ${st.g1}<tspan dy="-7" font-size="12">x</tspan><tspan dy="7"> mod ${p})</tspan>`,
+                  `(x, ${st.s2}&#183;${st.g2}<tspan dy="-7" font-size="12">x</tspan><tspan dy="7"> mod ${p})</tspan>`];
+  [[A, 'var(--c1)'], [B, 'var(--c2)']].forEach(([V, c], i) => {
+    // gap between panels stays clear of grid
+    const Ni = NX[i], unit = pw / Ni, minor = unit >= 4 ? 1 : unit >= 1.5 ? 5 : 10, labStep = [1, 2, 5, 10, 20, 50, 100].find(d => d * unit >= 26) || 100;
+    const major = Math.max(labStep, 5);
+    for (let k = 0; k < Ni; k += minor) {
+      const isMaj = k % major === 0;
+      s += `<line x1="${fx(X(i, k))}" y1="${mt}" x2="${fx(X(i, k))}" y2="${mt + ih}" style="stroke:${isMaj ? 'var(--box-rule)' : 'var(--line)'};stroke-width:${isMaj ? 1 : .6}"/>`;
+    }
+    for (let k = 0; k < Ni; k += labStep)
+      s += `<text x="${fx(X(i, k))}" y="${mt + ih + 18}" text-anchor="middle" font-size="14" style="fill:var(--dim)">${k}</text>`;
+    s += `<rect x="${fx(x0[i])}" y="${mt}" width="${fx(pw)}" height="${ih}" fill="none" style="stroke:var(--box-rule)"/>`;
+    s += `<text x="${fx(x0[i])}" y="${mt - 14}" font-size="20" style="fill:${c};font-family:var(--serif);font-weight:700">${titles[i]}</text>`;
+    V.forEach((v, k) => {
+      const last = k === V.length - 1;
+      if (last) s += `<circle cx="${fx(X(i, k))}" cy="${fx(Y(v))}" r="${rad * 2.6}" style="fill:var(--hi);opacity:.7"/>`;
+      s += `<circle cx="${fx(X(i, k))}" cy="${fx(Y(v))}" r="${rad}" style="fill:${c}"/>`;
+      s += `<circle class="hit" data-i="${i}" data-k="${k}" cx="${fx(X(i, k))}" cy="${fx(Y(v))}" r="${Math.max(rad * 2, 7)}" style="fill:transparent;cursor:pointer"><title>(${k}, ${v})</title></circle>`;
+      if (st.pins.has(i + ':' + k)) pinned.push([X(i, k), Y(v), `(${k}, ${v})`, c]);
+      if (last) s += `<text x="${fx(X(i, k) + rad * 2.6 + 3)}" y="${fx(Y(v) - rad * 2)}" font-size="16" style="fill:var(--ink)">${v}</text>`;
+    });
+  });
+  if (st.on1) {
+    const L = new Map(); seq(1, st.g1, N).forEach((v, k) => { if (!L.has(v)) L.set(v, k); });
+    const ls = L.get(st.s2 % p), lb = L.get(st.g2 % p);
+    if (ls === undefined || lb === undefined) $('msg').textContent = `start and base of 2 must be powers of ${st.g1} to draw 2 on plot 1`;
+    else {
+      $('msg').textContent = '';
+      const xk = B.map((v, k) => ((ls + k * lb) % N + N) % N), pts = B.map((v, k) => [X(0, xk[k]), Y(v)]);
+      s += `<defs><marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--c2)"/></marker>` +
+        `<clipPath id="clip0"><rect x="${fx(x0[0])}" y="0" width="${fx(pw)}" height="${H}"/></clipPath></defs>`;
+      const seg = (a, b, cutA, cutB, head) => {   // a to b, shortened at the ends that sit on a point
+        const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1, sh = rad + 3, ta = cutA ? sh : 0, tb = cutB ? sh : 0;
+        return `<line x1="${fx(a[0] + dx / d * ta)}" y1="${fx(a[1] + dy / d * ta)}" x2="${fx(b[0] - dx / d * tb)}" y2="${fx(b[1] - dy / d * tb)}" style="stroke:var(--c2);stroke-width:2;opacity:.85"${head ? ' marker-end="url(#ah2)"' : ''}/>`;
+      };
+      let wl = '';
+      for (let k = 1; k < pts.length; k++) {
+        const [a, b] = [pts[k - 1], pts[k]];
+        if (xk[k] >= xk[k - 1]) { s += seg(a, b, true, true, true); continue; }
+        // step forward by lb mod N: run off the right edge, come back in from the left
+        wl += seg(a, [X(0, xk[k] + N), b[1]], true, false, false);
+        wl += seg([X(0, xk[k - 1] - N), a[1]], b, false, true, true);
+      }
+      s += `<g clip-path="url(#clip0)">${wl}</g>`;
+      pts.forEach(([px, py]) => { s += `<circle cx="${fx(px)}" cy="${fx(py)}" r="${rad + 3}" style="fill:none;stroke:var(--c2);stroke-width:2.5"/>`; });
+    }
+  }
+  if (st.hl) {
+    const y = Y(st.hl);
+    s += `<line x1="${ml}" y1="${fx(y)}" x2="${fx(right)}" y2="${fx(y)}" style="stroke:var(--ink);stroke-width:1.6;stroke-dasharray:8 5"/>`;
+    s += `<text x="${fx(right - 4)}" y="${fx(y - 7)}" text-anchor="end" font-size="16" style="fill:var(--ink)">${st.hl}</text>`;
+    [A, B].forEach((V, i) => V.forEach((v, k) => { if (v === st.hl)
+      s += `<circle cx="${fx(X(i, k))}" cy="${fx(y)}" r="${rad + 5}" style="fill:none;stroke:var(--ink);stroke-width:2.5"/>`; }));
+  }
+  for (const [px, py, t, c] of pinned) {
+    const tw = t.length * 9.6 + 12, lx = px + 10 + tw > W ? px - 10 - tw : px + 10;
+    s += `<circle cx="${fx(px)}" cy="${fx(py)}" r="${rad + 4}" style="fill:none;stroke:var(--ink);stroke-width:2"/>`;
+    s += `<rect x="${fx(lx)}" y="${fx(py - 30)}" width="${fx(tw)}" height="24" rx="5" style="fill:var(--bg);stroke:${c};stroke-width:1.5"/>`;
+    s += `<text x="${fx(lx + tw / 2)}" y="${fx(py - 18)}" text-anchor="middle" dominant-baseline="central" font-size="16" style="fill:var(--ink)">${t}</text>`;
+  }
+  s += '</svg>';
+  el.innerHTML = s;
+  const db = $('dictbox'); db.hidden = !st.dict;
+  if (st.dict) {
+    const seen = new Set(), ent = [];
+    A.slice(0, st.m).forEach((v, k) => { if (!seen.has(v)) { seen.add(v); ent.push(`${v}: ${k}`); } });
+    db.innerHTML = '<span class="br">{</span>' + ent.join(', ') + '<span class="br">}</span>';
+  }
+}
+
+const num = (id, ok, err, then) => $(id).addEventListener('change', e => {
+  const v = Number(e.target.value.trim());
+  if (!Number.isInteger(v) || !ok(v)) { $('msg').textContent = err(); draw(); return; }
+  $('msg').textContent = ''; then(v); st.pins.clear(); draw();
+});
+num('p', v => isPrime(v) && v >= 3 && v <= PMAX, () => `p: a prime up to ${PMAX}`, v => { const old = st.p - 1; st.p = v;
+  if (st.n1 === old) st.n1 = v - 1; if (st.n2 === old) st.n2 = v - 1; st.g1 %= v; st.g2 %= v; st.s2 %= v; });
+num('g1', v => v >= 1 && v < st.p, () => `base: 1 to ${st.p - 1}`, v => st.g1 = v);
+num('g2', v => v >= 1 && v < st.p, () => `base: 1 to ${st.p - 1}`, v => st.g2 = v);
+num('s2', v => v >= 1 && v < st.p, () => `start: 1 to ${st.p - 1}`, v => st.s2 = v);
+$('n1').addEventListener('input', e => { st.n1 = +e.target.value; draw(); });
+$('n2').addEventListener('input', e => { st.n2 = +e.target.value; draw(); });
+for (const k of FLAGS) $(k).addEventListener('change', e => { st[k] = e.target.checked; draw(); });
+$('m').addEventListener('input', e => { st.m = +e.target.value; draw(); });
+$('hl').addEventListener('input', e => { st.hl = +e.target.value; draw(); });
+$('fig').addEventListener('click', e => {
+  const c = e.target.closest('.hit');
+  if (!c) { if (e.target.tagName === 'svg') { st.pins.clear(); draw(); } return; }
+  const key = c.dataset.i + ':' + c.dataset.k;
+  if (st.pins.has(key)) st.pins.delete(key); else st.pins.add(key);
+  draw();
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { st.pins.clear(); draw(); } });
+new ResizeObserver(draw).observe($('fig'));
+
+const q = k => { const m = new RegExp('[#&]' + k + '=(\\d+)').exec(location.hash); return m ? Number(m[1]) : undefined; };
+const p0 = q('p'); if (p0 && isPrime(p0) && p0 <= PMAX) { st.p = p0; st.n1 = st.n2 = p0 - 1; }
+for (const k of ['g1', 's2', 'g2']) { const v = q(k); if (v >= 1 && v < st.p) st[k] = v; }
+for (const k of ['n1', 'n2', 'm', 'hl']) { const v = q(k); if (v !== undefined) st[k] = v; }
+for (const k of FLAGS) { const v = q(k); if (v !== undefined) st[k] = v === 1; }
+draw();
+})();
+</script>
+</body>
+</html>
