@@ -3,10 +3,11 @@
 | File | What it is |
 |---|---|
 | [Unit 2 Test Questions.pdf](Unit%202%20Test%20Questions.pdf) | the questions |
+| [Unit 2 Test Figures.pdf](Unit%202%20Test%20Figures.pdf) | the figures handout (16 pages) |
 | [Unit 2 Test Solutions (Claude).ipynb](Unit%202%20Test%20Solutions%20(Claude).ipynb) | worked solutions, with code ([open in Colab](https://colab.research.google.com/github/EricESeverson/cryspy/blob/main/assessments/unit-2-test/Unit%202%20Test%20Solutions%20(Claude).ipynb)) |
 | [figures/](figures/) | the code behind the figures |
 
-The figures handout itself (16 pages of high-resolution year diagrams, 66 MB) is too big for the repository.
+The handout given in class printed the four year-diagram pages (Figures 1 to 4) as deep-zoom vector pages, 66 MB in all. Here those four pages are ordinary images, and each links to the interactive version on the course website, which zooms without limit: [year wall](https://eric-severson.netlify.app/cryptography/year-wall/) and [log stacks](https://eric-severson.netlify.app/cryptography/log-stacks/).
 
 The numbers behind every figure are in the library as `cryspy.unit2_test`:
 
