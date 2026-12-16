@@ -6,10 +6,12 @@ with factor_qs_fast and dlog_index_calculus_fast on several cores. Each one
 gets a time limit; whatever runs out of time goes to the back of the queue
 with twice the limit. Sieve relations are saved in relations/, so a stopped
 sieve (time limit, Ctrl-C, laptop asleep) picks up where it left off.
+Index calculus also saves its relation batches and completed factor-base tables.
 
     PYTHONPATH=<cryspy checkout> python3 run_bounty_fast.py \\
         [--cores 10] [--limit 1800] [--rounds 3] [--only factor|dlog] \\
-        [--max-digits 70] [--patch-dir <course Visualizations folder>]
+        [--min-digits 26] [--max-digits 70] [--patch-dir <course Visualizations folder>] \\
+        [--dlog-relations random|halves|sieve] [--dlog-sieve-size S] [--dlog-c 0.5]
 
 Writes results-fast.json here after every problem (one entry per attempt:
 status solved / stopped / failed, seconds, cores, B), and with --patch-dir
@@ -94,7 +96,10 @@ def attack_factor(c, limit, args, log):
 def attack_dlog(c, limit, args, log):
     p, g, h = int(c["p"]), c["g"], c.get("h", 67)
     D, _ = where(c)
-    name = f"powers-of-ten-walk-patch-dlog-d{D}-ic_fast.js"
+    mode = args.dlog_relations
+    suffix = "" if mode == "random" else f"-{mode}"
+    name = f"powers-of-ten-walk-patch-dlog-d{D}-ic_fast{suffix}.js"
+    checkpoint = RELATIONS / f"dlog-d{D}-{mode}-c{args.dlog_c}-s{args.dlog_sieve_size}.sqlite"
     started = time.strftime("%H:%M")
     fn = "dlog_index_calculus_fast"
 
@@ -102,15 +107,20 @@ def attack_dlog(c, limit, args, log):
         patch(args, name, {"d": D, "fn": fn, "status": status, "x": None if x is None else str(x),
                            "seconds": seconds, "g": g, "started": started, "note": note})
 
-    write("running", note=f"{args.cores} cores")
+    note = f"{mode}, {args.cores} cores"
+    write("running", note=note)
     t0 = time.time()
-    x = dlog_index_calculus_fast(g, h, p, cores=args.cores, time_limit=limit, log=log)
+    x = dlog_index_calculus_fast(
+        g, h, p, cores=args.cores, time_limit=limit, log=log, save=checkpoint,
+        relations=mode, c=args.dlog_c, sieve_size=args.dlog_sieve_size,
+    )
     secs = round(time.time() - t0, 1)
-    if x is None or pow(g, x, p) != h:
-        write("stopped", None, secs, f"{args.cores} cores, limit {limit} s")
-        return {"status": "stopped", "seconds": secs}
-    write("solved", x, secs, f"{args.cores} cores")
-    return {"status": "solved", "x": str(x), "seconds": secs}
+    result = {"seconds": secs, "relations": mode, "checkpoint": str(checkpoint.relative_to(HERE))}
+    if x is None or pow(g, x, p) != h % p:
+        write("stopped", None, secs, f"{note}, limit {limit} s")
+        return {**result, "status": "stopped"}
+    write("solved", x, secs, note)
+    return {**result, "status": "solved", "x": str(x)}
 
 
 def main():
@@ -119,13 +129,19 @@ def main():
     ap.add_argument("--limit", type=float, default=1800)
     ap.add_argument("--rounds", type=int, default=3)
     ap.add_argument("--only", choices=["factor", "dlog"])
+    ap.add_argument("--min-digits", type=int, default=1)
     ap.add_argument("--max-digits", type=int, default=1000)
     ap.add_argument("--patch-dir")
+    ap.add_argument("--dlog-relations", choices=("random", "halves", "sieve"), default="random")
+    ap.add_argument("--dlog-c", type=float, default=0.5)
+    ap.add_argument("--dlog-sieve-size", type=int)
     args = ap.parse_args()
+    if not 1 <= args.min_digits <= args.max_digits:
+        ap.error("Choose a positive digit range")
     RELATIONS.mkdir(exist_ok=True)
 
     todo = [c for c in json.loads(CHALLENGES.read_text())["challenges"]
-            if c["kind"] in ("factor", "discrete log") and c["digits"] <= args.max_digits
+            if c["kind"] in ("factor", "discrete log") and args.min_digits <= c["digits"] <= args.max_digits
             and not (args.only == "factor" and c["kind"] != "factor")
             and not (args.only == "dlog" and c["kind"] != "discrete log")]
     todo.sort(key=cost)

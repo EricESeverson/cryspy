@@ -1,1 +1,4 @@
 relations/
+trials/
+*.sqlite
+*.sqlite-journal
