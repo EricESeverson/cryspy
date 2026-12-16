@@ -1,17 +1,8 @@
 {
  "_about": "Open problems from the Powers of Ten Walk. For each d: the numbers from 10^d up to the next prime p, factored with cryspy, and g^x = 67 mod p with g the smallest generator; also, for d up to 100, p - 1 of the next prime. Only what cryspy tried and could not finish. Smallest first.",
  "site": "https://eric-severson.netlify.app/cryptography/powers-of-ten-walk/",
- "updated": "Dec 11 2026, after the overnight stubborn runs",
+ "updated": "Dec 15 2026, after the overnight elliptic curve method run (runs 6-10 folded in)",
  "challenges": [
-  {
-   "kind": "discrete log",
-   "p": "1000000000000000000000007",
-   "g": 5,
-   "h": 67,
-   "digits": 25,
-   "from": "next prime after 10^24",
-   "check": "give x with pow(g, x, p) == 67"
-  },
   {
    "kind": "discrete log",
    "p": "10000000000000000000000013",
@@ -254,13 +245,6 @@
    "check": "give x with pow(g, x, p) == 67"
   },
   {
-   "kind": "factor",
-   "n": "68728522336769759450171821305841924398625429553264604811",
-   "digits": 56,
-   "from": "10^59 + 5",
-   "check": "give a nontrivial factor of n"
-  },
-  {
    "kind": "discrete log",
    "p": "100000000000000000000000000000000000000000000000000000003",
    "g": 2,
@@ -281,13 +265,6 @@
    "n": "396620790861856978542815214373537460833696902391623368897",
    "digits": 57,
    "from": "10^61 + 61",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "609756097560975609756097560975609756097560975609756097561",
-   "digits": 57,
-   "from": "10^59 + 4",
    "check": "give a nontrivial factor of n"
   },
   {
@@ -313,23 +290,9 @@
   },
   {
    "kind": "factor",
-   "n": "29639527252492504309394351707898244083382012924983797134793",
-   "digits": 59,
-   "from": "10^73 + 78",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
    "n": "30487804878048780487804878048780487804878048780487804878049",
    "digits": 59,
    "from": "10^61 + 72",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "34811561336310859286921390347203296505610161353120908605241",
-   "digits": 59,
-   "from": "10^86 + 150",
    "check": "give a nontrivial factor of n"
   },
   {
@@ -364,13 +327,6 @@
   },
   {
    "kind": "factor",
-   "n": "1666666666666666666666666666666666666666666666666666666666669",
-   "digits": 61,
-   "from": "10^61 + 14",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
    "n": "1666666666666666666666666666666666666666666666666666666666681",
    "digits": 61,
    "from": "10^61 + 86",
@@ -394,93 +350,9 @@
   },
   {
    "kind": "factor",
-   "n": "15357973659983397560096764806949316806316816144869649487538057",
-   "digits": 62,
-   "from": "10^90 + 288",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "416666666666666666666666666666666666666666666666666666666666669",
-   "digits": 63,
-   "from": "10^64 + 56",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "880942456034242688246753658279886210573499770281135065450483477",
-   "digits": 63,
-   "from": "10^76 + 132",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "1703912962386335951433000915721980684602319485917222316136951457",
-   "digits": 64,
-   "from": "10^82 + 390",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "prove prime",
-   "p": "10000000000000000000000000000000000000000000000000000000000000057",
-   "digits": 65,
-   "from": "next prime after 10^64",
-   "check": "factor p - 1 = 10^64 + 56 (open above), then give a primality certificate"
-  },
-  {
-   "kind": "factor",
-   "n": "10525034394233645196417455112780690300378798092855347737348103493",
-   "digits": 65,
-   "from": "10^72 + 38",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "111129877243048220520616359193633609373280612430530213313132588767601",
-   "digits": 69,
-   "from": "10^77 + 20",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "370096517041367258399331942033937977925895239825555628454700172250469",
-   "digits": 69,
-   "from": "10^78 + 92",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "prove prime",
-   "p": "1000000000000000000000000000000000000000000000000000000000000000000000039",
-   "digits": 73,
-   "from": "next prime after 10^72",
-   "check": "factor p - 1 = 10^72 + 38 (open above), then give a primality certificate"
-  },
-  {
-   "kind": "prove prime",
-   "p": "10000000000000000000000000000000000000000000000000000000000000000000000079",
-   "digits": 74,
-   "from": "next prime after 10^73",
-   "check": "factor p - 1 = 10^73 + 78 (open above), then give a primality certificate"
-  },
-  {
-   "kind": "factor",
-   "n": "37109447189471485768749659520822036599118071721873896457814203091691951807",
-   "digits": 74,
-   "from": "10^81 + 12",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
    "n": "114403065970449620725849130870920798124469899408337114459826768368867962339",
    "digits": 75,
    "from": "10^87 + 372",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "462551805802249851983422143280047365304914150384843102427471876850207223209",
-   "digits": 75,
-   "from": "10^80 + 128",
    "check": "give a nontrivial factor of n"
   },
   {
@@ -491,27 +363,6 @@
    "check": "give a nontrivial factor of n"
   },
   {
-   "kind": "prove prime",
-   "p": "10000000000000000000000000000000000000000000000000000000000000000000000000133",
-   "digits": 77,
-   "from": "next prime after 10^76",
-   "check": "factor p - 1 = 10^76 + 132 (open above), then give a primality certificate"
-  },
-  {
-   "kind": "prove prime",
-   "p": "100000000000000000000000000000000000000000000000000000000000000000000000000021",
-   "digits": 78,
-   "from": "next prime after 10^77",
-   "check": "factor p - 1 = 10^77 + 20 (open above), then give a primality certificate"
-  },
-  {
-   "kind": "prove prime",
-   "p": "1000000000000000000000000000000000000000000000000000000000000000000000000000093",
-   "digits": 79,
-   "from": "next prime after 10^78",
-   "check": "factor p - 1 = 10^78 + 92 (open above), then give a primality certificate"
-  },
-  {
    "kind": "factor",
    "n": "1716547400064306709698193923358642623214141708377344395096395350951899633128559",
    "digits": 79,
@@ -520,87 +371,10 @@
   },
   {
    "kind": "factor",
-   "n": "45972672814045183147391827665176687474070910622194713911253288373271604798977401",
-   "digits": 80,
-   "from": "10^96 + 126",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
    "n": "98233305365336288379135750389880449943576980684173712674863269739475742856460891",
    "digits": 80,
    "from": "10^98 + 48",
    "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "prove prime",
-   "p": "100000000000000000000000000000000000000000000000000000000000000000000000000000129",
-   "digits": 81,
-   "from": "next prime after 10^80",
-   "check": "factor p - 1 = 10^80 + 128 (open above), then give a primality certificate"
-  },
-  {
-   "kind": "factor",
-   "n": "115151654729278459731466341171322631906220492388475622394693811750074848575574031",
-   "digits": 81,
-   "from": "10^85 + 102",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "factor",
-   "n": "191570881226053639846743295019157088122605363984674329501915708812260536398467433",
-   "digits": 81,
-   "from": "10^83 + 26",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "prove prime",
-   "p": "1000000000000000000000000000000000000000000000000000000000000000000000000000000013",
-   "digits": 82,
-   "from": "next prime after 10^81",
-   "check": "factor p - 1 = 10^81 + 12 (open above), then give a primality certificate"
-  },
-  {
-   "kind": "prove prime",
-   "p": "10000000000000000000000000000000000000000000000000000000000000000000000000000000391",
-   "digits": 83,
-   "from": "next prime after 10^82",
-   "check": "factor p - 1 = 10^82 + 390 (open above), then give a primality certificate"
-  },
-  {
-   "kind": "prove prime",
-   "p": "100000000000000000000000000000000000000000000000000000000000000000000000000000000027",
-   "digits": 84,
-   "from": "next prime after 10^83",
-   "check": "factor p - 1 = 10^83 + 26 (open above), then give a primality certificate"
-  },
-  {
-   "kind": "factor",
-   "n": "118093033691942512311198762385006908442470978636970205127599522904143884552250262757",
-   "digits": 84,
-   "from": "10^89 + 30",
-   "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "prove prime",
-   "p": "1000000000000000000000000000000000000000000000000000000000000000000000000000000000261",
-   "digits": 85,
-   "from": "next prime after 10^84",
-   "check": "factor p - 1 = 10^84 + 260 (open above), then give a primality certificate"
-  },
-  {
-   "kind": "prove prime",
-   "p": "10000000000000000000000000000000000000000000000000000000000000000000000000000000000103",
-   "digits": 86,
-   "from": "next prime after 10^85",
-   "check": "factor p - 1 = 10^85 + 102 (open above), then give a primality certificate"
-  },
-  {
-   "kind": "prove prime",
-   "p": "100000000000000000000000000000000000000000000000000000000000000000000000000000000000151",
-   "digits": 87,
-   "from": "next prime after 10^86",
-   "check": "factor p - 1 = 10^86 + 150 (open above), then give a primality certificate"
   },
   {
    "kind": "prove prime",
@@ -615,20 +389,6 @@
    "digits": 89,
    "from": "10^99 + 288",
    "check": "give a nontrivial factor of n"
-  },
-  {
-   "kind": "prove prime",
-   "p": "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000031",
-   "digits": 90,
-   "from": "next prime after 10^89",
-   "check": "factor p - 1 = 10^89 + 30 (open above), then give a primality certificate"
-  },
-  {
-   "kind": "prove prime",
-   "p": "1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000289",
-   "digits": 91,
-   "from": "next prime after 10^90",
-   "check": "factor p - 1 = 10^90 + 288 (open above), then give a primality certificate"
   },
   {
    "kind": "prove prime",
@@ -664,13 +424,6 @@
    "digits": 96,
    "from": "next prime after 10^95",
    "check": "factor p - 1 = 10^95 + 150 (open above), then give a primality certificate"
-  },
-  {
-   "kind": "prove prime",
-   "p": "1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000127",
-   "digits": 97,
-   "from": "next prime after 10^96",
-   "check": "factor p - 1 = 10^96 + 126 (open above), then give a primality certificate"
   },
   {
    "kind": "prove prime",

@@ -10,8 +10,8 @@ For each d, walk from 10^d up to the next prime p:
 
 Whatever cryspy could not finish is still open. The open problems are in
 [`challenges.json`](challenges.json), smallest first: only what cryspy really
-tried and could not finish, after every run below (as of Dec 11: 37 factor,
-30 discrete log, 23 prove prime).
+tried and could not finish, after every run below (as of Dec 15, rebuilt
+through run 10: 19 factor, 29 discrete log, 7 prove prime).
 
 ## The open problems
 
@@ -75,9 +75,19 @@ reflected until the file is rebuilt with `scripts/build_challenges.py`.
    probable primes, not certified.
    [`results-snfs-overnight.jsonl`](results-snfs-overnight.jsonl),
    [`results-p-minus-1.jsonl`](results-p-minus-1.jsonl).
+10. **Elliptic curve method, overnight** (Dec 14-15, two cores, about 8.7
+    hours): our own stage-one Montgomery ECM on the composite cofactors run 8
+    left open, the large-d walk numbers from d = 52 to 100, with the bound B1
+    escalated 40000, 80000, 160000, 320000. It split 1891 distinct cofactors;
+    1151 walk positions came out fully factored and 907 kept a smaller
+    composite (`rest`), still open. In `challenges.json` this closed four
+    tracked problems, among them the p - 1 of the next prime after 10^96,
+    which the SNFS run (run 9) had starved on. Factors are Miller-Rabin
+    probable primes, not certified. Results:
+    [`results-ecm.json`](results-ecm.json).
 
-`challenges.json` has not been rebuilt since run 5, so it still lists some
-problems that runs 6-9 solved.
+`challenges.json` was rebuilt on Dec 15 with runs 6-10 folded in, so it
+reflects every run above.
 
 The walk results files (runs 1, 2 and 5) have one entry per d with a row per number (`k` for
 10^d + k): `factors` as `[prime, exponent]` pairs, `unresolved` for parts not
