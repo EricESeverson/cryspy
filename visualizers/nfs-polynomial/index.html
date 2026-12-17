@@ -1,0 +1,978 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NFS Polynomial v3</title>
+<script>try{if(localStorage.getItem('handout-motif')==='hd')document.documentElement.dataset.motif='hd';}catch(e){}</script>
+<style>
+:root {
+  --bg: #FFFFFF; --panel: #F3F3F8; --box: #EDEDF5; --box-line: #C7C6DC; --box-rule: #B9B8D3;
+  --line: #DCDBEA; --ink: #1C1B2E; --dim: #55546E; --faint: #8E8DA6; --accent: #3B397B;
+  --tint: #E3E3F0; --err: #A3322A; --errbg: #FBE3E0; --hi: #F2C14E;
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100;
+  --serif: "Computer Modern Serif", "CMU Serif", "Latin Modern Roman", Georgia, serif;
+  --mono: "Computer Modern Typewriter", "CMU Typewriter Text", "Latin Modern Mono", ui-monospace, Menlo, monospace;
+  --ts: 1.15;
+}
+:root[data-motif="hd"] {
+  --bg: #17171F; --panel: #121219; --box: #212030; --box-line: #3A3956; --box-rule: #44436A;
+  --line: #33324A; --ink: #E9E8F3; --dim: #A7A6C0; --faint: #75748F; --accent: #A6A3EE;
+  --tint: #2C2B45; --err: #FF8F80; --errbg: #4A2320; --hi: #8A6A12;
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--panel); color: var(--ink); font: calc(17px * var(--ts))/1.45 var(--serif); }
+
+#bar { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center;
+  padding: 8px 14px; background: var(--box); border-bottom: 1px solid var(--box-rule); }
+#bar .title { font-size: 1.3em; font-weight: 700; white-space: nowrap; }
+#bar .ver { font-size: .7em; font-weight: 400; color: var(--faint); margin-left: 4px; }
+.grp { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+.sep { width: 1px; align-self: stretch; background: var(--box-rule); }
+button, select { font: .9em var(--serif); padding: 3px 10px; border-radius: 5px; cursor: pointer;
+  border: 1px solid var(--box-line); background: var(--bg); color: var(--ink); white-space: nowrap; }
+button:hover { background: var(--tint); color: var(--accent); }
+button.on { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+input[type=text] { font: 1.05em var(--mono); width: 9ch; padding: 2px 6px; border: 1px solid var(--box-line);
+  border-radius: 4px; background: var(--bg); color: var(--ink); text-align: center; }
+#mIn { width: 6ch; }
+input[type=text]:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+input[type=range] { accent-color: var(--accent); width: 140px; }
+.var { font-style: italic; font-size: 1.1em; }
+.right { margin-left: auto; position: relative; }
+.pop { position: absolute; right: 0; top: calc(100% + 6px); background: var(--bg); border: 1px solid var(--box-line);
+  border-radius: 6px; padding: 10px 14px; box-shadow: 0 4px 16px rgba(0,0,0,.15); display: grid;
+  grid-template-columns: auto auto; gap: 8px 12px; align-items: center; font-size: .9em; white-space: nowrap; }
+.pop[hidden] { display: none; }
+
+main { padding: 12px 14px 30px; max-width: 1700px; margin: 0 auto; }
+.win { background: var(--bg); border: 1px solid var(--box-line); border-left: 4px solid var(--box-rule); border-radius: 6px; min-width: 0; }
+.win > h2 { margin: 0; padding: 5px 12px; background: var(--box); border-bottom: 1px solid var(--box-rule);
+  font-size: 1.05em; font-weight: 700; border-radius: 0 6px 0 0; }
+.sub { font-weight: 400; color: var(--dim); }
+
+#digits { display: flex; flex-wrap: wrap; gap: 10px 36px; padding: 10px 14px; margin-bottom: 12px; align-items: flex-start; }
+#steps { max-height: 11.5em; overflow: auto; font: .95em var(--mono); border-right: 1px solid var(--line); padding-right: 18px; }
+#steps table { border-collapse: collapse; }
+#steps td { padding: 0 4px; text-align: right; white-space: nowrap; }
+#steps td.op { color: var(--faint); padding: 0 2px; }
+#steps td.c { color: var(--s2); font-weight: 700; }
+#steps td.lab { color: var(--faint); text-align: left; padding-left: 12px; font-family: var(--serif); }
+#steps td.m { color: var(--dim); }
+#poly { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+#poly .big { font-size: 1.35em; }
+#poly .row { overflow-wrap: anywhere; }
+#poly i { font-style: italic; }
+.cf { color: var(--s2); font-weight: 700; }
+.ok { color: var(--s3); font-weight: 700; }
+.triv { color: var(--faint); }
+.tag { display: inline-block; font-size: .8em; padding: 0 7px; border-radius: 4px; margin-left: 8px; vertical-align: 2px; }
+.tag.split { background: var(--s3); color: #fff; }
+.tag.no { background: var(--tint); color: var(--dim); }
+
+#panes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 1000px) { #panes { grid-template-columns: 1fr; } }
+.pane { position: relative; height: min(620px, 70vh); overflow: hidden; }
+.pane canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.key { padding: 6px 12px 8px; border-top: 1px solid var(--line); font-size: .92em; line-height: 1.5; }
+.key .roots { font: .85em var(--mono); color: var(--dim); overflow-wrap: anywhere; }
+.key .num { font-family: var(--mono); }
+.rt { color: var(--s2); font-weight: 700; }
+#tip, #tip2 { position: absolute; pointer-events: none; background: var(--ink); color: var(--bg); font: .8em var(--mono);
+  padding: 2px 7px; border-radius: 4px; white-space: nowrap; display: none; z-index: 3; }
+#dump { display: none; }
+[hidden] { display: none !important; }
+.ctl { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 5px 12px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.quiet:not(.on) { color: var(--faint); border-style: dashed; }
+button:disabled { opacity: .4; cursor: default; }
+.sl { display: inline-flex; align-items: center; gap: 4px; font-size: .9em; }
+.sl input[type=range] { width: 80px; }
+.sl .kv { font-family: var(--mono); min-width: 1ch; color: var(--dim); }
+.key .roots .al { color: var(--ink); font-weight: 700; text-decoration: underline; }
+.key .roots [data-r] { cursor: pointer; }
+#tip2 sup, #tip2 sub { font-size: .75em; }
+#tip2 { line-height: 1.35; padding: 4px 8px; }
+.key .pinned { font-size: .95em; border-top: 1px dashed var(--line); margin-top: 4px; padding-top: 4px; }
+</style>
+</head>
+<body>
+<div id="bar">
+  <span class="title">NFS Polynomial<span class="ver">v3</span></span>
+  <div class="grp">
+    <span class="var">N</span>
+    <button id="nPrev" type="button" title="N &minus; 1">&#9664;</button>
+    <input type="text" id="nIn" value="10001" inputmode="numeric" autocomplete="off">
+    <button id="nNext" type="button" title="N + 1">&#9654;</button>
+  </div>
+  <div class="sep"></div>
+  <div class="grp">
+    <span class="var">m</span>
+    <button id="mPrev" type="button" title="m &minus; 1">&#9664;</button>
+    <input type="text" id="mIn" value="21" inputmode="numeric" autocomplete="off">
+    <button id="mNext" type="button" title="m + 1">&#9654;</button>
+  </div>
+  <div class="sep"></div>
+  <div class="grp"><select id="preset" title="presets"></select></div>
+  <div class="grp right">
+    <button id="viewBtn" type="button">View</button>
+    <div class="pop" id="viewPop" hidden>
+      <span>text size</span><input type="range" id="tsIn" min="0.9" max="1.6" step="0.05" value="1.15">
+      <span>dot size</span><input type="range" id="dsIn" min="0.5" max="2.5" step="0.1" value="1">
+      <span>modulus lines</span><span><input type="checkbox" id="modLines" checked> <span class="sub">|f| &times;2</span></span>
+      <span>phase lines</span><span><input type="checkbox" id="phLines" checked> <span class="sub">12 sectors</span></span>
+      <span>root labels</span><input type="checkbox" id="rootLabs" checked>
+    </div>
+  </div>
+</div>
+<main>
+  <section class="win" id="digits">
+    <div id="steps"></div>
+    <div id="poly"></div>
+  </section>
+  <div id="panes">
+    <section class="win">
+      <h2 id="modTitle"></h2>
+      <div class="pane" id="modPane"><canvas id="modCv"></canvas><div id="tip"></div></div>
+      <div class="key" id="modKey"></div>
+    </section>
+    <section class="win">
+      <h2 id="cxTitle"></h2>
+      <div class="ctl" id="cxCtl">
+        <button id="phBtn" type="button" class="quiet on">phase</button>
+        <button id="powBtn" type="button" class="quiet on">powers</button>
+        <button id="latBtn" type="button" class="quiet">lattice</button>
+        <select id="basisSel" hidden><option value="pow">powers of &alpha;</option><option value="roots">all roots</option></select>
+        <button id="liftBtn" type="button" class="quiet" title="(Re g(&alpha;), Im g(&alpha;), g(&beta;))">3D lift</button>
+        <button id="resetBtn" type="button">Reset</button><span class="sub" id="panHint" hidden style="font-size:.8em">shift-drag: pan</span>
+        <div class="grp" id="sliders" hidden></div>
+      </div>
+      <div class="pane" id="cxPane"><canvas id="cxCv"></canvas><div id="tip2"></div></div>
+      <div class="key" id="cxKey"></div>
+    </section>
+  </div>
+</main>
+<pre id="dump"></pre>
+<script>
+(function () {
+'use strict';
+const $ = id => document.getElementById(id);
+const NMAX = 10000000, FULL_D = 14, ROOT_CAP = 200000;
+const PRESETS = [
+  [65, 8], [10001, 100], [10001, 21], [1001, 10], [32769, 8], [4097, 8], [65537, 16], [5017591, 17]
+];
+const st = { N: 10001, m: 21, ds: 1, modLines: true, phLines: true, rootLabs: true, mv: null, cv: null, D: null };
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const fx = v => Math.round(v * 100) / 100;
+const MINUS = '−';
+
+// ---------------- integer arithmetic ----------------
+function baseDigits(N, m) {   // steps [q, q', r] with q = q' m + r; digits c[0..d] low to high
+  const steps = [], c = []; let q = N;
+  while (q > 0) { const q2 = Math.floor(q / m), r = q - q2 * m; steps.push([q, q2, r]); c.push(r); q = q2; }
+  return { steps, c };
+}
+function evalModN(c, x, N) { let a = 0; for (let i = c.length - 1; i >= 0; i--) a = (a * x + c[i]) % N; return a; }
+function factorInt(n) {   // [[p, e], ...]
+  const out = []; for (let p = 2; p * p <= n; p += (p === 2 ? 1 : 2)) { let e = 0; while (n % p === 0) { n /= p; e++; } if (e) out.push([p, e]); }
+  if (n > 1) out.push([n, 1]); return out;
+}
+function rootsMod(c, n, cap) { const r = []; let count = 0; for (let x = 0; x < n; x++) if (evalModN(c, x, n) === 0) { count++; if (r.length < cap) r.push(x); } return { roots: r, count }; }
+const B = v => BigInt(v);
+function evalBig(c, x) { let a = 0n; const X = B(x); for (let i = c.length - 1; i >= 0; i--) a = a * X + B(c[i]); return a; }
+function divExact(a, b) {   // BigInt coefficient arrays low to high; quotient or null
+  a = a.slice(); const db = b.length - 1, q = new Array(a.length - db).fill(0n);
+  for (let i = a.length - 1 - db; i >= 0; i--) {
+    const num = a[i + db]; if (num % b[db] !== 0n) return null;
+    const t = num / b[db]; q[i] = t; for (let j = 0; j <= db; j++) a[i + j] -= t * b[j];
+  }
+  return a.every(v => v === 0n) ? q : null;
+}
+const bgcd = (a, b) => { a = a < 0n ? -a : a; b = b < 0n ? -b : b; while (b) [a, b] = [b, a % b]; return a; };
+
+// ---------------- complex roots (Aberth, then Newton polish) ----------------
+function cRoots(c) {   // c real, low to high, c[d] != 0, c[0] != 0
+  const d = c.length - 1; if (d < 1) return [];
+  const a = c.map(v => v / c[d]);
+  const ev = (zr, zi) => { let pr = 0, pi = 0, dr = 0, di = 0;
+    for (let i = d; i >= 0; i--) { const ndr = dr * zr - di * zi + pr, ndi = dr * zi + di * zr + pi; dr = ndr; di = ndi;
+      const npr = pr * zr - pi * zi + a[i], npi = pr * zi + pi * zr; pr = npr; pi = npi; }
+    return [pr, pi, dr, di]; };
+  let R = 0; for (let i = 0; i < d; i++) R = Math.max(R, Math.pow(Math.abs(a[i]), 1 / (d - i)));
+  const rad = Math.max(R, 1e-3);
+  const z = []; for (let k = 0; k < d; k++) { const t = 2 * Math.PI * k / d + 0.4; z.push([rad * Math.cos(t), rad * Math.sin(t)]); }
+  for (let it = 0; it < 800; it++) {
+    let worst = 0;
+    for (let k = 0; k < d; k++) {
+      const [zr, zi] = z[k], [pr, pi, dr, di] = ev(zr, zi);
+      const dd = dr * dr + di * di; if (dd === 0) continue;
+      const rr = (pr * dr + pi * di) / dd, ri = (pi * dr - pr * di) / dd;   // p / p'
+      let sr = 0, si = 0;
+      for (let j = 0; j < d; j++) if (j !== k) { const xr = zr - z[j][0], xi = zi - z[j][1], m2 = xr * xr + xi * xi; if (m2) { sr += xr / m2; si -= xi / m2; } }
+      const qr = 1 - (rr * sr - ri * si), qi = -(rr * si + ri * sr), q2 = qr * qr + qi * qi;
+      const wr = (rr * qr + ri * qi) / q2, wi = (ri * qr - rr * qi) / q2;
+      z[k] = [zr - wr, zi - wi];
+      worst = Math.max(worst, Math.hypot(wr, wi) / (1 + Math.hypot(zr, zi)));
+    }
+    if (worst < 1e-15) break;
+  }
+  for (const zk of z) for (let it = 0; it < 3; it++) { const [pr, pi, dr, di] = ev(zk[0], zk[1]), dd = dr * dr + di * di; if (!dd) break;
+    zk[0] -= (pr * dr + pi * di) / dd; zk[1] -= (pi * dr - pr * di) / dd; }
+  return z.map(([re, im]) => ({ re, im: Math.abs(im) < 1e-12 * (1 + Math.abs(re)) ? 0 : im }));
+}
+
+// ---------------- factoring f over Z ----------------
+// numeric roots grouped into subsets; each subset's product, times a divisor of the leading coefficient,
+// rounded to integers and checked by exact division
+function* combos(n, k, start = 0, pre = []) { if (pre.length === k) { yield pre; return; } for (let i = start; i <= n - (k - pre.length); i++) yield* combos(n, k, i + 1, [...pre, i]); }
+function monicFrom(rs) { let p = [[1, 0]]; for (const r of rs) { const q = new Array(p.length + 1).fill(0).map(() => [0, 0]);
+  for (let i = 0; i < p.length; i++) { q[i + 1][0] += p[i][0]; q[i + 1][1] += p[i][1]; q[i][0] -= p[i][0] * r.re - p[i][1] * r.im; q[i][1] -= p[i][0] * r.im + p[i][1] * r.re; } p = q; } return p; }
+function divisorsOf(n) { n = Math.abs(n); const out = []; for (let k = 1; k * k <= n; k++) if (n % k === 0) { out.push(k); if (k * k !== n) out.push(n / k); } return out.sort((a, b) => a - b); }
+function factorZ(c) {
+  let f = c.map(B);
+  let cont = 0n; for (const v of f) cont = bgcd(cont, v);
+  f = f.map(v => v / cont);
+  const factors = [];   // BigInt arrays low to high, each irreducible or (when incomplete) unfactored
+  let k0 = 0; while (f[0] === 0n) { f = f.slice(1); k0++; }
+  for (let i = 0; i < k0; i++) factors.push([0n, 1n]);
+  let roots = f.length > 1 ? cRoots(f.map(Number)) : [];
+  let complete = true;
+  for (;;) {
+    const d = f.length - 1;
+    if (d <= 1) { if (d === 1) factors.push(f); break; }
+    const kmax = d <= FULL_D ? Math.floor(d / 2) : Math.min(2, Math.floor(d / 2));
+    if (d > FULL_D) complete = false;
+    const lcDivs = divisorsOf(Number(f[d]));
+    let found = null;
+    outer: for (let k = 1; k <= kmax; k++) {
+      for (const idx of combos(roots.length, k)) {
+        const p = monicFrom(idx.map(i => roots[i]));
+        if (p.some(([re, im]) => Math.abs(im) > 1e-4 * (1 + Math.abs(re)))) continue;
+        for (const a of lcDivs) {
+          const g = p.map(([re]) => Math.round(a * re));
+          if (p.some(([re], i) => Math.abs(a * re - g[i]) > 1e-3 * (1 + Math.abs(g[i])))) continue;
+          const gB = g.map(B), q = divExact(f, gB);
+          if (q) { found = { gB, q, idx }; break outer; }
+        }
+      }
+    }
+    if (!found) { factors.push(f); break; }
+    factors.push(found.gB); f = found.q;
+    const drop = new Set(found.idx); roots = roots.filter((_, i) => !drop.has(i));
+    if (roots.length !== f.length - 1) roots = cRoots(f.map(Number));
+  }
+  // normalise: positive leading coefficient
+  const fs = factors.map(g => g[g.length - 1] < 0n ? g.map(v => -v) : g);
+  let sign = 1n; factors.forEach(g => { if (g[g.length - 1] < 0n) sign = -sign; });
+  cont *= sign;
+  // check: content times the product is f
+  let prod = [cont]; for (const g of fs) { const q = new Array(prod.length + g.length - 1).fill(0n); prod.forEach((u, i) => g.forEach((v, j) => q[i + j] += u * v)); prod = q; }
+  const ok = prod.length === c.length && prod.every((v, i) => v === B(c[i]));
+  return { cont, factors: fs, complete, ok };
+}
+
+// ---------------- formatting ----------------
+const xv = '<i>x</i>';
+function polyHTML(c, v = xv) {   // c low to high (Number or BigInt)
+  let s = '', first = true;
+  for (let i = c.length - 1; i >= 0; i--) {
+    let a = c[i]; if (a == 0) continue;
+    const neg = a < 0; if (neg) a = -a;
+    const one = a == 1 && i > 0;
+    s += first ? (neg ? MINUS : '') : (neg ? ' ' + MINUS + ' ' : ' + ');
+    s += (one ? '' : String(a)) + (i === 0 ? '' : i === 1 ? v : `${v}<sup>${i}</sup>`);
+    first = false;
+  }
+  return first ? '0' : s;
+}
+const terms = c => c.filter(v => v != 0).length;
+function factorHTML(F) {
+  const groups = [];
+  for (const g of F.factors) { const key = g.join(','); const e = groups.find(h => h.key === key); if (e) e.n++; else groups.push({ key, g, n: 1 }); }
+  let s = F.cont === 1n ? '' : F.cont === -1n ? MINUS : String(F.cont);
+  for (const { g, n } of groups) {
+    const body = polyHTML(g), paren = terms(g) > 1 && (groups.length > 1 || n > 1 || F.cont !== 1n);
+    s += (paren ? `(${body})` : body) + (n > 1 ? `<sup>${n}</sup>` : '');
+  }
+  return s;
+}
+const numFmt = v => String(v);
+
+// ---------------- the state for one (N, m) ----------------
+function compute(N, m) {
+  const { steps, c } = baseDigits(N, m);
+  const F = factorZ(c);
+  const vals = F.factors.map(g => evalBig(g, m));
+  const fm = evalBig(c, m);
+  const R = rootsMod(c, N, ROOT_CAP);
+  const NF = factorInt(N);
+  const local = NF.map(([p, e]) => { const q = Math.pow(p, e); return { p, e, q, count: rootsMod(c, q, 0).count, countP: e > 1 ? rootsMod(c, p, 0).count : null }; });
+  const zs = (() => { let cc = c.slice(); let k = 0; while (cc.length > 1 && cc[0] === 0) { cc = cc.slice(1); k++; } const r = cc.length > 1 ? cRoots(cc) : []; for (let i = 0; i < k; i++) r.push({ re: 0, im: 0 }); return r.sort((p, q) => p.re - q.re || q.im - p.im); })();
+  return { N, m, steps, c, d: c.length - 1, F, vals, fm, roots: R.roots, count: R.count, NF, local, zs };
+}
+
+// ---------------- top strip: base m digits and f ----------------
+function drawDigits() {
+  const D = st.D, sub = i => `<sub>${i}</sub>`;
+  let t = '<table>';
+  D.steps.forEach(([q, q2, r], i) => {
+    t += `<tr><td>${q}</td><td class="op">=</td><td>${q2}</td><td class="op">&middot;</td><td class="m">${D.m}</td><td class="op">+</td><td class="c">${r}</td><td class="lab"><i>c</i>${sub(i)}</td></tr>`;
+  });
+  $('steps').innerHTML = t + '</table>';
+  const cHTML = (() => {   // the polynomial with its coefficients in the digit colour
+    let s = '', first = true;
+    for (let i = D.d; i >= 0; i--) { const a = D.c[i]; if (!a) continue;
+      s += (first ? '' : ' + ') + (a === 1 && i > 0 ? '' : `<span class="cf">${a}</span>`) + (i === 0 ? '' : i === 1 ? xv : `${xv}<sup>${i}</sup>`); first = false; }
+    return s;
+  })();
+  let h = `<div class="row big"><i>f</i>(${xv}) = ${cHTML}</div>`;
+  h += `<div class="row"><i>f</i>(${D.m}) = ${D.fm} = <i>N</i> ${D.fm === B(D.N) ? '<span class="ok">&#10003;</span>' : '<span style="color:var(--err)">&#10007;</span>'} <span class="sub">&nbsp; <i>d</i> = ${D.d}</span></div>`;
+  const F = D.F, nontriv = F.factors.length + (F.cont !== 1n ? 1 : 0);
+  if (!F.ok) h += `<div class="row" style="color:var(--err)">factor check failed</div>`;
+  if (nontriv <= 1) {
+    h += `<div class="row"><i>f</i> ${F.complete ? 'irreducible over &#8484;' : `: no factor of degree &le; 2 (<i>d</i> &gt; ${FULL_D})`}</div>`;
+  } else {
+    h += `<div class="row big"><i>f</i>(${xv}) = ${factorHTML(F)}</div>`;
+    if (!F.complete) h += `<div class="row sub">last factor not searched (<i>d</i> &gt; ${FULL_D})</div>`;
+    const parts = [];
+    if (F.cont !== 1n) parts.push({ v: F.cont, g: null });
+    F.factors.forEach((g, i) => parts.push({ v: D.vals[i], g }));
+    const big = parts.filter(p => p.v !== 1n && p.v !== -1n).length;
+    const ps = parts.map(p => { const triv = p.v === 1n || p.v === -1n; return `<span class="${triv ? 'triv' : 'num'}">${p.v}</span>`; }).join(' &middot; ');
+    h += `<div class="row big"><i>N</i> = ${ps}${big >= 2 ? '<span class="tag split">splits N</span>' : '<span class="tag no">trivial</span>'}</div>`;
+  }
+  $('poly').innerHTML = h;
+}
+
+// ---------------- left: f(x) mod N ----------------
+const css = k => getComputedStyle(document.documentElement).getPropertyValue(k).trim();
+const hexRGB = h => { h = h.replace('#', ''); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); };
+function niceStep(range, n = 6) { const raw = range / n, p = 10 ** Math.floor(Math.log10(Math.max(raw, 1e-12))); for (const k of [1, 2, 5, 10]) if (k * p >= raw) return k * p; return 10 * p; }
+function fullModView(N) { const M = N - 1 || 1, p = Math.max(0.6, M * 0.035); return { x0: -p, x1: M + p, y0: -p, y1: M + p }; }
+const MV = { ml: 0, mr: 16, mt: 30, mb: 34, iw: 0, ih: 0, W: 0, H: 0, cache: null };
+function fsz(px) { return px * parseFloat(css('--ts') || 1.15) / 1.15; }
+function sizeCanvas(cv) {
+  const r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = Math.max(50, Math.round(r.width)), h = Math.max(50, Math.round(r.height));
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  return { w, h, dpr };
+}
+function drawMod() {
+  const D = st.D, cv = $('modCv'), { w, h, dpr } = sizeCanvas(cv), ctx = cv.getContext('2d');
+  const N = D.N, v = st.mv, tsz = fsz(12.5);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.font = `${tsz}px ${css('--mono')}`;
+  const ml = Math.max(40, ctx.measureText(String(N)).width + 14), mr = MV.mr, mt = fsz(30), mb = fsz(34);
+  const iw = w - ml - mr, ih = h - mt - mb;
+  Object.assign(MV, { ml, mt, mb, iw, ih, W: w, H: h });
+  const X = x => ml + (x - v.x0) / (v.x1 - v.x0) * iw, Y = y => mt + ih - (y - v.y0) / (v.y1 - v.y0) * ih;
+  ctx.fillStyle = css('--bg'); ctx.fillRect(0, 0, w, h);
+  // grid
+  const sx = Math.max(1, niceStep(v.x1 - v.x0)), sy = Math.max(1, niceStep(v.y1 - v.y0));
+  ctx.strokeStyle = css('--line'); ctx.lineWidth = 1; ctx.fillStyle = css('--dim');
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  for (let x = Math.ceil(v.x0 / sx) * sx; x <= v.x1; x += sx) { const px = Math.round(X(x)) + .5; ctx.beginPath(); ctx.moveTo(px, mt); ctx.lineTo(px, mt + ih); ctx.stroke(); ctx.fillText(String(x), px, mt + ih + 5); }
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  for (let y = Math.ceil(v.y0 / sy) * sy; y <= v.y1; y += sy) { const py = Math.round(Y(y)) + .5; ctx.beginPath(); ctx.moveTo(ml, py); ctx.lineTo(ml + iw, py); ctx.stroke(); ctx.fillText(String(y), ml - 6, py); }
+  ctx.save(); ctx.beginPath(); ctx.rect(ml, mt, iw, ih); ctx.clip();
+  // the y = 0 row
+  const band = Math.max(6, 3 * dotR());
+  ctx.fillStyle = css('--hi'); ctx.globalAlpha = .35; ctx.fillRect(ml, Y(0) - band / 2, iw, band); ctx.globalAlpha = 1;
+  // m
+  const mx = X(D.m);
+  ctx.strokeStyle = css('--s3'); ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]); ctx.beginPath(); ctx.moveTo(mx, mt); ctx.lineTo(mx, mt + ih); ctx.stroke(); ctx.setLineDash([]);
+  // the dots
+  const xa = Math.max(0, Math.ceil(v.x0)), xb = Math.min(N - 1, Math.floor(v.x1)), count = xb - xa + 1, acc = css('--accent');
+  if (count > 0 && count <= iw * 3) {
+    const r = dotR(); ctx.fillStyle = acc;
+    for (let x = xa; x <= xb; x++) { const y = evalModN(D.c, x, N); ctx.beginPath(); ctx.arc(X(x), Y(y), r, 0, 2 * Math.PI); ctx.fill(); }
+  } else if (count > 0) {
+    const key = [N, D.m, v.x0, v.x1, v.y0, v.y1, w, h, dpr, acc].join(',');
+    if (!MV.cache || MV.cache.key !== key) {
+      const BW = Math.round(iw), BH = Math.round(ih), bins = new Uint32Array(BW * BH);
+      const kx = BW / (v.x1 - v.x0), ky = BH / (v.y1 - v.y0), LIM = 3000000;
+      const put = x => { const y = evalModN(D.c, x, N), i = Math.floor((x - v.x0) * kx), j = Math.floor(BH - (y - v.y0) * ky);
+        if (i >= 0 && i < BW && j >= 0 && j < BH) bins[j * BW + i]++; };
+      if (count <= LIM) for (let x = xa; x <= xb; x++) put(x);
+      else { let s = 12345; for (let t = 0; t < LIM; t++) { s = (s * 1103515245 + 12345) % 2147483648; put(xa + Math.floor(s / 2147483648 * count)); } }
+      let mxc = 0; for (const b of bins) if (b > mxc) mxc = b;
+      const img = new ImageData(BW, BH), [r, g, b] = hexRGB(acc), L = Math.log(1 + mxc);
+      for (let i = 0; i < bins.length; i++) if (bins[i]) { const a = .55 + .45 * Math.log(1 + bins[i]) / L;
+        img.data[4 * i] = r; img.data[4 * i + 1] = g; img.data[4 * i + 2] = b; img.data[4 * i + 3] = Math.round(255 * a); }
+      const oc = document.createElement('canvas'); oc.width = BW; oc.height = BH; oc.getContext('2d').putImageData(img, 0, 0);
+      MV.cache = { key, oc };
+    }
+    ctx.drawImage(MV.cache.oc, ml, mt, iw, ih);
+  }
+  // the roots, on top
+  const rr = Math.max(3.2, dotR() + 1.8), vis = D.roots.filter(x => x >= v.x0 && x <= v.x1);
+  ctx.fillStyle = css('--s2'); ctx.strokeStyle = css('--ink'); ctx.lineWidth = 1;
+  for (const x of vis) { ctx.beginPath(); ctx.arc(X(x), Y(0), rr, 0, 2 * Math.PI); ctx.fill(); ctx.stroke(); }
+  ctx.restore();
+  // root ticks under the axis, and labels when few
+  ctx.strokeStyle = css('--s2'); ctx.lineWidth = 2;
+  for (const x of vis) { const px = X(x); ctx.beginPath(); ctx.moveTo(px, mt + ih); ctx.lineTo(px, mt + ih + 4); ctx.stroke(); }
+  if (st.rootLabs && vis.length && vis.length <= 24) {
+    ctx.font = `bold ${tsz}px ${css('--mono')}`; ctx.textBaseline = 'bottom'; ctx.textAlign = 'center';
+    let lastX = -1e9, lvl = 0;
+    for (const x of vis) { const px = X(x), tw = ctx.measureText(String(x)).width; lvl = px - lastX < tw + 6 ? lvl + 1 : 0; lastX = px; if (lvl > 2) continue;
+      const py = Y(0) - rr - 4 - lvl * (tsz + 2); if (py < mt + tsz) continue;
+      ctx.fillStyle = css('--bg'); ctx.globalAlpha = .8; ctx.fillRect(px - tw / 2 - 2, py - tsz, tw + 4, tsz); ctx.globalAlpha = 1;
+      ctx.fillStyle = css('--s2'); ctx.fillText(String(x), px, py); }
+  }
+  // m label above the plot
+  if (mx >= ml - 1 && mx <= ml + iw + 1) {
+    ctx.font = `bold ${fsz(14)}px ${css('--serif')}`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillStyle = css('--s3');
+    ctx.fillText(`m = ${D.m}`, clamp(mx, ml + 30, ml + iw - 30), mt - 4);
+  }
+  ctx.strokeStyle = css('--box-rule'); ctx.lineWidth = 1; ctx.strokeRect(ml + .5, mt + .5, iw, ih);
+  ctx.fillStyle = css('--ink'); ctx.font = `${fsz(15)}px ${css('--serif')}`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+  ctx.fillText('x', ml + iw / 2, h - 2);
+}
+function dotR() { const v = st.mv, cnt = Math.max(1, v.x1 - v.x0); return st.ds * clamp(0.42 * MV.iw / cnt, 1.1, 5.5); }
+function modKey() {
+  const D = st.D, N = D.N;
+  $('modTitle').innerHTML = `<i>f</i>(<i>x</i>) mod ${N} <span class="sub">&nbsp; ${D.count} root${D.count === 1 ? '' : 's'}</span>`;
+  const nf = D.NF.map(([p, e]) => e > 1 ? `${p}<sup>${e}</sup>` : String(p)).join(' &middot; ');
+  let s = `<div><i>N</i> = ${D.NF.length === 1 && D.NF[0][1] === 1 ? `${N} prime` : nf}</div>`;
+  if (!(D.NF.length === 1 && D.NF[0][1] === 1)) {
+    const parts = D.local.map(L => `mod ${L.e > 1 ? `${L.p}<sup>${L.e}</sup>` : L.p}: <span class="rt">${L.count}</span>` + (L.e > 1 ? ` <span class="sub">(mod ${L.p}: ${L.countP})</span>` : ''));
+    const prod = D.local.reduce((a, L) => a * L.count, 1);
+    s += `<div>roots ${parts.join(', &nbsp;')}${D.local.length > 1 ? ` &nbsp; &rarr; &nbsp; ${D.local.map(L => L.count).join(' &middot; ')} = <span class="rt">${prod}</span>` : ''}${prod === D.count ? '' : ' <span style="color:var(--err)">&#8800; count</span>'}</div>`;
+  }
+  const show = D.roots.slice(0, 40);
+  s += `<div class="roots">f(x) &equiv; 0: ${show.join(', ')}${D.count > show.length ? ', &hellip;' : ''}</div>`;
+  $('modKey').innerHTML = s;
+}
+function wireMod() {
+  const cv = $('modCv'), tip = $('tip');
+  const toData = e => { const r = cv.getBoundingClientRect(), v = st.mv, px = e.clientX - r.left, py = e.clientY - r.top;
+    return { px, py, x: v.x0 + (px - MV.ml) / MV.iw * (v.x1 - v.x0), y: v.y0 + (MV.mt + MV.ih - py) / MV.ih * (v.y1 - v.y0) }; };
+  const clampView = () => { const M = st.D.N - 1 || 1, v = st.mv, pad = M * 0.035, w = v.x1 - v.x0, h = v.y1 - v.y0;
+    if (v.x0 < -pad) { v.x0 = -pad; v.x1 = v.x0 + w; } if (v.x1 > M + pad) { v.x1 = M + pad; v.x0 = v.x1 - w; }
+    if (v.y0 < -pad) { v.y0 = -pad; v.y1 = v.y0 + h; } if (v.y1 > M + pad) { v.y1 = M + pad; v.y0 = v.y1 - h; } };
+  cv.addEventListener('wheel', e => {
+    e.preventDefault(); tip.style.display = 'none';
+    const p = toData(e), v = st.mv, M = st.D.N - 1 || 1, f = Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0015));
+    const zx = !e.altKey, zy = !e.shiftKey;   // shift: x only, alt: y only
+    if (zx) { const w = clamp((v.x1 - v.x0) * f, 4, M * 1.07), a = (p.x - v.x0) / (v.x1 - v.x0); v.x0 = p.x - a * w; v.x1 = v.x0 + w; }
+    if (zy) { const h = clamp((v.y1 - v.y0) * f, 4, M * 1.07), a = (p.y - v.y0) / (v.y1 - v.y0); v.y0 = p.y - a * h; v.y1 = v.y0 + h; }
+    clampView(); drawMod();
+  }, { passive: false });
+  let drag = null;
+  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); drag = { e, v: { ...st.mv } }; tip.style.display = 'none'; });
+  cv.addEventListener('pointermove', e => {
+    if (drag) {
+      const d = drag.v, v = st.mv;
+      v.x0 = d.x0 - (e.clientX - drag.e.clientX) / MV.iw * (d.x1 - d.x0); v.x1 = v.x0 + (d.x1 - d.x0);
+      v.y0 = d.y0 + (e.clientY - drag.e.clientY) / MV.ih * (d.y1 - d.y0); v.y1 = v.y0 + (d.y1 - d.y0);
+      clampView(); drawMod(); return;
+    }
+    const p = toData(e), N = st.D.N;
+    if (p.px < MV.ml || p.px > MV.ml + MV.iw || p.py < MV.mt || p.py > MV.mt + MV.ih) { tip.style.display = 'none'; return; }
+    const x = clamp(Math.round(p.x), 0, N - 1), pxPerX = MV.iw / (st.mv.x1 - st.mv.x0);
+    if (pxPerX < 0.8) { tip.style.display = 'none'; return; }
+    const y = evalModN(st.D.c, x, N);
+    tip.textContent = `x = ${x}   f(x) mod ${N} = ${y}`;
+    tip.style.display = 'block';
+    tip.style.left = Math.min(p.px + 14, MV.W - tip.offsetWidth - 4) + 'px'; tip.style.top = Math.max(2, p.py - 30) + 'px';
+  });
+  cv.addEventListener('pointerleave', () => { tip.style.display = 'none'; });
+  cv.addEventListener('pointerup', () => { drag = null; });
+  cv.addEventListener('dblclick', () => { st.mv = fullModView(st.D.N); drawMod(); });
+}
+
+// ---------------- right: the complex plane ----------------
+// phase colouring as in the Phase Portrait Lab: hue = arg f / 2 pi, saturation .9, brightness steps at
+// |f| = 2^k and at 12 phase sectors, thin black lines (opacity .42 and .30) on both.
+// The view (st.cv: centre, half width, z scale) and the camera (yaw, pitch) change only by wheel, drag,
+// Reset and double-click; toggles, sliders and picking alpha never touch them.
+const LAT_CAP = 1000000, KMAX = 20, CAM0 = { yaw: -0.55, pitch: 0.95 };
+const CX = { phase: true, pow: true, lat: false, basis: 'pow', K: [], lift: false, alpha: 0, yaw: CAM0.yaw, pitch: CAM0.pitch,
+  L: null, hov: -1, pin: null, oc: null, ockey: '', proj: null, scr: null };
+// one colour per basis vector (1, alpha, alpha^2, ...), used for nothing else on this panel
+const BPAL = ['#2a78d6', '#17a34a', '#c026d3', '#e0a100', '#dc2626', '#0891b2', '#8b5a2b', '#64748b'];
+const bcol = k => BPAL[k % BPAL.length];
+const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹', SUB = '₀₁₂₃₄₅₆₇₈₉';
+const supS = k => String(k).split('').map(ch => SUP[+ch]).join(''), subS = k => String(k).split('').map(ch => SUB[+ch]).join('');
+const powName = k => k === 0 ? '1' : k === 1 ? 'α' : 'α' + supS(k);
+const powHTML = k => k === 0 ? '1' : k === 1 ? '&alpha;' : `&alpha;<sup>${k}</sup>`;
+const rootName = i => 'α' + subS(i + 1), rootHTML = i => `&alpha;<sub>${i + 1}</sub>`;
+const cmul = (a, b) => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]];
+function defaultAlpha(zs) { const i = zs.findIndex(z => z.im > 0); return i >= 0 ? i : 0; }
+function cxDefaults() {
+  const D = st.D; CX.alpha = defaultAlpha(D.zs); CX.K = new Array(D.d).fill(0); if (D.d) CX.K[0] = 3;
+  CX.L = null; CX.hov = -1; CX.pin = null; CX.yaw = CAM0.yaw; CX.pitch = CAM0.pitch; buildSliders(); cxCtl();
+}
+function powersOf() {   // 1, alpha, ..., alpha^d; c_d alpha^d = -(c_0 + c_1 alpha + ... + c_(d-1) alpha^(d-1)), a lattice point
+  const D = st.D, a = D.zs[CX.alpha], P = [[1, 0]];
+  for (let k = 1; k <= D.d; k++) P.push(cmul(P[k - 1], [a.re, a.im]));
+  const n = D.c.slice(0, D.d).map(v => -v);   // integer copies of alpha^k, k = 0 .. d-1
+  let end = [0, 0]; n.forEach((t, k) => { end = [end[0] + t * P[k][0], end[1] + t * P[k][1]]; });
+  return { P, n, end, cd: D.c[D.d] };
+}
+function liftInfo() {   // the third coordinate: g(beta) for a real root beta other than alpha, else Re g(alpha_j)
+  const D = st.D, zs = D.zs, a = zs[CX.alpha]; if (!a) return null;
+  const conj = z => Math.abs(z.re - a.re) < 1e-9 * (1 + Math.abs(a.re)) && Math.abs(z.im + a.im) < 1e-9 * (1 + Math.abs(a.im));
+  let kind = 'real', j = zs.findIndex((z, i) => i !== CX.alpha && z.im === 0);
+  if (j < 0) { kind = 're'; j = zs.findIndex((z, i) => i !== CX.alpha && !conj(z) && z.im > 0); if (j < 0) j = zs.findIndex((z, i) => i !== CX.alpha && !conj(z)); }
+  if (j < 0) return null;
+  const b = zs[j], zp = []; let p = [1, 0];
+  for (let k = 0; k <= D.d; k++) { zp.push(p[0]); p = cmul(p, [b.re, b.im]); }
+  return { j, kind, b, zp };
+}
+function basisVecs() {   // V[k] = [re, im, z]
+  const D = st.D;
+  if (CX.basis === 'pow') { const { P } = powersOf(), li = liftInfo(); return P.slice(0, D.d).map((p, k) => [p[0], p[1], li ? li.zp[k] : 0]); }
+  return D.zs.map(z => [z.re, z.im, 0]);
+}
+function coeffsOf(idx, K = CX.K) { const out = []; let r = idx; for (let i = 0; i < K.length; i++) { const b = 2 * K[i] + 1; out.push((r % b) - K[i]); r = Math.floor(r / b); } return out; }
+function genLattice() {
+  const V = basisVecs(), K = CX.K, d = V.length; let n = 1; for (const k of K) n *= 2 * k + 1;
+  if (n > LAT_CAP) return { n, too: true };
+  const R = new Float64Array(n), I = new Float64Array(n), Zs = new Float64Array(n);
+  for (let idx = 0; idx < n; idx++) {
+    let r = idx, re = 0, im = 0, z = 0;
+    for (let i = 0; i < d; i++) { const b = 2 * K[i] + 1, c = (r % b) - K[i]; r = (r - (r % b)) / b;
+      if (c) { re += c * V[i][0]; im += c * V[i][1]; z += c * V[i][2]; } }
+    R[idx] = re; I[idx] = im; Zs[idx] = z;
+  }
+  return { n, R, I, Z: Zs };
+}
+function getL() { if (!CX.L) CX.L = genLattice(); return CX.L; }
+// exact norm of g(alpha) = product of g over all roots = det g(C), C the companion matrix of f / c_d.
+// With Ch = c_d C (integer), c_d^(d-1) g(C) = sum g_j c_d^(d-1-j) Ch^j is an integer matrix.
+function bareiss(M) {
+  M = M.map(r => r.slice()); const n = M.length; let sign = 1n, prev = 1n;
+  for (let k = 0; k < n - 1; k++) {
+    if (M[k][k] === 0n) { let p = k + 1; while (p < n && M[p][k] === 0n) p++; if (p === n) return 0n; [M[k], M[p]] = [M[p], M[k]]; sign = -sign; }
+    for (let i = k + 1; i < n; i++) for (let j = k + 1; j < n; j++) M[i][j] = (M[i][j] * M[k][k] - M[i][k] * M[k][j]) / prev;
+    prev = M[k][k];
+  }
+  return sign * M[n - 1][n - 1];
+}
+function normExact(g) {
+  const D = st.D, d = D.d, c = D.c.map(B), cd = c[d];
+  if (g.every(v => !v)) return '0';
+  const Z = () => Array.from({ length: d }, () => new Array(d).fill(0n));
+  const Ch = Z(); for (let i = 0; i < d - 1; i++) Ch[i + 1][i] = cd; for (let i = 0; i < d; i++) Ch[i][d - 1] = -c[i];
+  const mm = (X, Y) => { const R = Z(); for (let i = 0; i < d; i++) for (let k = 0; k < d; k++) { const x = X[i][k]; if (x) for (let j = 0; j < d; j++) R[i][j] += x * Y[k][j]; } return R; };
+  let Pw = Z(); for (let i = 0; i < d; i++) Pw[i][i] = 1n;
+  const A = Z();
+  for (let j = 0; j < d; j++) {
+    const gj = B(g[j] || 0);
+    if (gj) { const s = gj * cd ** B(d - 1 - j); for (let r = 0; r < d; r++) for (let q = 0; q < d; q++) A[r][q] += s * Pw[r][q]; }
+    if (j < d - 1) Pw = mm(Pw, Ch);
+  }
+  let num = bareiss(A), den = cd ** B(d * (d - 1));
+  if (den < 0n) { den = -den; num = -num; }
+  const gg = bgcd(num, den) || 1n; num /= gg; den /= gg;
+  return den === 1n ? String(num) : `${num}/${den}`;
+}
+function elemHTML(cs, nameH) {   // ascending: 2 - alpha + 3 alpha^2, each term in its basis colour
+  let s = '', first = true;
+  cs.forEach((a, i) => { if (!a) return; const neg = a < 0, A = Math.abs(a), nm = nameH(i), bare = i === 0 && CX.basis === 'pow';
+    s += first ? (neg ? MINUS : '') : (neg ? ' ' + MINUS + ' ' : ' + ');
+    s += `<span style="color:${bcol(i)}">${bare ? String(A) : (A === 1 ? '' : String(A)) + nm}</span>`; first = false; });
+  return first ? '0' : s;
+}
+const fnum = (x, p = 4) => { const r = +x.toPrecision(p); return (Math.abs(r) < 1e-12 ? '0' : String(r)).replace('-', MINUS); };
+const fcx = (re, im) => Math.abs(im) < 1e-9 * (1 + Math.abs(re)) ? fnum(re) : `${fnum(re)} ${im < 0 ? MINUS : '+'} ${fnum(Math.abs(im))}i`;
+function readoutHTML(cs) {
+  const pwB = CX.basis === 'pow';
+  let t = `<div>(${cs.join(', ').replace(/-/g, MINUS)}) &nbsp; ${elemHTML(cs, pwB ? powHTML : rootHTML)}</div>`;
+  if (pwB) {
+    const D = st.D, vals = D.zs.map(z => { let v = [0, 0]; for (let k = cs.length - 1; k >= 0; k--) v = [v[0] * z.re - v[1] * z.im + cs[k], v[0] * z.im + v[1] * z.re]; return v; });
+    const names = D.zs.map((_, j) => `<i>P</i>(${rootHTML(j)})`).join('&middot;');
+    t += `<div>N(<i>P</i>) = ${names}</div><div>= ${vals.map(v => `(${fcx(v[0], v[1])})`).join('')} = <b>${normExact(cs).replace('-', MINUS)}</b></div>`;
+  }
+  return t;
+}
+function fitCx() {   // roots and the powers 0, 1, alpha, ..., alpha^(d-1); only on new N or m, Reset, double-click
+  const D = st.D, pts = D.zs.map(z => [z.re, z.im]);
+  if (D.d) { const { P } = powersOf(); pts.push([0, 0], ...P.slice(0, D.d)); }
+  let a = Infinity, b = -Infinity, c = Infinity, d = -Infinity;
+  for (const [x, y] of pts) { a = Math.min(a, x); b = Math.max(b, x); c = Math.min(c, y); d = Math.max(d, y); }
+  if (!pts.length) { a = b = c = d = 0; }
+  const cvr = $('cxCv').getBoundingClientRect(), W = cvr.width || 600, H = cvr.height || 600, m = Math.min(W, H);
+  // half is measured along the shorter side; fit both extents with a small margin
+  const half = Math.max((b - a) / 2 * m / W, (d - c) / 2 * m / H, 0.4) * 1.12 + 0.15;
+  const li = liftInfo(); let mz = 0; if (li) for (let k = 0; k < D.d; k++) mz = Math.max(mz, Math.abs(li.zp[k]));
+  return { cx: (a + b) / 2, cy: (c + d) / 2, half, zs: mz > 0 ? Math.max(1, 0.25 * half / mz) : 1 };
+}
+const smooth = (e0, e1, x) => { const t = clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); };
+function lineAmt(x, w) {   // contourAmtW at width 1
+  if (!(w >= 1e-6)) return 0;
+  const fr = x - 0.5 - Math.floor(x - 0.5), dd = Math.abs(fr - 0.5) / w;
+  return (1 - smooth(0, 1.4, dd)) * clamp(1 - 1.6 * w, 0, 1);
+}
+function phaseCanvas(w, h, s) {
+  const D = st.D, v = st.cv, key = [D.N, D.m, v.cx, v.cy, v.half, w, h, s, st.modLines, st.phLines].join(',');
+  if (CX.ockey === key) return CX.oc;
+  const PW = Math.round(w * s), PH = Math.round(h * s), u = 2 * v.half / Math.min(w, h);
+  const c = D.c, d = D.d, LN2 = Math.LN2, TAU = 2 * Math.PI;
+  const LM = new Float32Array(PW * PH), HU = new Float32Array(PW * PH), ZE = new Uint8Array(PW * PH);
+  for (let j = 0; j < PH; j++) {
+    const zi = v.cy - ((j + .5) / s - h / 2) * u;
+    for (let i = 0; i < PW; i++) {
+      const zr = v.cx + ((i + .5) / s - w / 2) * u;
+      let pr = 0, pi = 0;
+      for (let k = d; k >= 0; k--) { const t = pr * zr - pi * zi + c[k]; pi = pr * zi + pi * zr; pr = t; }
+      const k = j * PW + i, m2 = pr * pr + pi * pi;
+      if (m2 === 0) { ZE[k] = 1; continue; }
+      LM[k] = 0.5 * Math.log(m2) / LN2;
+      let hu = Math.atan2(pi, pr) / TAU; if (hu < 0) hu += 1; HU[k] = hu;
+    }
+  }
+  const img = new ImageData(PW, PH), px = img.data, S = 12, frac = x => x - Math.floor(x);
+  for (let j = 0; j < PH; j++) for (let i = 0; i < PW; i++) {
+    const k = j * PW + i;
+    if (ZE[k]) { px[4 * k + 3] = 255; continue; }
+    const k1 = i + 1 < PW ? k + 1 : k - 1, k2 = j + 1 < PH ? k + PW : k - PW;
+    const lm = LM[k], hu = HU[k];
+    let val = 1, mA = 0, pA = 0;
+    if (st.modLines) { val *= 0.84 + 0.16 * frac(lm); mA = 0.42 * lineAmt(lm, Math.abs(LM[k1] - lm) + Math.abs(LM[k2] - lm)); }
+    if (st.phLines) {
+      const ps = S * hu; val *= 0.90 + 0.10 * frac(ps);
+      const w1 = Math.abs(S * HU[k1] - ps) + Math.abs(S * HU[k2] - ps);
+      const h2 = frac(hu + .5), w2 = Math.abs(S * frac(HU[k1] + .5) - S * h2) + Math.abs(S * frac(HU[k2] + .5) - S * h2);
+      pA = 0.30 * lineAmt(ps, Math.min(w1, w2));
+    }
+    const keep = (1 - mA) * (1 - pA);
+    for (let ch = 0; ch < 3; ch++) {
+      const q = Math.abs(frac(hu + [0, 2 / 3, 1 / 3][ch]) * 6 - 3), cc = clamp(q - 1, 0, 1);
+      px[4 * k + ch] = Math.round(255 * val * (1 - 0.9 + 0.9 * cc) * keep);
+    }
+    px[4 * k + 3] = 255;
+  }
+  const oc = document.createElement('canvas'); oc.width = PW; oc.height = PH; oc.getContext('2d').putImageData(img, 0, 0);
+  CX.oc = oc; CX.ockey = key; return oc;
+}
+let cxTimer = null;
+function drawCx(fast) {
+  clearTimeout(cxTimer); cxTimer = null;
+  const D = st.D, cv = $('cxCv'), sz = sizeCanvas(cv), w = sz.w, h = sz.h, dpr = sz.dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const v = st.cv, u = 2 * v.half / Math.min(w, h);
+  const li = CX.lift && CX.basis === 'pow' ? liftInfo() : null, lift = !!li;
+  const dark = CX.phase;   // a coloured ground: dark outlines; plain ground: light outlines
+  const L = CX.lat ? getL() : null, pw = CX.pow && D.d ? powersOf() : null;
+  const zsc = v.zs || 1;
+  const cyw = Math.cos(CX.yaw), syw = Math.sin(CX.yaw), cp = Math.cos(CX.pitch), sp = Math.sin(CX.pitch);
+  const P = lift ? (re, im, z) => { const x = re - v.cx, y = im - v.cy, zz = (z || 0) * zsc - (v.cz || 0), X1 = x * cyw - y * syw, Y1 = x * syw + y * cyw;
+      return [w / 2 + X1 / u, h / 2 - (Y1 * cp + zz * sp) / u, -Y1 * sp + zz * cp]; }
+    : (re, im) => [w / 2 + (re - v.cx) / u, h / 2 - (im - v.cy) / u, 0];
+  const P3 = q => P(q[0], q[1], lift ? q[2] : 0);
+  CX.proj = P; CX.lifted = lift;
+  // ground: the phase image is the one cached for the current view; the low-resolution copy is only used
+  // while the 2D view moves, and is replaced as soon as it stops
+  ctx.fillStyle = css('--bg'); ctx.fillRect(0, 0, w, h);
+  const re0 = v.cx - w / 2 * u, re1 = v.cx + w / 2 * u, im0 = v.cy - h / 2 * u, im1 = v.cy + h / 2 * u;
+  const lowRes = fast && (!lift || CX.panning);
+  if (!lift) {
+    if (CX.phase) ctx.drawImage(phaseCanvas(w, h, lowRes ? 1 : dpr), 0, 0, w, h);
+  } else {
+    const p00 = P(re0, im1, 0), p10 = P(re1, im1, 0), p01 = P(re0, im0, 0), p11 = P(re1, im0, 0);
+    if (CX.phase) {
+      ctx.save(); ctx.globalAlpha = .6;
+      ctx.transform((p10[0] - p00[0]) / w, (p10[1] - p00[1]) / w, (p01[0] - p00[0]) / h, (p01[1] - p00[1]) / h, p00[0], p00[1]);
+      ctx.drawImage(phaseCanvas(w, h, lowRes ? 1 : dpr), 0, 0, w, h); ctx.restore();
+    } else {
+      ctx.fillStyle = css('--panel'); ctx.beginPath(); [p00, p10, p11, p01].forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); ctx.fill();
+    }
+    ctx.strokeStyle = css('--box-rule'); ctx.lineWidth = 1; ctx.beginPath(); [p00, p10, p11, p01].forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); ctx.stroke();
+  }
+  const halo = dark ? 'rgba(0,0,0,.6)' : 'rgba(255,255,255,.95)', ink = dark ? '#fff' : css('--ink');
+  const tsz = fsz(12); ctx.font = `${tsz}px ${css('--mono')}`;
+  const label = (t, x, y, al, bl, col) => { ctx.textAlign = al; ctx.textBaseline = bl; ctx.lineWidth = 3;
+    ctx.strokeStyle = halo; ctx.strokeText(t, x, y); ctx.fillStyle = col || (dark ? '#fff' : css('--dim')); ctx.fillText(t, x, y); };
+  const seg = (a, b, col, wd) => { ctx.strokeStyle = col; ctx.lineWidth = wd || 1; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); };
+  // a run of n copies of the step q from the point s (3D coordinates): one outlined line, a tick at every copy, a head at the end
+  function run(s, q, n, col, wd) {
+    if (!n) return; const a = P3(s), b = P3([s[0] + n * q[0], s[1] + n * q[1], s[2] + n * q[2]]);
+    const dx = b[0] - a[0], dy = b[1] - a[1], Ls = Math.hypot(dx, dy); if (Ls < 0.5) return;
+    const ux = dx / Ls, uy = dy / Ls, hl = Math.min(9, Ls / n * .55 + 3);
+    seg(a, b, halo, wd + 2.5); seg(a, b, col, wd);
+    if (Ls / n >= 3.5) for (let j = 1; j < n; j++) { const t = P3([s[0] + j * q[0], s[1] + j * q[1], s[2] + j * q[2]]);
+      ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(t[0] - uy * 4, t[1] + ux * 4); ctx.lineTo(t[0] + uy * 4, t[1] - ux * 4); ctx.stroke(); }
+    ctx.fillStyle = col; ctx.strokeStyle = halo; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(b[0], b[1]); ctx.lineTo(b[0] - ux * hl - uy * hl * .45, b[1] - uy * hl + ux * hl * .45);
+    ctx.lineTo(b[0] - ux * hl + uy * hl * .45, b[1] - uy * hl - ux * hl * .45); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  // axes
+  const lineCol = dark ? 'rgba(255,255,255,.55)' : css('--faint');
+  if (im0 <= 0 && im1 >= 0) seg(P(re0, 0, 0), P(re1, 0, 0), lineCol);
+  if (re0 <= 0 && re1 >= 0) seg(P(0, im0, 0), P(0, im1, 0), lineCol);
+  const step = niceStep(2 * v.half, 5), nf = t => String(+t.toFixed(6)).replace('-', MINUS);
+  if (!lift) {
+    const ax = clamp(P(0, 0)[1], 4, h - tsz - 6), ay = clamp(P(0, 0)[0], 4, w - 30);
+    for (let t = Math.ceil(re0 / step) * step; t <= re1; t += step) if (Math.abs(t) > step / 2) { const p = P(t, 0); seg([p[0], p[1] - 4], [p[0], p[1] + 4], lineCol); label(nf(t), p[0], ax + 6, 'center', 'top'); }
+    for (let t = Math.ceil(im0 / step) * step; t <= im1; t += step) if (Math.abs(t) > step / 2) { const p = P(0, t); seg([p[0] - 4, p[1]], [p[0] + 4, p[1]], lineCol); label(nf(t) + 'i', ay + 7, p[1], 'left', 'middle'); }
+    const mx = P(D.m, 0);
+    if (mx[0] > 0 && mx[0] < w && mx[1] > 0 && mx[1] < h) {
+      ctx.fillStyle = ink; ctx.strokeStyle = halo; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(mx[0], mx[1]); ctx.lineTo(mx[0] - 6, mx[1] - 11); ctx.lineTo(mx[0] + 6, mx[1] - 11); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.font = `bold ${fsz(14)}px ${css('--serif')}`; label('m', mx[0], mx[1] - 13, 'center', 'bottom', ink); ctx.font = `${tsz}px ${css('--mono')}`;
+    }
+  } else {
+    const zt = 0.85 * v.half / zsc;
+    seg(P(0, 0, -zt), P(0, 0, zt), css('--dim'), 1.2);
+    const zl = P(0, 0, zt); label('z', zl[0] + 8, zl[1], 'left', 'middle', css('--ink'));
+    const rl = P(re1, 0, 0); if (im0 <= 0 && im1 >= 0) label('Re', rl[0], rl[1] - 4, 'center', 'bottom');
+    const il = P(0, im1, 0); if (re0 <= 0 && re1 >= 0) label('Im', il[0], il[1] - 4, 'center', 'bottom');
+  }
+  const V3 = (pw || L || CX.pin || CX.hov >= 0) ? basisVecs() : null;
+  // powers: an arrow to each alpha^k, then c_d alpha^d rebuilt tip to tail from integer copies of the lower powers
+  if (pw) {
+    const O = [0, 0, 0];
+    for (let k = 0; k < D.d; k++) run(O, V3[k], 1, bcol(k), 3);
+    let s = [0, 0, 0];
+    pw.n.forEach((t, k) => { if (!t) return; const q = V3[k].map(x => Math.sign(t) * x); run(s, q, Math.abs(t), bcol(k), 2.2); s = [s[0] + t * V3[k][0], s[1] + t * V3[k][1], s[2] + t * V3[k][2]]; });
+    ctx.font = `bold ${fsz(15)}px ${css('--serif')}`;
+    for (let k = 0; k < D.d; k++) { const p = P3(V3[k]); label(powName(k), p[0] + 7, p[1] - 7, 'left', 'bottom', bcol(k)); }
+    ctx.font = `${tsz}px ${css('--mono')}`;
+    CX.chainEnd = s;
+  }
+  // the parallelepiped of a hovered or pinned point: every monotone path, one basis direction at a time
+  const shape = CX.lat && V3 ? (CX.pin || (CX.hov >= 0 && L && !L.too ? coeffsOf(CX.hov) : null)) : null;
+  if (shape) {
+    const act = shape.map((c, k) => k).filter(k => shape[k] && k < V3.length);
+    const e = k => V3[k].map(x => shape[k] * x), M = act.length;
+    if (M <= 10) {
+      const corner = mask => { const s = [0, 0, 0]; act.forEach((k, i) => { if (mask >> i & 1) { const q = e(k); s[0] += q[0]; s[1] += q[1]; s[2] += q[2]; } }); return s; };
+      if (M >= 2 && M <= 4) {
+        ctx.fillStyle = dark ? 'rgba(255,255,255,.10)' : 'rgba(60,60,90,.07)';
+        for (let a = 0; a < M; a++) for (let b = a + 1; b < M; b++) for (let mask = 0; mask < 1 << M; mask++) {
+          if (mask >> a & 1 || mask >> b & 1) continue;
+          const q = [mask, mask | 1 << a, mask | 1 << a | 1 << b, mask | 1 << b].map(mm => P3(corner(mm)));
+          ctx.beginPath(); q.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); ctx.fill();
+        }
+      }
+      for (let mask = 0; mask < 1 << M; mask++) act.forEach((k, i) => { if (mask >> i & 1) return; run(corner(mask), V3[k].map(x => Math.sign(shape[k]) * x), Math.abs(shape[k]), bcol(k), 1.8); });
+    }
+  }
+  // lattice points: white with a thin dark rim, the same in 2D and in the lift
+  if (L && !L.too) {
+    const n = L.n, r = (n <= 500 ? 3.4 : n <= 5000 ? 2.4 : 1.4) * st.ds;
+    const sx = new Float32Array(n), sy = new Float32Array(n), dp = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const p = P(L.R[i], L.I[i], L.Z[i]); sx[i] = p[0]; sy[i] = p[1]; dp[i] = p[2]; }
+    if (lift && n <= 5000) {   // shadows on the floor and, when few, drop lines
+      ctx.fillStyle = 'rgba(0,0,0,.25)';
+      for (let i = 0; i < n; i++) { const q = P(L.R[i], L.I[i], 0); ctx.fillRect(q[0] - 1.2, q[1] - 1.2, 2.4, 2.4);
+        if (n <= 400) seg(q, [sx[i], sy[i]], 'rgba(120,120,140,.35)', 1); }
+    }
+    const order = lift && n <= 40000 ? Array.from({ length: n }, (_, i) => i).sort((a, b) => dp[a] - dp[b]) : null;
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = '#1C1B2E'; ctx.lineWidth = 1;
+    const vis = i => sx[i] > -6 && sx[i] < w + 6 && sy[i] > -6 && sy[i] < h + 6;
+    const draw = n <= 5000 ? i => { if (!vis(i)) return; ctx.beginPath(); ctx.arc(sx[i], sy[i], r, 0, 2 * Math.PI); ctx.fill(); ctx.stroke(); }
+      : i => { if (!vis(i)) return; ctx.fillStyle = '#1C1B2E'; ctx.fillRect(sx[i] - r - .7, sy[i] - r - .7, 2 * r + 1.4, 2 * r + 1.4); ctx.fillStyle = '#fff'; ctx.fillRect(sx[i] - r, sy[i] - r, 2 * r, 2 * r); };
+    if (order) order.forEach(draw); else for (let i = 0; i < n; i++) draw(i);
+    CX.scr = { sx, sy };
+  } else CX.scr = null;
+  const ring = (p, r) => { ctx.lineWidth = 4; ctx.strokeStyle = halo; ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, 2 * Math.PI); ctx.stroke();
+    ctx.lineWidth = 2; ctx.strokeStyle = ink; ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, 2 * Math.PI); ctx.stroke(); };
+  if (pw) {   // c_d alpha^d, on top of the lattice point that sits there
+    const e = P3(CX.chainEnd); ring(e, 8);
+    ctx.font = `bold ${fsz(15)}px ${css('--serif')}`; label((pw.cd !== 1 ? pw.cd : '') + powName(D.d), e[0] + 11, e[1] + 4, 'left', 'top', ink);
+    if (pw.cd !== 1) { const tr = P(pw.P[D.d][0], pw.P[D.d][1], li ? li.zp[D.d] : 0); ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(tr[0], tr[1], 3, 0, 2 * Math.PI); ctx.fill(); label(powName(D.d), tr[0] + 6, tr[1] + 4, 'left', 'top', ink); }
+    ctx.font = `${tsz}px ${css('--mono')}`;
+  }
+  if (shape) { const p = P3(V3.reduce((s, q, k) => [s[0] + (shape[k] || 0) * q[0], s[1] + (shape[k] || 0) * q[1], s[2] + (shape[k] || 0) * q[2]], [0, 0, 0])); ring(p, 7); }
+  else if (CX.hov >= 0 && CX.scr && CX.hov < CX.scr.sx.length) ring([CX.scr.sx[CX.hov], CX.scr.sy[CX.hov]], 7);
+  // the d roots on the floor; alpha with a neutral double ring
+  const rr = 6.5 * st.ds;
+  D.zs.forEach(z => { const p = P(z.re, z.im, 0); ctx.beginPath(); ctx.arc(p[0], p[1], rr, 0, 2 * Math.PI);
+    ctx.fillStyle = dark ? '#fff' : css('--bg'); ctx.fill(); ctx.strokeStyle = dark ? '#000' : css('--ink'); ctx.lineWidth = 2; ctx.stroke(); });
+  ctx.font = `bold ${fsz(15)}px ${css('--serif')}`;
+  if (CX.lat && CX.basis === 'roots') D.zs.forEach((z, i) => { if (i === CX.alpha) return; const p = P(z.re, z.im, 0); label(rootName(i), p[0] + rr + 3, p[1] + rr, 'left', 'top', ink); });
+  const A = D.zs[CX.alpha];
+  if (A) { const p = P(A.re, A.im, 0); ring(p, rr + 4); ring(p, rr + 8);
+    label(CX.lat && CX.basis === 'roots' ? `α = ${rootName(CX.alpha)}` : 'α', p[0] + rr + 10, p[1] + rr + 4, 'left', 'top', ink); }
+  if (lift && li) { const b = P(li.b.re, li.b.im, 0); ctx.setLineDash([4, 3]); ring(b, rr + 4); ctx.setLineDash([]);
+    label(li.kind === 'real' ? 'β' : rootName(li.j), b[0] + rr + 6, b[1] + rr + 2, 'left', 'top', ink); }
+  // small labels
+  if (lift && li) {
+    const t1 = li.kind === 'real' ? `z = g(β), β = ${fcx(li.b.re, li.b.im)}` : `z = Re g(${rootName(li.j)}), ${rootName(li.j)} = ${fcx(li.b.re, li.b.im)}`;
+    ctx.font = `${fsz(14)}px ${css('--serif')}`; label(t1, 10, 8, 'left', 'top', css('--ink'));
+    if (Math.abs(zsc - 1) > 0.02) label(`z × ${+zsc.toPrecision(2)}`, 10, 8 + fsz(18), 'left', 'top', css('--dim'));
+  }
+  if (CX.lat && L && L.too) { ctx.font = `${fsz(14)}px ${css('--serif')}`; label(`${L.n} points > ${LAT_CAP}`, w - 10, 8, 'right', 'top', css('--err')); }
+  if (lowRes && CX.phase && !CX.panning) cxTimer = setTimeout(() => drawCx(false), 160);
+}
+function cxKey() {
+  const D = st.D;
+  $('cxTitle').innerHTML = `<i>f</i>(<i>z</i>), <i>z</i> &isin; &#8450; <span class="sub">&nbsp; ${D.d} root${D.d === 1 ? '' : 's'}</span>`;
+  let s = `<div class="roots">${D.zs.slice(0, 30).map((z, i) => `<span class="${i === CX.alpha ? 'al' : ''}" data-r="${i}">${rootHTML(i)} = ${fcx(z.re, z.im)}</span>`).join(', &nbsp;')}${D.zs.length > 30 ? ', &hellip;' : ''}</div>`;
+  if (CX.pow && D.d) {
+    const cd = D.c[D.d], terms = D.c.slice(0, D.d).map((c, k) => c ? `<span style="color:${bcol(k)}">${MINUS} ${c === 1 && k ? '' : c}${k ? powHTML(k) : ''}</span>` : '').filter(Boolean).join(' ');
+    s += `<div>${cd !== 1 ? cd : ''}&alpha;${D.d > 1 ? `<sup>${D.d}</sup>` : ''} = ${terms}</div>`;
+    if (cd !== 1) s += `<div class="sub"><i>c</i><sub>${D.d}</sub> = ${cd}: &alpha; not an algebraic integer; &#8484;[&alpha;] = { <i>g</i>(&alpha;) : <i>g</i> &isin; &#8484;[<i>x</i>] }</div>`;
+  }
+  if (CX.lat) { const L = getL(); s += `<div class="sub">${L.n} point${L.n === 1 ? '' : 's'}</div>`; }
+  if (CX.lat && CX.pin) s += `<div class="pinned">${readoutHTML(CX.pin)}</div>`;
+  $('cxKey').innerHTML = s;
+  $('cxKey').querySelectorAll('[data-r]').forEach(el => el.onclick = () => pickAlpha(Number(el.dataset.r)));
+}
+function cxCtl() {
+  $('phBtn').classList.toggle('on', CX.phase); $('powBtn').classList.toggle('on', CX.pow); $('latBtn').classList.toggle('on', CX.lat);
+  $('basisSel').hidden = !CX.lat; $('sliders').hidden = !CX.lat;
+  $('basisSel').value = CX.basis;
+  const can = st.D && CX.basis === 'pow' && !!liftInfo();
+  $('liftBtn').disabled = !can; if (!can && CX.lift) CX.lift = false;
+  $('liftBtn').classList.toggle('on', CX.lift); $('panHint').hidden = !CX.lift;
+}
+function buildSliders() {
+  const nm = i => CX.basis === 'pow' ? powHTML(i) : rootHTML(i);
+  $('sliders').innerHTML = CX.K.map((k, i) => `<label class="sl"><span style="color:${bcol(i)};font-weight:700">${nm(i)}</span><input type="range" min="0" max="${KMAX}" step="1" value="${k}" data-i="${i}" style="accent-color:${bcol(i)}"><span class="kv">${k}</span></label>`).join('');
+  $('sliders').querySelectorAll('input').forEach(el => el.oninput = () => {
+    const i = Number(el.dataset.i); CX.K[i] = Number(el.value); el.nextElementSibling.textContent = el.value;
+    CX.L = null; CX.hov = -1; cxKey(); drawCx(false);
+  });
+}
+function pickAlpha(i) { CX.alpha = i; CX.L = null; CX.hov = -1; CX.pin = null; cxCtl(); cxKey(); drawCx(false); }
+function resetView() { CX.yaw = CAM0.yaw; CX.pitch = CAM0.pitch; st.cv = fitCx(); drawCx(false); }
+function wireCx() {
+  const cv = $('cxCv'), tip = $('tip2');
+  const loc = e => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, r }; };
+  cv.addEventListener('contextmenu', e => e.preventDefault());
+  // pan the lift: move the camera target in the screen plane by (dx, dy) css px
+  const pan3 = (v, dx, dy, u, yaw, pitch) => { const c = Math.cos(yaw), s = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+    v.cx -= dx * u * c - dy * u * s * cp; v.cy -= -dx * u * s - dy * u * c * cp; v.cz = (v.cz || 0) + dy * u * sp; };
+  cv.addEventListener('wheel', e => {
+    e.preventDefault();
+    if (CX.lifted && e.shiftKey) { const r = cv.getBoundingClientRect(), u = 2 * st.cv.half / Math.min(r.width, r.height);
+      pan3(st.cv, -(e.deltaX || e.deltaY), e.deltaX ? -e.deltaY : 0, u, CX.yaw, CX.pitch); drawCx(true); clearTimeout(CX.wt); CX.wt = setTimeout(() => drawCx(false), 160); return; }
+    const p = loc(e), v = st.cv, f = Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), nh = clamp(v.half * f, 1e-6, 1e9), k = nh / v.half;
+    if (!CX.lifted) { const u = 2 * v.half / Math.min(p.r.width, p.r.height), re = v.cx + (p.x - p.r.width / 2) * u, im = v.cy - (p.y - p.r.height / 2) * u;
+      v.cx = re + (v.cx - re) * k; v.cy = im + (v.cy - im) * k; }
+    v.half = nh; tip.style.display = 'none'; drawCx(true);
+  }, { passive: false });
+  let drag = null;
+  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); const r = cv.getBoundingClientRect();
+    drag = { pan: e.shiftKey || e.button === 2, x: e.clientX, y: e.clientY, cx: st.cv.cx, cy: st.cv.cy, cz: st.cv.cz || 0, yaw: CX.yaw, pitch: CX.pitch, u: 2 * st.cv.half / Math.min(r.width, r.height), moved: false }; tip.style.display = 'none'; });
+  cv.addEventListener('pointermove', e => {
+    if (drag) {   // pan (2D) or turn (lift); the zoom is never touched
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (!drag.moved && Math.hypot(dx, dy) < 4) return; drag.moved = true;
+      if (CX.lifted && drag.pan) { const v = st.cv; v.cx = drag.cx; v.cy = drag.cy; v.cz = drag.cz; pan3(v, dx, dy, drag.u, CX.yaw, CX.pitch); CX.panning = true; }
+      else if (CX.lifted) { CX.yaw = drag.yaw + dx * 0.01; CX.pitch = clamp(drag.pitch + dy * 0.01, 0, Math.PI / 2); }
+      else { st.cv.cx = drag.cx - dx * drag.u; st.cv.cy = drag.cy + dy * drag.u; }
+      drawCx(true); return;
+    }
+    hover(e);
+  });
+  cv.addEventListener('pointerleave', () => { tip.style.display = 'none'; if (CX.hov >= 0) { CX.hov = -1; drawCx(false); } });
+  cv.addEventListener('pointerup', e => {
+    const was = drag; drag = null; if (!was) return;
+    if (was.moved) { CX.panning = false; drawCx(false); return; }
+    const p = loc(e);
+    let root = -1, bd = 9;
+    st.D.zs.forEach((z, i) => { const q = CX.proj(z.re, z.im, 0), d = Math.hypot(q[0] - p.x, q[1] - p.y); if (d < bd) { bd = d; root = i; } });
+    if (root >= 0 && root !== CX.alpha) { pickAlpha(root); return; }
+    const i = nearest(p);
+    CX.pin = i >= 0 ? coeffsOf(i) : null;
+    cxKey(); drawCx(false);
+  });
+  cv.addEventListener('dblclick', resetView);
+  function nearest(p) {
+    const S = CX.scr, L = CX.L; if (!CX.lat || !S || !L || L.too) return -1;
+    let best = -1, bd = 10;
+    for (let i = 0; i < L.n; i++) { const d = Math.abs(S.sx[i] - p.x) + Math.abs(S.sy[i] - p.y); if (d < bd) { bd = d; best = i; } }
+    return best;
+  }
+  function hover(e) {
+    const p = loc(e), best = nearest(p);
+    if (best !== CX.hov) { CX.hov = best; drawCx(false); }
+    if (best < 0) { tip.style.display = 'none'; return; }
+    let t = readoutHTML(coeffsOf(best));
+    if (CX.lifted) t += `<div>z = ${fnum(CX.L.Z[best])}</div>`;
+    tip.innerHTML = t; tip.style.display = 'block';
+    tip.style.left = Math.max(2, Math.min(p.x + 14, p.r.width - tip.offsetWidth - 4)) + 'px';
+    tip.style.top = (p.y > p.r.height / 2 ? Math.max(2, p.y - tip.offsetHeight - 12) : p.y + 16) + 'px';
+  }
+  $('phBtn').onclick = () => { CX.phase = !CX.phase; cxCtl(); drawCx(false); };
+  $('powBtn').onclick = () => { CX.pow = !CX.pow; cxCtl(); cxKey(); drawCx(false); };
+  $('latBtn').onclick = () => { CX.lat = !CX.lat; CX.hov = -1; cxCtl(); cxKey(); drawCx(false); };
+  $('basisSel').onchange = () => { CX.basis = $('basisSel').value; CX.K = new Array(st.D.d).fill(0); if (st.D.d) CX.K[0] = 3; CX.L = null; CX.hov = -1; CX.pin = null;
+    buildSliders(); cxCtl(); cxKey(); drawCx(false); };
+  $('liftBtn').onclick = () => { CX.lift = !CX.lift; CX.hov = -1; cxCtl(); drawCx(false); };
+  $('resetBtn').onclick = resetView;
+}
+
+// ---------------- toolbar ----------------
+function presetSync() {
+  const i = PRESETS.findIndex(([N, m]) => N === st.N && m === st.m);
+  $('preset').value = String(i);
+}
+function setNM(N, m) {
+  N = Number(N); m = Number(m);
+  if (!Number.isInteger(N) || !Number.isInteger(m)) { $('nIn').value = st.N; $('mIn').value = st.m; return; }
+  N = clamp(N, 3, NMAX); m = clamp(m, 2, N);
+  st.N = N; st.m = m; $('nIn').value = N; $('mIn').value = m;
+  st.D = compute(N, m);
+  st.mv = fullModView(N); cxDefaults(); st.cv = fitCx(); MV.cache = null;
+  presetSync(); drawDigits(); modKey(); cxKey(); drawMod(); drawCx(false); writeHash();
+}
+let hashLive = !!location.hash;
+['pointerdown', 'keydown', 'wheel'].forEach(e => addEventListener(e, () => { hashLive = true; }, { capture: true, once: true }));
+function writeHash() { if (hashLive && !/dump=1/.test(location.hash)) history.replaceState(null, '', `#N=${st.N}&m=${st.m}`); }
+$('preset').innerHTML = '<option value="-1">presets</option>' + PRESETS.map(([N, m], i) => `<option value="${i}">N = ${N}, m = ${m}</option>`).join('');
+$('preset').onchange = () => { const i = Number($('preset').value); if (i >= 0) setNM(...PRESETS[i]); };
+$('nPrev').onclick = () => setNM(st.N - 1, st.m); $('nNext').onclick = () => setNM(st.N + 1, st.m);
+$('mPrev').onclick = () => setNM(st.N, st.m - 1); $('mNext').onclick = () => setNM(st.N, st.m + 1);
+for (const id of ['nIn', 'mIn']) {
+  const go = () => setNM($('nIn').value.trim(), $('mIn').value.trim());
+  $(id).addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  $(id).addEventListener('change', go);
+}
+$('viewBtn').onclick = e => { e.stopPropagation(); $('viewPop').hidden = !$('viewPop').hidden; $('viewBtn').classList.toggle('on', !$('viewPop').hidden); };
+document.addEventListener('pointerdown', e => { if (!$('viewPop').hidden && !e.target.closest('#viewPop, #viewBtn')) { $('viewPop').hidden = true; $('viewBtn').classList.remove('on'); } });
+const redrawAll = () => { MV.cache = null; drawMod(); drawCx(false); };
+$('tsIn').oninput = () => { document.documentElement.style.setProperty('--ts', $('tsIn').value); redrawAll(); };
+$('dsIn').oninput = () => { st.ds = Number($('dsIn').value); drawMod(); drawCx(false); };
+$('modLines').onchange = () => { st.modLines = $('modLines').checked; drawCx(false); };
+$('phLines').onchange = () => { st.phLines = $('phLines').checked; drawCx(false); };
+$('rootLabs').onchange = () => { st.rootLabs = $('rootLabs').checked; drawMod(); };
+let rsz = null;
+new ResizeObserver(() => { clearTimeout(rsz); rsz = setTimeout(() => { if (st.D) { MV.cache = null; drawMod(); drawCx(false); } }, 60); }).observe($('panes'));
+wireMod(); wireCx();
+
+const q = k => { const r = new RegExp('[#&]' + k + '=(\\d+)').exec(location.hash); return r ? Number(r[1]) : undefined; };
+// #dump=1: every preset's numbers as JSON, for the offline tests
+function cxDump(D) {
+  st.D = D; cxDefaults(); const pw = powersOf(), li = liftInfo(), d = D.d;
+  const samples = [[1], [0, 1], [2, -1, 3], [-3, 2, 1, -1], [5, 0, -2, 1, 1]].map(g => { const cs = new Array(d).fill(0); g.slice(0, d).forEach((v, i) => cs[i] = v);
+    let re = 0, im = 0; cs.forEach((c, i) => { re += c * pw.P[i][0]; im += c * pw.P[i][1]; }); return { cs, re, im, norm: normExact(cs) }; });
+  CX.K = new Array(d).fill(2); CX.L = null; const L = genLattice(), lat = [];
+  for (let i = 0; i < L.n; i += 37) lat.push([coeffsOf(i), L.R[i], L.I[i], L.Z ? L.Z[i] : null]);
+  return { alpha: CX.alpha, P: pw.P, end: pw.end, li: li ? { j: li.j, kind: li.kind, zp: li.zp } : null, samples, lat };
+}
+if (q('dump') === 1) {
+  const out = PRESETS.map(([N, m]) => { const D = compute(N, m);
+    return { N, m, c: D.c, fm: String(D.fm), cont: String(D.F.cont), factors: D.F.factors.map(g => g.map(String)), complete: D.F.complete, ok: D.F.ok,
+      vals: D.vals.map(String), roots: D.roots, count: D.count, NF: D.NF, local: D.local.map(L => [L.p, L.e, L.count, L.countP]), zs: D.zs.map(z => [z.re, z.im]), ...cxDump(D) }; });
+  $('dump').textContent = JSON.stringify(out);
+}
+const HASH0 = location.hash;
+setNM(q('N') !== undefined ? q('N') : st.N, q('m') !== undefined ? q('m') : st.m);
+{ // right-panel state from the hash, for screenshots: ph=0 pw=1 lat=1 basis=1 (all roots) K=3,3,0 lift=1 a=<root index>
+  const hs = HASH0, g = k => { const r = new RegExp('[#&]' + k + '=([-0-9.,]+)').exec(hs); return r ? r[1] : undefined; };
+  if (g('a') !== undefined && st.D.zs[+g('a')]) CX.alpha = +g('a');
+  if (g('ph') === '0') CX.phase = false;
+  if (g('pw') === '1') CX.pow = true; if (g('pw') === '0') CX.pow = false;
+  if (g('basis') === '1') CX.basis = 'roots';
+  if (g('lat') === '1') CX.lat = true;
+  if (g('K')) g('K').split(',').forEach((k, i) => { if (i < CX.K.length) CX.K[i] = clamp(+k || 0, 0, KMAX); });
+  if (g('pin')) { const pv = g('pin').split(',').map(Number); CX.pin = CX.K.map((_, i) => pv[i] || 0); }
+  if (g('yaw')) CX.yaw = +g('yaw'); if (g('pitch')) CX.pitch = +g('pitch');
+  CX.L = null; buildSliders(); cxCtl();
+  if (g('lift') === '1' && !$('liftBtn').disabled) CX.lift = true;
+  cxCtl(); st.cv = fitCx();
+  if (g('half')) st.cv.half = +g('half'); if (g('cx')) st.cv.cx = +g('cx'); if (g('cy')) st.cv.cy = +g('cy');
+  cxKey(); drawCx(false);
+}
+window.__nfs = { st, CX, drawCx, $ };   // for the offline tests
+})();
+</script>
+</body>
+</html>
