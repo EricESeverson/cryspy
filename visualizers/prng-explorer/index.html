@@ -3,13 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PRNG Explorer v4</title>
+<title>PRNG Explorer v5</title>
 <style>
 :root {
   --bg: #fafaf7; --panel: #ffffff; --ink: #1d1d1f; --muted: #6b6b70; --line: #d9d9de;
   --new: #c0392b; --dot: 30, 90, 160; --dotB: 200, 110, 20; --good: #1e8449; --bad: #c0392b;
 }
 * { box-sizing: border-box; }
+html, body { overflow-x: clip; }
 body { margin: 0; background: var(--bg); color: var(--ink);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 18px; }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
@@ -30,8 +31,8 @@ button.on { background: #1d1d1f; color: #fff; border-color: #1d1d1f; }
 #toolbar input[type=number] { width: 100px; font: inherit; font-size: 16px; padding: 5px; border: 1px solid var(--line); border-radius: 6px; }
 #toolbar label { font-size: 15px; color: var(--muted); }
 .pop { position: relative; }
-.pop > .panel { display: none; position: absolute; right: 0; top: 42px; background: var(--panel); border: 1px solid var(--line);
-  border-radius: 10px; padding: 14px 18px; box-shadow: 0 8px 24px rgba(0,0,0,.12); width: 520px; max-width: 92vw;
+.pop > .panel { display: none; position: fixed; right: 16px; top: 60px; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 10px; padding: 14px 18px; box-shadow: 0 8px 24px rgba(0,0,0,.12); width: 520px; max-width: calc(100vw - 32px); max-height: calc(100vh - 80px); overflow-y: auto;
   font-size: 16px; line-height: 1.45; }
 .pop.open > .panel { display: block; }
 main { padding: 16px; max-width: 1500px; margin: 0 auto; }
@@ -121,6 +122,10 @@ button:disabled:hover { background: #fff; } button.on:disabled:hover { backgroun
 #squaring text.lbl.oncyc { fill: #fff; }
 #squaring.bitcolor text.lbl { fill: #1d1d1f; }
 .gotomap { margin-top: 12px; }
+@media (max-width: 900px) {
+  #squaring .pics, #squaring .pics.one { height: auto; grid-template-columns: minmax(0,1fr); grid-template-rows: none; }
+  #squaring .pic, #squaring .pic.big { grid-column: auto; grid-row: auto; height: 60vh; min-height: 320px; }
+}
 /* Inside tab */
 #insideA { font-size: 17px; }
 #insideA .cap { color: var(--muted); font-size: 15px; margin: 4px 0 10px; line-height: 1.4; }
@@ -157,7 +162,7 @@ table.ops .chg { color: #c0392b; font-weight: 700; }
 <body>
 
 <div id="toolbar">
-  <span class="title">PRNG Explorer <span class="ver" id="ver">v4</span></span>
+  <span class="title">PRNG Explorer <span class="ver" id="ver">v5</span></span>
   <span class="seg"><button id="tabInside" class="on">Algorithm Walkthrough</button><button id="tabExplore">Explore</button><button id="tabCompare">Compare</button><button id="tabSquare" title="Blum Blum Shub only: every number mod p·q and where squaring sends it">Squaring map</button></span>
   <span class="sep"></span>
   <button id="bNext">Next</button>
@@ -1195,7 +1200,11 @@ $("tabExplore").onclick = () => setTab("explore");
 $("tabCompare").onclick = () => setTab("compare");
 $("tabInside").onclick = () => setTab("inside");
 $("tabSquare").onclick = () => setTab("square");
-$("aboutBtn").onclick = e => { e.stopPropagation(); $("aboutPop").classList.toggle("open"); };
+$("aboutBtn").onclick = e => {
+  e.stopPropagation();
+  $("aboutPop").querySelector(".panel").style.top = ($("aboutBtn").getBoundingClientRect().bottom + 6) + "px";
+  $("aboutPop").classList.toggle("open");
+};
 document.addEventListener("click", e => { if (!$("aboutPop").contains(e.target)) $("aboutPop").classList.remove("open"); });
 /* ---------------- Squaring map: the whole graph of x -> x^2 mod N (Blum Blum Shub) ---------------- */
 const SQ = (() => {
