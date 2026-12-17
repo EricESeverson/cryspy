@@ -17,7 +17,10 @@
 | [`factoring.py`](factoring.py) | finding a factor: Pollard p - 1, Dixon, Lehmer's sieve, the quadratic sieve |
 | [`discrete_log.py`](discrete_log.py) | discrete logs mod p: brute force, window, rho, Pohlig-Hellman, index calculus, and the front door `dlog` |
 | [`group_dlog.py`](group_dlog.py) | the same discrete log algorithms for any group |
-| [`elliptic.py`](elliptic.py) | elliptic curves mod p: `EllipticPoint` (P + Q, k * P), `lift_x`, `sqrt_mod`, and `EllipticCurve`, a curve as a group |
+| [`elliptic.py`](elliptic.py) | elliptic curves mod p: `EllipticPoint` (P + Q, k * P), `lift_x`, `sqrt_mod`, `EllipticCurve` (a curve as a group), and the curve secp256k1 |
+| [`hashes.py`](hashes.py) | `sha256` of an int, bytes or a string, as an integer |
+| [`signing.py`](signing.py) | RSA, ElGamal, DSA and ECDSA signatures (DSA and ECDSA are one algorithm in any group), and signature stacks that write a signature as text |
+| [`commitment.py`](commitment.py) | commitments: a hash commitment, and Pedersen commitments mod p and on an elliptic curve (secp256k1 by default) |
 | [`speedups.py`](speedups.py) | faster quadratic sieve and index calculus, for the Powers of Ten Walk |
 | [`profiling/`](profiling/) | answer checking and timing tables for your own `is_prime`, factoring and dlog functions |
 | [`unit1_test/`](unit1_test/) | the data behind the Unit 1 test (ciphertexts, toy English) |
