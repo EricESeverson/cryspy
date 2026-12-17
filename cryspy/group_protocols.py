@@ -5,16 +5,17 @@ ciphers.py wraps these for a CryptoStack: the message space is the group,
 and the ciphertext space is pairs of group elements.
 """
 
-import secrets
+from . import prng
 
 
 def private_exponent(G) -> int:
     """A random secret 1 <= a < |G|.
 
-    secrets, not random: random is predictable from its past outputs, and a
+    From cryspy's own ChaCha20 stream (prng.py), not Python's random:
+    random (the Mersenne twister) is predictable from its past outputs, and a
     secret exponent must not be.
     """
-    return secrets.randbelow(G.order() - 1) + 1
+    return prng.randbelow(G.order() - 1) + 1
 
 
 def dh_public(G, g, a: int):
