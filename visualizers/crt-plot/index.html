@@ -1,0 +1,648 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CRT Plot v15</title>
+<script>try{if(localStorage.getItem('handout-motif')==='hd')document.documentElement.dataset.motif='hd';}catch(e){}</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/dreampulse/computer-modern-web-font@master/font/Serif/cmun-serif.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/dreampulse/computer-modern-web-font@master/font/Typewriter/cmun-typewriter.css">
+<style>
+:root {
+  --bg: #FFFFFF; --panel: #F3F3F8; --box: #EDEDF5; --box-line: #C7C6DC; --box-rule: #B9B8D3;
+  --line: #DCDBEA; --ink: #1C1B2E; --dim: #55546E; --faint: #8E8DA6; --accent: #3B397B;
+  --tint: #E3E3F0; --err: #A3322A;
+  --c0: #3B397B; --c1: #eb6834; --c2: #1baf7a; --c3: #2a78d6; --c4: #e87ba4; --c5: #eda100; --c6: #6250d6; --c7: #008300;
+  --serif: "Computer Modern Serif", "Latin Modern Roman", Georgia, serif;
+  --mono: "Computer Modern Typewriter", "Latin Modern Mono", ui-monospace, Menlo, monospace;
+  --ts: 1.15;
+}
+:root[data-motif="hd"] {
+  --bg: #17171F; --panel: #121219; --box: #212030; --box-line: #3A3956; --box-rule: #44436A;
+  --line: #33324A; --ink: #E9E8F3; --dim: #A7A6C0; --faint: #75748F; --accent: #A6A3EE;
+  --tint: #2C2B45; --err: #FF8F80;
+  --c0: #A6A3EE; --c1: #d95926; --c2: #199e70; --c3: #3987e5; --c4: #d55181; --c5: #c98500; --c6: #9085e9; --c7: #2aa52a;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--panel); color: var(--ink); font: calc(17px * var(--ts))/1.45 var(--serif); }
+#bar { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center;
+  padding: 8px 14px; background: var(--box); border-bottom: 1px solid var(--box-rule); }
+#bar .title { font-size: 1.3em; font-weight: 700; white-space: nowrap; }
+.grp { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+.sep { width: 1px; align-self: stretch; background: var(--box-rule); }
+.right { margin-left: auto; position: relative; }
+button { font: .9em var(--serif); padding: 3px 10px; border-radius: 5px; cursor: pointer;
+  border: 1px solid var(--box-line); background: var(--bg); color: var(--ink); white-space: nowrap; }
+button:hover { background: var(--tint); color: var(--accent); }
+button.on { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+input[type=text] { font: 1.05em var(--mono); padding: 2px 6px; border: 1px solid var(--box-line);
+  border-radius: 4px; background: var(--bg); color: var(--ink); }
+input[type=text]:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+#n { width: 7ch; text-align: center; }
+.var { font-style: italic; font-size: 1.1em; }
+#fns { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+#aIn { width: 6ch; text-align: center; } #bIn { width: 4ch; text-align: center; border-radius: 0 5px 5px 0; }
+.pair { display: inline-flex; margin-left: 6px; }
+.pair button { font-family: var(--mono); }
+.pair button:first-child { border-radius: 5px 0 0 5px; border-right: none; }
+.pair button:last-child { border-radius: 0 5px 5px 0; }
+#aMulB { border-radius: 5px 0 0 5px !important; border-right: none; }
+.quiet:not(.on) { color: var(--faint); border-style: dashed; }
+.fn { display: flex; align-items: center; gap: 5px; }
+.fn .sw { width: 18px; height: 18px; border-radius: 50%; border: 2px solid; cursor: pointer; flex: none; }
+.fn input { width: 11ch; }
+.fn.bad input { outline: 2px solid var(--err); outline-offset: -1px; }
+.fn .info { font-size: .8em; color: var(--dim); white-space: nowrap; }
+.fn.bad .info { color: var(--err); }
+.fn .del { padding: 0 6px; font-size: .85em; color: var(--faint); border-color: transparent; background: none; }
+main { padding: 14px; }
+.win { background: var(--bg); border: 1px solid var(--box-line); border-left: 4px solid var(--box-rule); border-radius: 6px;
+  margin: 0 auto; max-width: 1100px; }
+.win > h2 { margin: 0; padding: 5px 12px; background: var(--box); border-bottom: 1px solid var(--box-rule);
+  font-size: 1.05em; font-weight: 700; border-radius: 0 6px 0 0; min-height: 2.1em; }
+.sub { font-weight: 400; color: var(--dim); font-family: var(--mono); font-size: .9em; }
+#wrap { position: relative; padding: 8px; }
+canvas { display: block; width: 100%; height: min(78vh, 900px); touch-action: none; cursor: crosshair; }
+.pop { display: none; position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; background: var(--bg);
+  border: 1px solid var(--box-line); border-radius: 6px; padding: 10px 14px; width: max-content; max-width: 34em;
+  box-shadow: 0 4px 18px rgba(0,0,0,.15); font-size: .95em; }
+.pop.open { display: block; }
+.pop .row { display: flex; gap: 6px; align-items: center; margin: 4px 0; }
+.pop .lab { min-width: 6em; color: var(--dim); }
+.pop code { font-family: var(--mono); background: var(--tint); padding: 0 4px; border-radius: 3px; }
+#rowPop { display: none; position: fixed; z-index: 30; background: var(--bg); border: 1px solid var(--box-line);
+  border-radius: 6px; padding: 8px 10px; box-shadow: 0 4px 18px rgba(0,0,0,.18); font-size: .9em; }
+#rowPop.open { display: block; }
+#rowPop .cols { display: flex; gap: 6px; margin-bottom: 8px; }
+#rowPop .cols span { width: 22px; height: 22px; border-radius: 50%; cursor: pointer; border: 2px solid transparent; }
+#rowPop .cols span.on { border-color: var(--ink); box-shadow: inset 0 0 0 2px var(--bg); }
+#rowPop .row { display: flex; gap: 6px; align-items: center; margin: 4px 0; }
+#rowPop input[type=range] { accent-color: var(--accent); width: 140px; }
+.small { font-size: .85em; color: var(--dim); white-space: nowrap; }
+#splits button { font-family: var(--mono); }
+canvas { cursor: grab; }
+input[type=range] { accent-color: var(--accent); width: 170px; }
+#gradKey { display: inline-block; width: 70px; height: 12px; border-radius: 3px; vertical-align: middle; }
+#revV { font-family: var(--mono); min-width: 4ch; }
+.pop ul { margin: 4px 0; padding-left: 1.2em; }
+</style>
+</head>
+<body>
+<div id="bar">
+  <span class="title">CRT Plot <span class="sub ver">v15</span></span>
+  <div class="grp"><span class="var">n</span>
+    <button id="nDown">&#9664;</button><input type="text" id="n" value="247"><button id="nUp">&#9654;</button><span id="presets"></span></div>
+  <div class="sep"></div>
+  <div class="grp" id="splitGrp"><span class="small">grid</span><span id="splits"></span></div>
+  <div class="sep"></div>
+  <div class="grp"><button id="play">Morph &#9654;</button><input type="range" id="morph" min="0" max="1" step="0.001" value="0"></div>
+  <div class="sep"></div>
+  <div class="grp"><button id="grad" title="color each dot by x, from 0 to n - 1">color by x</button><span id="gradKey"></span>
+    <button id="revPlay">x &#9654;</button><span class="var">x</span> &le; <input type="range" id="rev" min="0" max="2032" step="1" value="2032"><span id="revV" class="small"></span></div>
+  <div class="sep"></div>
+  <div class="grp"><button id="reset">Reset view</button><span class="small">lock</span><button id="lkTop">top</button><button id="lkP">side: x mod p</button><button id="lkQ">side: x mod q</button></div>
+  <div class="grp right">
+    <button id="viewBtn">View &#9662;</button>
+    <button id="helpBtn">?</button>
+    <div class="pop" id="viewPop">
+      <div class="row"><span class="lab">Text</span><button data-ts="1">small</button><button data-ts="1.15">normal</button><button data-ts="1.4">large</button></div>
+      <div class="row"><span class="lab">Dots</span><button data-dot="0.6">small</button><button data-dot="1">auto</button><button data-dot="1.8">big</button></div>
+      <div class="row"><span class="lab">Fold</span><button id="ordBig" class="on">bigger modulus first</button><button id="ordSmall">smaller first</button><button id="ordBoth">both at once</button></div>
+
+      <div class="row"><span class="lab">Theme</span><button id="motif">light / dark</button></div>
+    </div>
+    <div class="pop" id="helpPop">
+      Write <i>n</i> = <i>p</i>&middot;<i>q</i> with gcd(<i>p</i>, <i>q</i>) = 1. Each input <i>x</i> sits on the floor at its CRT point
+      (<i>x</i> mod <i>p</i>, <i>x</i> mod <i>q</i>), and its dot stands at height <i>f</i>(<i>x</i>) mod <i>n</i>.
+      "grid" picks the split when <i>n</i> has more than one.
+      <p style="margin:.5em 0 .2em">The map is <i>x</i> &#8594; <i>x</i><sup><i>a</i></sup> mod <i>n</i>. Type <i>a</i> as a number or an expression
+      (<code>6!</code>, <code>(13-1)(19-1)/2</code>); &divide;2, &times;2 and &times;<i>b</i> change it; dots slide to their new heights.
+      Negative <i>a</i> uses inverses (no dot where there is none). <b>&plusmn;1 rows</b> marks the inputs with <i>x</i><sup><i>a</i></sup> &equiv; 1 or <i>n</i> &minus; 1.
+      Clicking a dot marks every input with the same value, and the mark follows that input as <i>a</i> changes.</p>
+      <b>Morph</b>: each input <i>x</i> starts at (<i>x</i>, <i>x</i>) on the diagonal of the <i>n</i> &times; <i>n</i> square, so seen square-on it is the plain graph
+      (<i>x</i>, <i>f</i>(<i>x</i>) mod <i>n</i>). The first fold slides pieces back by multiples of one modulus; the camera then zooms in on the home box;
+      then the other fold brings every remaining point in. View sets the order: bigger first, smaller first, or both at once, where each point becomes two copies: one slides to x mod p, the other to x mod q, then each makes the other slide and they meet at (x mod p, x mod q). Points below both moduli never move, so they never split.
+      Floor scale is the same on both axes throughout. Heights never change.
+      Factorial is allowed: <code>x^6!</code> means <i>x</i><sup>720</sup>.</p><p style="margin:.5em 0 0">Drag to turn the picture, scroll to zoom. The lock buttons hold the camera straight down (top) or square-on to one side for the whole morph; the side named is the floor axis running across the screen. Dragging releases the lock. <b>color by x</b> shades each dot by its input, blue (0) through green and orange to pink (<i>n</i> &minus; 1), so you can follow inputs through the folds. The <i>x</i> &le; slider (or <i>x</i> &#9654;) draws only the inputs up to that value, at any stage of the morph. Hover a dot to read it; click to pin
+      <i>x</i>, then &larr; &rarr; step it. 
+    </div>
+  </div>
+  <div id="fns">
+    <span><span class="var">x</span> &#8594; <span class="var">x</span><sup><i>a</i></sup> mod <span class="var">n</span></span>
+    <div class="grp"><span class="var">a</span><button id="aDown">&#9664;</button><input type="text" id="aIn" spellcheck="false"><button id="aUp">&#9654;</button>
+      <span class="pair"><button id="aHalf">&divide;2</button><button id="aDbl">&times;2</button></span>
+      <span class="pair"><button id="aMulB">&times;b</button><input type="text" id="bIn" value="3"></span></div>
+    <span id="hits" class="small"></span><span id="aErr" class="small" style="color:var(--err)"></span>
+    <button id="pm1" class="quiet" title="mark x with x^a = 1 or n - 1">&plusmn;1 rows</button>
+  </div>
+</div>
+<div id="rowPop"><div class="cols"></div>
+  <div class="row"><span>Size</span><input type="range" id="rowSize" min="0.3" max="4" step="0.1"><span id="rowSizeV"></span></div>
+  <div class="row"><button id="rowHide"></button></div></div>
+<main>
+  <div class="win">
+    <h2>CRT plot <span class="sub" id="read"></span></h2>
+    <div id="wrap"><canvas id="cv"></canvas></div>
+  </div>
+</main>
+<script>
+// ---------- parser: x, integers, + - * ^ ( ), implicit multiplication ----------
+function tokenize(s) {
+  const t = []; let i = 0;
+  while (i < s.length) {
+    const c = s[i];
+    if (/\s/.test(c)) { i++; continue; }
+    if (/\d/.test(c)) { let j = i; while (j < s.length && /\d/.test(s[j])) j++; t.push({k:'num', v:BigInt(s.slice(i,j))}); i = j; continue; }
+    if (c === 'x' || c === 'X') { t.push({k:'x'}); i++; continue; }
+    if (c === '*' && s[i+1] === '*') { t.push({k:'^'}); i += 2; continue; }
+    if ('+-*^()!'.includes(c)) { t.push({k:c}); i++; continue; }
+    if (c === '−') { t.push({k:'-'}); i++; continue; }
+    if (c === '·' || c === '×') { t.push({k:'*'}); i++; continue; }
+    throw new Error(`can't read "${c}"`);
+  }
+  return t;
+}
+function parse(s) {
+  const t = tokenize(s); let p = 0;
+  const peek = () => t[p] && t[p].k;
+  function expr() {
+    let a = term();
+    while (peek() === '+' || peek() === '-') { const op = t[p++].k; a = {op, a, b: term()}; }
+    return a;
+  }
+  function term() {
+    let a = unary();
+    for (;;) {
+      if (peek() === '*') { p++; a = {op:'*', a, b: unary()}; }
+      else if (peek() === 'num' || peek() === 'x' || peek() === '(') a = {op:'*', a, b: power()};
+      else return a;
+    }
+  }
+  function unary() { if (peek() === '-') { p++; return {op:'neg', a: unary()}; } if (peek() === '+') { p++; return unary(); } return power(); }
+  function power() { let a = atom(); while (peek() === '!') { p++; a = {op:'!', a}; } if (peek() === '^') { p++; return {op:'^', a, b: unary()}; } return a; }
+  function atom() {
+    const k = peek();
+    if (k === 'num') return {op:'num', v: t[p++].v};
+    if (k === 'x') { p++; return {op:'x'}; }
+    if (k === '(') { p++; const e = expr(); if (peek() !== ')') throw new Error('missing )'); p++; return e; }
+    throw new Error(k ? `unexpected ${k}` : 'incomplete');
+  }
+  if (!t.length) throw new Error('empty');
+  const e = expr();
+  if (p < t.length) throw new Error(`unexpected ${t[p].k}`);
+  return e;
+}
+const UNDEF = null;
+function egcdInv(a, n) { // inverse of a mod n or null
+  let [r0, r1, s0, s1] = [n, ((a % n) + n) % n, 0n, 1n];
+  while (r1) { const q = r0 / r1; [r0, r1] = [r1, r0 - q*r1]; [s0, s1] = [s1, s0 - q*s1]; }
+  return r0 === 1n ? ((s0 % n) + n) % n : null;
+}
+function powmod(b, e, n) { let r = 1n % n; b %= n; while (e > 0n) { if (e & 1n) r = r*b % n; b = b*b % n; e >>= 1n; } return r; }
+// exact integer value (for exponents)
+function exact(e, x) {
+  switch (e.op) {
+    case 'num': return e.v; case 'x': return x;
+    case 'neg': return -exact(e.a, x);
+    case '+': return exact(e.a, x) + exact(e.b, x);
+    case '-': return exact(e.a, x) - exact(e.b, x);
+    case '*': return exact(e.a, x) * exact(e.b, x);
+    case '^': { const b = exact(e.a, x), k = exact(e.b, x);
+      if (k < 0n) throw new Error('negative exponent inside an exponent');
+      if (k > 4096n && (b > 1n || b < -1n)) throw new Error('exponent too large');
+      return b ** k; }
+    case '!': { const k = exact(e.a, x); if (k < 0n) throw new Error('factorial of a negative'); if (k > 3000n) throw new Error('factorial too large');
+      let r = 1n; for (let i = 2n; i <= k; i++) r *= i; return r; }
+  }
+}
+function evalMod(e, x, n) {
+  switch (e.op) {
+    case 'num': return e.v % n; case 'x': return x % n;
+    case 'neg': { const a = evalMod(e.a, x, n); return a === UNDEF ? UNDEF : (n - a) % n; }
+    case '+': case '-': case '*': {
+      const a = evalMod(e.a, x, n); if (a === UNDEF) return UNDEF;
+      const b = evalMod(e.b, x, n); if (b === UNDEF) return UNDEF;
+      return e.op === '+' ? (a + b) % n : e.op === '-' ? ((a - b) % n + n) % n : a * b % n; }
+    case '^': {
+      let b = evalMod(e.a, x, n); if (b === UNDEF) return UNDEF;
+      let k = exact(e.b, x);
+      if (k < 0n) { b = egcdInv(b, n); if (b === null) return UNDEF; k = -k; }
+      return powmod(b, k, n); }
+    case '!': { const k = exact(e.a, x); if (k < 0n) throw new Error('factorial of a negative');
+      let r = 1n % n; for (let i = 2n; i <= k && r; i++) r = r * i % n; return r; }
+  }
+}
+
+// ---------- state ----------
+const NMAX = 200000;
+let n = 2047;
+let fns = [];      // {src, ast, err, vals: Int32Array (-1 = undefined), hidden, color}
+let view = null;   // {x0,x1,y0,y1}
+let hoverX = null, pinX = null, dotScale = 1;
+let P = 23, Q = 89, cam = null;
+const PALETTE = 8; let nextColor = 0;
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+function compute(f) {
+  f.vals = null; f.err = null; f.hits = 0;
+  if (!f.src.trim()) { f.ast = null; return; }
+  try { f.ast = parse(f.src); } catch (e) { f.ast = null; f.err = e.message; return; }
+  const N = BigInt(n), out = new Int32Array(n), seen = new Uint8Array(n);
+  try {
+    for (let i = 0; i < n; i++) { const v = evalMod(f.ast, BigInt(i), N); if (v === UNDEF) out[i] = -1; else { out[i] = Number(v); if (!seen[out[i]]) { seen[out[i]] = 1; f.hits++; } } }
+  } catch (e) { f.err = e.message; return; }
+  f.vals = out;
+}
+
+// ---------- the power map x -> x^a ----------
+let aSrc = '6', aVal = 6n, showPm1 = false, tween = null;   // tween: {prev, t0}
+const aIn = document.getElementById('aIn');
+function setA(src, fromInput) {
+  src = String(src).trim(); const err = document.getElementById('aErr'); err.textContent = '';
+  let v;
+  try { const ast = parse(src); if (/x/i.test(src)) throw new Error('a is a number'); v = exact(ast, 0n); }
+  catch (e) { err.textContent = e.message; return; }
+  aSrc = src; aVal = v; if (!fromInput) aIn.value = src;
+  const f = fns[0], prev = f.vals;
+  f.src = 'x^(' + src + ')'; compute(f);
+  if (prev && f.vals && prev.length === f.vals.length) tween = {prev, t0: performance.now()};
+  renderRows(); draw(); saveHash();
+  if (tween) { const tick = () => { draw(); if (tween && performance.now() - tween.t0 < 650) requestAnimationFrame(tick); else { tween = null; draw(); } }; requestAnimationFrame(tick); }
+}
+aIn.addEventListener('keydown', e => { if (e.key === 'Enter') setA(aIn.value); });
+aIn.addEventListener('change', () => setA(aIn.value));
+const aStep = d => setA(String(aVal + d));
+document.getElementById('aDown').onclick = () => aStep(-1n);
+document.getElementById('aUp').onclick = () => aStep(1n);
+document.getElementById('aHalf').onclick = () => { if (aVal % 2n === 0n) setA(String(aVal / 2n)); };
+document.getElementById('aDbl').onclick = () => setA(String(aVal * 2n));
+document.getElementById('aMulB').onclick = () => { const b = BigInt(Math.trunc(+document.getElementById('bIn').value || 1)); setA(String(aVal * b)); };
+document.getElementById('pm1').onclick = () => { showPm1 = !showPm1; document.getElementById('pm1').classList.toggle('on', showPm1); draw(); };
+
+// ---------- function rows (unused: one power map only) ----------
+const fnsEl = document.getElementById('fns');
+function addFn(src, focus) {
+  const f = {src, hidden: false, size: 1, color: nextColor++ % PALETTE};
+  fns.push(f); compute(f); renderRows(); draw(); saveHash();
+  if (focus) fnsEl.querySelectorAll('.fn input')[fns.length - 1].focus();
+}
+function rowInfo(f) {
+  if (f.err) return f.err;
+  if (!f.vals) return '';
+  return `${f.hits} value${f.hits === 1 ? '' : 's'}`;
+}
+function renderRows() {
+  const f = fns[0]; document.getElementById('hits').textContent = f && f.vals ? `${f.hits} value${f.hits === 1 ? '' : 's'} hit` : '';
+  document.getElementById('aHalf').disabled = aVal % 2n !== 0n;
+}
+function renderRowsOld() {
+  fnsEl.innerHTML = '';
+  fns.forEach((f, i) => {
+    const d = document.createElement('div'); d.className = 'fn' + (f.err ? ' bad' : '');
+    const col = css('--c' + f.color);
+    d.innerHTML = `<span class="sw" title="show / hide" style="border-color:${col};background:${f.hidden ? 'transparent' : col}"></span>
+      <input type="text" spellcheck="false" value="${f.src.replace(/"/g,'&quot;')}"><span class="info"></span><button class="del" title="remove">&#10005;</button>`;
+    d.querySelector('.info').textContent = rowInfo(f);
+    const inp = d.querySelector('input');
+    inp.style.width = Math.max(8, f.src.length + 2) + 'ch';
+    inp.addEventListener('input', () => {
+      f.src = inp.value; inp.style.width = Math.max(8, f.src.length + 2) + 'ch';
+      compute(f); d.className = 'fn' + (f.err ? ' bad' : ''); d.querySelector('.info').textContent = rowInfo(f);
+      draw(); saveHash();
+    });
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') addFn('', true); });
+    d.querySelector('.sw').onclick = e => { e.stopPropagation(); openRowPop(f, e.currentTarget); };
+    d.querySelector('.del').onclick = () => { fns.splice(i, 1); renderRows(); draw(); saveHash(); };
+    fnsEl.appendChild(d);
+  });
+  const add = document.createElement('button'); add.textContent = '+ function'; add.onclick = () => addFn('', true);
+  fnsEl.appendChild(add);
+}
+
+// ---------- n ----------
+const nIn = document.getElementById('n');
+function setN(v, keepView) {
+  v = Math.max(2, Math.min(NMAX, Math.floor(v) || 2));
+  n = v; nIn.value = v; buildGrad(); revK = null; syncRev(); fns.forEach(compute); chooseSplit(); renderRows();
+  if (!keepView) resetView();
+  if (pinX !== null && pinX >= n) pinX = null;
+  draw(); saveHash();
+}
+nIn.addEventListener('change', () => setN(+nIn.value));
+nIn.addEventListener('keydown', e => { if (e.key === 'Enter') setN(+nIn.value); });
+document.getElementById('nDown').onclick = () => setN(n - 1);
+document.getElementById('nUp').onclick = () => setN(n + 1);
+[143, 221, 247, 323, 437, 2033, 2047].forEach(v => { const b = document.createElement('button'); b.textContent = v; b.title = primePowers(v).join(' \u00b7 ');
+  b.onclick = () => setN(v); document.getElementById('presets').appendChild(b); });
+
+// ---------- CRT split ----------
+function primePowers(m) { const out = []; for (let d = 2; d * d <= m; d++) if (m % d === 0) { let pp = 1; while (m % d === 0) { m /= d; pp *= d; } out.push(pp); } if (m > 1) out.push(m); return out; }
+function splits() { // coprime pairs (p, q), p <= q, p > 1
+  const pp = primePowers(n), res = [];
+  for (let mask = 1; mask < (1 << pp.length) - 1; mask++) { let a = 1; pp.forEach((v, i) => { if (mask >> i & 1) a *= v; });
+    if (a <= n / a) res.push([a, n / a]); }
+  return res.sort((s, t) => s[0] - t[0]);
+}
+function chooseSplit(want) {
+  const ss = splits(), el = document.getElementById('splits'); el.innerHTML = '';
+  if (!ss.length) { P = 1; Q = n; el.innerHTML = `<span class="small" style="color:var(--err)">${n} is a prime power: no CRT split</span>`; return; }
+  let pick = ss.find(s => s[0] === want) || ss.find(s => s[0] === P && s[1] === Q) || ss[Math.floor((ss.length - 1) / 2)];
+  // default: most balanced split
+  if (want === undefined && !ss.find(s => s[0] === P && s[1] === Q)) pick = ss[ss.length - 1];
+  [P, Q] = pick;
+  ss.forEach(s => { const b = document.createElement('button'); b.textContent = `${s[0]} × ${s[1]}`;
+    if (s[0] === P) b.className = 'on'; b.onclick = () => { chooseSplit(s[0]); draw(); saveHash(); }; el.appendChild(b); });
+}
+
+// ---------- camera and morph ----------
+const DEG = Math.PI / 180;
+let morph = 0, order = 'big', lock = null, playing = null;
+// ---------- color by x, and reveal x <= k ----------
+let gradByX = false, revK = null, revPlaying = null, gradCols = [];
+const VIR = [[47, 95, 208], [21, 152, 166], [127, 182, 54], [235, 154, 37], [210, 63, 110]];   // Euclid widget palette
+function vir(t) { const u = t * (VIR.length - 1), i = Math.min(VIR.length - 2, Math.floor(u)), f = u - i;
+  return 'rgb(' + VIR[i].map((c, j) => Math.round(c + (VIR[i + 1][j] - c) * f)).join(',') + ')'; }
+function buildGrad() { gradCols = Array.from({length: n}, (_, x) => vir(n > 1 ? x / (n - 1) : 0)); }
+document.getElementById('gradKey').style.background = `linear-gradient(90deg, ${[0, .25, .5, .75, 1].map(vir).join(',')})`;
+function setGrad(v) { gradByX = v; document.getElementById('grad').classList.toggle('on', v); document.getElementById('gradKey').style.display = v ? 'inline-block' : 'none'; }
+const revIn = document.getElementById('rev');
+function syncRev() { revIn.max = n - 1; const k = revK === null ? n - 1 : Math.min(revK, n - 1); revIn.value = k;
+  document.getElementById('revV').textContent = k; }
+revIn.addEventListener('input', () => { stopRev(); revK = +revIn.value >= n - 1 ? null : +revIn.value; syncRev(); draw(); });
+function stopRev() { if (revPlaying) cancelAnimationFrame(revPlaying); revPlaying = null; document.getElementById('revPlay').innerHTML = 'x &#9654;'; }
+document.getElementById('revPlay').onclick = () => {
+  if (revPlaying) { stopRev(); return; }
+  let k = revK === null ? -1 : revK, last = performance.now(); const rate = n / 8000;   // whole range in about 8 s
+  if (k >= n - 1) k = -1;
+  document.getElementById('revPlay').innerHTML = 'x &#10074;&#10074;';
+  const step = now => { k = Math.min(n - 1, k + Math.max(1, Math.round((now - last) * rate))); last = now;
+    revK = k >= n - 1 ? null : k; syncRev(); draw();
+    if (k >= n - 1) { stopRev(); return; } revPlaying = requestAnimationFrame(step); };
+  revPlaying = requestAnimationFrame(step);
+};
+document.getElementById('grad').onclick = () => { setGrad(!gradByX); draw(); };
+function resetView() { cam = {az: -35 * DEG, el: 28 * DEG, zoom: 1, px: 0, py: 0}; }
+document.getElementById('reset').onclick = () => { setLock(null); resetView(); draw(); };
+// camera locks: straight down, or square-on to one side (the other floor axis points at the viewer)
+const LOCKS = {top: {az: 0, el: 90 * DEG}, p: {az: 0, el: 0}, q: {az: -90 * DEG, el: 0}};
+const LOCK_BTN = {top: 'lkTop', p: 'lkP', q: 'lkQ'};
+function setLock(v) { lock = v; Object.entries(LOCK_BTN).forEach(([k, id]) => document.getElementById(id).classList.toggle('on', k === v)); }
+const setTop = v => setLock(v ? 'top' : null);
+Object.entries(LOCK_BTN).forEach(([k, id]) => document.getElementById(id).onclick = () => { setLock(lock === k ? null : k); draw(); saveHash(); });
+const ease = t => t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t);
+const seg = (t, a, b) => ease((t - a) / (b - a));
+const lerp = (a, b, t) => a + (b - a) * t;
+// stages: turn camera, shear onto diagonal, slide mod q, recenter, slide mod p, zoom to box, square
+const TURN = .14;
+function stages(t) {   // fold 1 at full scale, zoom to the home box, then the rest collapses in
+  // both at once: each point becomes two copies; one slides mod p then mod q, the other mod q then mod p, and they meet
+  if (order === 'both') return {c: seg(t, 0, TURN), f1: seg(t, .18, .45), z: seg(t, .5, .66), f2: seg(t, .7, 1)};
+  return {c: seg(t, 0, TURN), f1: seg(t, .18, .45), z: seg(t, .5, .66), f2: seg(t, .7, 1)};
+}
+const mIn = document.getElementById('morph');
+function setMorph(t) { morph = Math.max(0, Math.min(1, t)); mIn.value = morph; }
+mIn.addEventListener('input', () => { stopPlay(); morph = +mIn.value; draw(); });
+function stopPlay() { if (playing) cancelAnimationFrame(playing); playing = null; document.getElementById('play').innerHTML = 'Morph &#9654;'; }
+document.getElementById('play').onclick = () => {
+  if (playing) { stopPlay(); return; }
+  const dir = morph >= 1 ? -1 : 1, T = 14000; let last = performance.now();
+  document.getElementById('play').innerHTML = 'Morph &#10074;&#10074;';
+  const step = now => { setMorph(morph + dir * (now - last) / T); last = now; draw();
+    if ((dir > 0 && morph >= 1) || (dir < 0 && morph <= 0)) { stopPlay(); return; }
+    playing = requestAnimationFrame(step); };
+  playing = requestAnimationFrame(step);
+};
+function toggle2(a, b, fn) { document.getElementById(a).onclick = () => { fn(true); document.getElementById(a).classList.add('on'); document.getElementById(b).classList.remove('on'); draw(); };
+  document.getElementById(b).onclick = () => { fn(false); document.getElementById(b).classList.add('on'); document.getElementById(a).classList.remove('on'); draw(); }; }
+['ordBig', 'ordSmall', 'ordBoth'].forEach(id => document.getElementById(id).onclick = () => {
+  order = {ordBig: 'big', ordSmall: 'small', ordBoth: 'both'}[id];
+  ['ordBig', 'ordSmall', 'ordBoth'].forEach(j => document.getElementById(j).classList.toggle('on', j === id)); draw(); });
+
+// ---------- drawing ----------
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+let HS = 1, W = 0, H = 0, proj = [], cc = null, F = null;   // cc: camera this frame; F: floor map this frame
+function project(u, v, w) {    // u, v, w roughly in [-.5, .5]
+  const ca = Math.cos(cc.az), sa = Math.sin(cc.az), ce = Math.cos(cc.el), se = Math.sin(cc.el);
+  const x1 = u * ca - v * sa, y1 = u * sa + v * ca;
+  w *= HS;   // height stretch: sqrt 2 at the start so the plain graph is square
+  const up = y1 * se + w * ce, near = -y1 * ce + w * se;
+  const s = Math.min(W, H) * 0.62 * cc.zoom;
+  return [W / 2 + cc.px + x1 * s, H / 2 + cc.py - up * s, near];
+}
+// floor position of x in integer units: A carries x mod p, B carries x mod q
+const posA = x => x - P * Math.floor(x / P) * F.fa, posB = x => x - Q * Math.floor(x / Q) * F.fb;
+const U = A => (A - F.cA) / F.LA, V = B => (B - F.cB) / F.LB, Wz = y => y / (n - 1) - .5;
+function line(a, b) { ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
+function niceStep(m, slots) { const t = m / slots, p = 10 ** Math.floor(Math.log10(Math.max(t, 1e-9))); for (const k of [1, 2, 5, 10]) if (k * p >= t) return Math.max(1, k * p); }
+function draw() {
+  const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  W = r.width; H = r.height;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const st = stages(morph), N1 = n - 1;
+  const fa = order === 'small' ? st.f1 : st.f2, fb = order === 'small' || order === 'both' ? st.f2 : st.f1;   // fold progress on the mod p and mod q axes
+  // extents of the dots right now (integer units)
+  const eA = lerp(N1, P - 1, fa), eB = lerp(N1, Q - 1, fb);
+  // frame: fixed during slides; recenters in z1, zooms to the box in z2, squares at the end
+  const Lz = lerp(N1, Math.max(P, Q) - 1, st.z);   // one scale for both floor axes: true proportions
+
+  const cA = lerp(N1 / 2, (P - 1) / 2, st.z);
+  const cB2 = lerp(N1 / 2, (Q - 1) / 2, st.z);
+  F = {fa, fb, cA, cB: cB2, LA: Lz, LB: Lz, both: order === 'both', r1: st.f1, r2: st.f2};
+  // camera: side view of the plain graph (A across the screen), turning to the user's camera
+  const start = {az: -45 * DEG, el: 0, zoom: 1.25 / Math.SQRT2};   // square-on to the diagonal: the plain graph
+  HS = lock ? 1 : lerp(Math.SQRT2, 1, st.c);
+  cc = lock ? {...LOCKS[lock], zoom: 1.25 * cam.zoom, px: cam.px, py: cam.py}
+    : {az: lerp(start.az, cam.az, st.c), el: lerp(start.el, cam.el, st.c),
+        zoom: lerp(start.zoom, 1, st.c) * cam.zoom, px: cam.px * st.c, py: cam.py * st.c};
+  const turned = lock ? 1 : st.c, fromTop = cc.el > 80 * DEG;
+  const ts = parseFloat(css('--ts')) || 1.15, fs = Math.round(14 * ts);
+  ctx.fillStyle = css('--bg'); ctx.fillRect(0, 0, W, H);
+  const c = project, lo = -.5, hi = .5, a0 = U(0), a1 = U(Math.max(eA, 0)), b0 = V(0), b1 = V(eB);
+  const done = fa === 1 && fb === 1, plain = turned === 0;
+  ctx.lineWidth = 1;
+  // the plane: region swept so far, tiled by copies of the p x q box
+  {
+    const RA = N1, RB = N1;   // the n x n square, tiled by copies of the p x q box
+    const xa0 = U(0), xa1 = U(Math.max(RA, eA)), yb0 = V(0), yb1 = V(Math.max(RB, eB));
+    ctx.globalAlpha = .5; ctx.strokeStyle = css('--box-line');
+    if (ctx.globalAlpha > .01) {
+      for (let a = P; a < RA; a += P) if (P >= n / 120) line(c(U(a), yb0, lo), c(U(a), yb1, lo));
+      for (let b = Q; b < RB; b += Q) line(c(xa0, V(b), lo), c(xa1, V(b), lo));
+      line(c(xa0, yb0, lo), c(xa1, yb0, lo)); line(c(xa1, yb0, lo), c(xa1, yb1, lo)); line(c(xa1, yb1, lo), c(xa0, yb1, lo)); line(c(xa0, yb1, lo), c(xa0, yb0, lo));
+    }
+    ctx.globalAlpha = 1;
+    // the home box
+    ctx.strokeStyle = css('--accent'); ctx.lineWidth = 1.5;
+    const h0 = U(0), h1 = U(P - 1), k0 = V(0), k1 = V(Q - 1);
+    line(c(h0, k0, lo), c(h1, k0, lo)); line(c(h1, k0, lo), c(h1, k1, lo)); line(c(h1, k1, lo), c(h0, k1, lo)); line(c(h0, k1, lo), c(h0, k0, lo));
+    ctx.lineWidth = 1;
+  }
+  if (st.z > .5) { ctx.strokeStyle = css('--line'); ctx.globalAlpha = (st.z - .5) * 2;
+    const gp = P <= 40 ? 1 : niceStep(P, 12), gq = Q <= 40 ? 1 : niceStep(Q, 12);
+    if (P > 1) for (let a = 0; a < P; a += gp) line(c(U(a), b0, lo), c(U(a), b1, lo));
+    for (let b = 0; b < Q; b += gq) line(c(a0, V(b), lo), c(a1, V(b), lo)); ctx.globalAlpha = 1; }
+  // vertical axis at the origin corner
+  ctx.strokeStyle = css('--faint'); ctx.lineWidth = 1.5; if (!fromTop) line(c(a0, b0, lo), c(a0, b0, hi));
+  ctx.font = `${fs}px ${css('--mono')}`; ctx.fillStyle = css('--dim'); ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  const gz = niceStep(n, 6);
+  if (!fromTop) for (let y = 0; y < n; y += gz) { const q = c(a0, b0, Wz(y)); ctx.fillText(y, q[0] - 8, q[1]);
+    ctx.globalAlpha = .35; ctx.strokeStyle = css('--line'); ctx.lineWidth = 1;
+    if (turned < 1) { const g = ctx.globalAlpha; ctx.globalAlpha = g * (1 - turned); line(c(a0, b0, Wz(y)), c(a1, b1, Wz(y))); ctx.globalAlpha = g * turned; }
+    line(c(a0, b0, Wz(y)), c(a1, b0, Wz(y))); if (eB > 0) line(c(a0, b0, Wz(y)), c(a0, b1, Wz(y)));
+    ctx.globalAlpha = .35;
+    ctx.globalAlpha = 1; }
+  // labels. The diagonal is the x-axis. Each floor axis carries a congruence: its coordinate is always
+  // congruent to x mod that modulus (pieces only move by multiples of it), and becomes x mod p once folded.
+  const showA = lock ? lock !== 'q' : turned > .5, showB = lock ? lock !== 'p' : turned > .5;
+  ctx.font = `${fs}px ${css('--mono')}`; ctx.fillStyle = css('--dim');
+  const diagA = 1 - Math.max(fa, fb, F.both ? F.r1 : 0);   // diagonal ticks fade once folding starts
+  if (diagA > .02) {
+    ctx.globalAlpha = diagA; const tx = niceStep(n, 8), sideOn = lock === 'p' || lock === 'q' || turned === 0;
+    ctx.textAlign = sideOn ? 'center' : 'left'; ctx.textBaseline = 'top';
+    for (let x = tx; x <= N1; x += tx) { const q = c(U(posA(x)), V(posB(x)), lo); ctx.fillText(x, q[0] + (sideOn ? 0 : 6), q[1] + 6); }
+    ctx.font = `italic ${fs * 1.15}px ${css('--serif')}`; ctx.fillStyle = css('--ink');
+    const e = c(U(posA(N1)), V(posB(N1)), lo); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('x', e[0] + 10, e[1]);
+    ctx.globalAlpha = 1; ctx.font = `${fs}px ${css('--mono')}`; ctx.fillStyle = css('--dim');
+  }
+  // floor ticks only inside the home box
+  ctx.globalAlpha = seg(st.z, .3, .8);   // box ticks appear as the camera zooms in
+  if (showA && P > 1 && ctx.globalAlpha > 0) { ctx.textAlign = 'center'; ctx.textBaseline = 'top'; const tp = niceStep(P, 4);
+    for (let a = 0; a < P; a += tp) { const q = c(U(a), V(0), lo); ctx.fillText(a, q[0], q[1] + 6); } }
+  if (showB && ctx.globalAlpha > 0) { ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; const tq = niceStep(Q, 4);
+    for (let b = tq; b < Q; b += tq) { const q = c(U(0), V(b), lo); ctx.fillText(b, q[0] - 6, q[1]); } }
+  ctx.globalAlpha = 1;
+  ctx.font = `italic ${fs * 1.05}px ${css('--serif')}`; ctx.fillStyle = css('--ink');
+  const nameA = fa === 1 ? `x mod ${P}` : `≡ x (mod ${P})`, nameB = fb === 1 ? `x mod ${Q}` : `≡ x (mod ${Q})`;
+  let q0;
+  if (showA) { q0 = c(lerp((a0 + a1) / 2, U((P - 1) / 2), st.z), b0, lo); ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText(nameA, q0[0], q0[1] + fs + 14); }
+  if (showB) { q0 = c(a0, lerp((b0 + b1) / 2, V((Q - 1) / 2), st.z), lo); ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillText(nameB, q0[0] - fs * 2.5, q0[1]); }
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'bottom';
+  if (!fromTop) { q0 = c(a0, b0, hi + .06); ctx.fillText(`f(x) mod ${n}`, q0[0], q0[1]); }
+  // dots, far to near
+  const gx = pinX !== null ? pinX : hoverX;
+  const base = Math.max(1.2, Math.min(5, Math.min(W, H) * 0.62 * cc.zoom / Math.sqrt(n) * 0.22)) * dotScale;
+  // floor spots for x: one dot, or in shadow mode two (A-shadow then B-shadow), which coincide at the start and the end
+  const spots = x => {
+    if (!F.both) return [[U(posA(x)), V(posB(x))]];
+    const dA = P * Math.floor(x / P), dB = Q * Math.floor(x / Q);
+    return [[U(x - dA * F.r1), V(x - dB * F.r2)], [U(x - dA * F.r2), V(x - dB * F.r1)]];
+  };
+  const pos = x => spots(x)[0];
+  proj = [];
+  fns.forEach((f, k) => { if (f.hidden || !f.vals) return;
+    const xmax = revK === null ? n - 1 : revK;
+    const te = tween ? ease((performance.now() - tween.t0) / 650) : 1;
+    for (let x = 0; x <= xmax; x++) { let y = f.vals[x]; if (y < 0) continue;
+      if (te < 1 && tween.prev[x] >= 0) y = lerp(tween.prev[x], y, te);
+      for (const [u, v] of spots(x)) { const q = c(u, v, Wz(y)); proj.push([q[0], q[1], q[2], x, k]); } } });
+  proj.sort((s, t) => s[2] - t[2]);
+  if (gx !== null && !plain) { const [u, v] = pos(gx), fl = c(u, v, lo); let top = lo;
+    fns.forEach(f => { if (!f.hidden && f.vals && f.vals[gx] >= 0) top = Math.max(top, Wz(f.vals[gx])); });
+    ctx.strokeStyle = css('--ink'); ctx.globalAlpha = .5; ctx.lineWidth = 1.2; line(fl, c(u, v, top)); ctx.globalAlpha = 1;
+    ctx.beginPath(); ctx.arc(fl[0], fl[1], 4, 0, 6.2832); ctx.fillStyle = css('--ink'); ctx.fill(); }
+  const F0 = fns[0], rowV = pinX !== null && F0.vals ? F0.vals[pinX] : -2;
+  const mark = xx => { const v = F0.vals[xx]; return (rowV >= 0 && v === rowV) ? css('--c1') : (showPm1 && (v === 1 || v === n - 1)) ? css('--c2') : null; };
+  const base0 = css('--c0'), marked = [];
+  for (const d of proj) { const [x, y, , xx] = d, rr = base * F0.size, m = mark(xx);
+    if (m) { marked.push([x, y, rr, m]); continue; }
+    ctx.fillStyle = gradByX ? gradCols[xx] : base0; ctx.beginPath(); ctx.arc(x, y, rr, 0, 6.2832); ctx.fill(); }
+  for (const [x, y, rr, m] of marked) { ctx.fillStyle = m; ctx.beginPath(); ctx.arc(x, y, rr + 1, 0, 6.2832); ctx.fill();
+    ctx.lineWidth = 1; ctx.strokeStyle = css('--ink'); ctx.stroke(); }
+  if (gx !== null) fns.forEach(f => { if (f.hidden || !f.vals || f.vals[gx] < 0) return;
+    const [u, v] = pos(gx), q = c(u, v, Wz(f.vals[gx]));
+    ctx.beginPath(); ctx.arc(q[0], q[1], base * f.size + 3, 0, 6.2832); ctx.lineWidth = 2; ctx.strokeStyle = css('--ink'); ctx.stroke(); });
+  // readout
+  const read = document.getElementById('read'), crt = v => `(${v % P}, ${v % Q})`;
+  if (gx === null) read.textContent = done ? `x → (x mod ${P}, x mod ${Q}),  height f(x) mod ${n}` : `(x, f(x) mod ${n})`;
+  else read.textContent = `x = ${gx} ↔ ${crt(gx)}:   ` + fns.filter(f => f.vals && !f.hidden).map(f =>
+      `${f.src.trim()} ≡ ${f.vals[gx] < 0 ? 'undefined' : f.vals[gx] + ' ↔ ' + crt(f.vals[gx])}`).join('   ·   ');
+}
+
+// ---------- interaction ----------
+let drag = null;
+function pick(px, py) { let best = null, bd = 12 * 12;
+  for (let i = proj.length - 1; i >= 0; i--) { const d = (proj[i][0] - px) ** 2 + (proj[i][1] - py) ** 2; if (d < bd) { bd = d; best = proj[i][3]; } }
+  return best; }
+cv.addEventListener('pointerdown', e => { const r = cv.getBoundingClientRect();
+  cv.setPointerCapture(e.pointerId); drag = {px: e.clientX - r.left, py: e.clientY - r.top, c: {...cam}, moved: false, shift: e.shiftKey}; cv.style.cursor = 'grabbing'; });
+cv.addEventListener('pointermove', e => { const r = cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+  if (drag) { const dx = px - drag.px, dy = py - drag.py; if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+    if (drag.shift) cam = {...cam, px: drag.c.px + dx, py: drag.c.py + dy};
+    else { if (drag.moved && lock) { cam = {...cam, ...LOCKS[lock]}; setLock(null); drag.c = {...cam}; } if (!lock && morph < TURN && drag.moved) { stopPlay(); setMorph(TURN); } cam = {...cam, az: drag.c.az - dx * 0.008, el: Math.max(-5 * DEG, Math.min(90 * DEG, drag.c.el + dy * 0.008))}; }
+    draw(); return; }
+  hoverX = pick(px, py); draw(); });
+cv.addEventListener('pointerup', () => { if (drag && !drag.moved) { const x = pick(drag.px, drag.py); pinX = (x !== null && x !== pinX) ? x : null; }
+  drag = null; cv.style.cursor = 'grab'; draw(); });
+cv.addEventListener('pointerleave', () => { if (!drag) { hoverX = null; draw(); } });
+cv.addEventListener('wheel', e => { e.preventDefault(); cam = {...cam, zoom: Math.max(.2, Math.min(20, cam.zoom * Math.exp(-e.deltaY * 0.0015)))}; draw(); }, {passive: false});
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || pinX === null) return;
+  if (e.key === 'ArrowRight') { pinX = (pinX + 1) % n; draw(); e.preventDefault(); }
+  if (e.key === 'ArrowLeft') { pinX = (pinX - 1 + n) % n; draw(); e.preventDefault(); }
+  if (e.key === 'Escape') { pinX = null; draw(); }
+});
+window.addEventListener('resize', draw);
+
+// ---------- per-row menu: color, size, show/hide ----------
+const rowPop = document.getElementById('rowPop'); let rowF = null;
+function openRowPop(f, el) {
+  rowF = f; const r = el.getBoundingClientRect();
+  rowPop.style.left = r.left + 'px'; rowPop.style.top = (r.bottom + 6) + 'px';
+  fillRowPop(); rowPop.classList.add('open');
+}
+function fillRowPop() {
+  const f = rowF, cols = rowPop.querySelector('.cols'); cols.innerHTML = '';
+  for (let c = 0; c < PALETTE; c++) { const s = document.createElement('span');
+    s.style.background = css('--c' + c); if (c === f.color) s.className = 'on';
+    s.onclick = () => { f.color = c; fillRowPop(); renderRows(); draw(); saveHash(); }; cols.appendChild(s); }
+  document.getElementById('rowSize').value = f.size;
+  document.getElementById('rowSizeV').textContent = '\u00d7' + f.size.toFixed(1);
+  document.getElementById('rowHide').textContent = f.hidden ? 'Show' : 'Hide';
+}
+document.getElementById('rowSize').oninput = e => { rowF.size = +e.target.value; fillRowPop(); draw(); saveHash(); };
+document.getElementById('rowHide').onclick = () => { rowF.hidden = !rowF.hidden; fillRowPop(); renderRows(); draw(); };
+rowPop.addEventListener('click', e => e.stopPropagation());
+document.addEventListener('click', () => rowPop.classList.remove('open'));
+
+// ---------- popovers ----------
+function popToggle(btn, pop) {
+  document.getElementById(btn).onclick = e => { e.stopPropagation();
+    document.querySelectorAll('.pop').forEach(p => { if (p.id !== pop) p.classList.remove('open'); });
+    document.getElementById(pop).classList.toggle('open'); };
+}
+popToggle('viewBtn', 'viewPop'); popToggle('helpBtn', 'helpPop');
+document.addEventListener('click', e => { if (!e.target.closest('.pop')) document.querySelectorAll('.pop').forEach(p => p.classList.remove('open')); });
+document.querySelectorAll('[data-ts]').forEach(b => b.onclick = () => {
+  document.documentElement.style.setProperty('--ts', b.dataset.ts);
+  document.querySelectorAll('[data-ts]').forEach(c => c.classList.toggle('on', c === b)); draw(); });
+document.querySelectorAll('[data-dot]').forEach(b => b.onclick = () => {
+  dotScale = +b.dataset.dot; document.querySelectorAll('[data-dot]').forEach(c => c.classList.toggle('on', c === b)); draw(); });
+document.querySelector('[data-ts="1.15"]').classList.add('on'); document.querySelector('[data-dot="1"]').classList.add('on');
+document.getElementById('motif').onclick = () => {
+  const r = document.documentElement; if (r.dataset.motif === 'hd') delete r.dataset.motif; else r.dataset.motif = 'hd';
+  try { localStorage.setItem('handout-motif', r.dataset.motif || ''); } catch (e) {}
+  renderRows(); draw(); };
+
+// ---------- URL hash: #n=2047&p=23&f=622x|0|1 ----------
+function saveHash() {
+  const p = ['n=' + n, 'p=' + P, ...(gradByX ? ['g=1'] : []), ...(revK !== null ? ['k=' + revK] : []), ...(lock ? ['lock=' + lock] : []), ...(order !== 'big' ? ['o=' + order] : []), 'm=' + (+morph.toFixed(3)), 'a=' + encodeURIComponent(aSrc), ...(showPm1 ? ['pm=1'] : [])];
+  history.replaceState(null, '', '#' + p.join('&'));
+}
+(function init() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  const fs = h.getAll('f');
+  n = Math.max(2, Math.min(NMAX, +h.get('n') || 247)); nIn.value = n; chooseSplit(h.get('p') ? +h.get('p') : undefined);
+  fns.push({src: 'x^6', hidden: false, size: 1, color: 0});
+  if (h.get('pm')) { showPm1 = true; document.getElementById('pm1').classList.add('on'); }
+  if (h.get('m')) setMorph(+h.get('m')); if (h.get('top')) setLock('top'); if (['small', 'both'].includes(h.get('o'))) { order = h.get('o'); ['ordBig', 'ordSmall', 'ordBoth'].forEach(j => document.getElementById(j).classList.toggle('on', j === {big: 'ordBig', small: 'ordSmall', both: 'ordBoth'}[order])); } if (LOCKS[h.get('lock')]) setLock(h.get('lock')); setGrad(!!h.get('g')); if (h.get('k')) revK = +h.get('k'); buildGrad(); syncRev();
+  resetView(); setA(h.get('a') || '6'); tween = null;
+  renderRows(); draw();
+})();
+</script>
+<script>/* Website copy: no version label (Eric, Dec 5 2026); local file: keeps it. */
+if (location.protocol !== 'file:') { document.title = document.title.replace(/\s+v\d+$/, ''); document.querySelectorAll('.ver').forEach(e => e.remove()); }</script>
+</body>
+</html>

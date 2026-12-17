@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modular Exponentiation</title>
+<script>try{if(localStorage.getItem('handout-motif')==='hd')document.documentElement.dataset.motif='hd';}catch(e){}</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/dreampulse/computer-modern-web-font@master/font/Serif/cmun-serif.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/dreampulse/computer-modern-web-font@master/font/Typewriter/cmun-typewriter.css">
+<style>
+:root {
+  --bg: #FFFFFF; --panel: #F3F3F8; --box: #EDEDF5; --box-line: #C7C6DC; --box-rule: #B9B8D3;
+  --line: #DCDBEA; --ink: #1C1B2E; --dim: #55546E; --faint: #8E8DA6; --accent: #3B397B;
+  --tint: #E3E3F0; --err: #A3322A;
+  --pt: #3B397B; --use: #1E7F4A; --use-soft: #E2F2E8; --one: #B4441B;
+  --serif: "Computer Modern Serif", "Latin Modern Roman", Georgia, serif;
+  --mono: "Computer Modern Typewriter", "Latin Modern Mono", ui-monospace, Menlo, monospace;
+}
+:root[data-motif="hd"] {
+  --bg: #17171F; --panel: #121219; --box: #212030; --box-line: #3A3956; --box-rule: #44436A;
+  --line: #33324A; --ink: #E9E8F3; --dim: #A7A6C0; --faint: #75748F; --accent: #A6A3EE;
+  --tint: #2C2B45; --err: #FF8F80;
+  --pt: #A6A3EE; --use: #5FD08E; --use-soft: #1C3527; --one: #FF9A73;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--panel); color: var(--ink); font: 17px/1.45 var(--serif); }
+main { max-width: 1400px; margin: 0 auto; padding: 18px 16px 40px; }
+header { position: relative; margin-bottom: 14px; }
+h1 { font-size: 2.2rem; font-weight: 700; margin: 0; }
+.mode { position: absolute; top: -.2rem; right: 0; display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
+  font: 15px var(--serif); color: var(--ink); background: none; padding: 4px 9px; border: 1px solid transparent; border-radius: 4px; }
+.mode:hover { background: var(--tint); border-color: var(--box-rule); color: var(--accent); }
+@media (max-width: 560px) { .mode { position: static; margin: 0 0 1rem auto; display: flex; width: max-content; } }
+
+.win { background: var(--bg); border: 1px solid var(--box-line); border-left: 4px solid var(--box-rule); border-radius: 6px;
+  margin-bottom: 14px; min-width: 0; max-width: 100%; }
+.win:hover, .win:focus-within { border-left-color: var(--accent); }
+.win > h2 { margin: 0; padding: 6px 12px; background: var(--box); border-bottom: 1px solid var(--box-rule);
+  font-size: 1.05rem; font-weight: 700; border-radius: 0 6px 0 0; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
+.win > .body { padding: 10px 12px; }
+.prob { font-weight: 400; }
+.stack { display: flex; flex-direction: column; align-items: flex-start; }
+.stack > .win { width: fit-content; }
+.stack > .win.full { width: 100%; }
+
+.controls { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: end; }
+.controls label { display: flex; flex-direction: column; font-size: .9rem; color: var(--dim); }
+input[type=text] { font: 1.1rem var(--mono); width: 11ch; padding: 4px 7px; border: 1px solid var(--box-line);
+  border-radius: 4px; background: var(--bg); color: var(--ink); }
+input#b { width: 14ch; } input#n { width: 13ch; }
+input[type=text]:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+input[type=range] { accent-color: var(--accent); }
+input[type=checkbox] { accent-color: var(--accent); }
+.checks { display: flex; gap: 6px 16px; flex-wrap: wrap; font-size: .95rem; }
+.checks label { flex-direction: row; gap: 5px; align-items: center; color: var(--ink); }
+.presets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+button.pre { font: .95rem var(--serif); padding: 3px 10px; border-radius: 4px; cursor: pointer;
+  border: 1px solid var(--box-line); background: var(--bg); color: var(--ink); }
+button.pre:hover { background: var(--tint); color: var(--accent); }
+
+.big { font: 1.6rem var(--serif); overflow-wrap: anywhere; }
+.big .res { color: var(--accent); font-weight: 700; }
+.row { margin-top: 4px; overflow-wrap: anywhere; font-size: 1.05rem; }
+.counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap: 8px; margin-top: 10px; }
+.count { border: 1px solid var(--line); border-radius: 4px; padding: 6px 10px; }
+.count .k { color: var(--dim); font-size: .9rem; }
+.count .v { font-size: 1.25rem; font-weight: 700; }
+
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; font: var(--fs, 20px) var(--mono); }
+th { text-align: left; font: 700 .85rem var(--serif); color: var(--dim); padding: 4px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 3px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td.r { text-align: right; }
+tr.use td, tr.mul td { background: var(--use-soft); }
+tr.skip td { color: var(--dim); }
+.bit1 { color: var(--use); font-weight: 700; }
+.bit0 { color: var(--dim); }
+tr.sq td.op { color: var(--dim); } tr.mul td.op { color: var(--use); font-weight: 700; }
+.raw { color: var(--faint); }
+.hide-raw .raw { display: none; }
+
+.stripwrap { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.striplead { font: 700 calc(var(--fs, 20px) * 2.6) var(--mono); margin-right: .3em; }
+.strip { display: inline-grid; grid-auto-flow: column; grid-template-rows: auto auto auto auto; column-gap: .3em;
+  font-family: var(--mono); text-align: center; align-items: center; }
+.strip .s { color: var(--dim); font-size: calc(var(--fs, 20px) * 1.1); min-height: 1.3em; }
+.strip .d { font-size: calc(var(--fs, 20px) * 2.6); font-weight: 700; line-height: 1.05; }
+.strip .p { color: var(--use); font-size: calc(var(--fs, 20px) * 1.1); font-weight: 700; min-height: 1.3em; }
+.strip .kk { color: var(--faint); font-size: calc(var(--fs, 20px) * .75); }
+
+.naive { display: flex; flex-wrap: wrap; gap: 4px; font: calc(var(--fs, 20px) * .8) var(--mono); }
+.naive span { border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; }
+.naive span.one { background: var(--tint); color: var(--one); font-weight: 700; }
+.naive span.last { outline: 2px solid var(--accent); }
+.naive sup { color: var(--faint); font-size: .7em; }
+
+.bases td, .bases th { font-size: .95rem; }
+.bases tr[data-a] { cursor: pointer; }
+.bases tr.cur td { background: var(--tint); color: var(--accent); font-weight: 700; }
+.bases tr[data-a]:hover td { background: var(--box); }
+
+.gctl { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; margin-bottom: 8px; }
+.gctl label { display: flex; align-items: center; gap: 8px; }
+.gctl input[type=range] { width: 220px; max-width: 55vw; }
+.gctl output { font: 1.05rem var(--mono); min-width: 4ch; display: inline-block; }
+.plotwrap { position: relative; }
+#plot { width: 100%; height: auto; display: block; touch-action: none; }
+#plot text { fill: var(--dim); font: 15px var(--serif); }
+#plot text.blab { fill: var(--ink); font-weight: 700; font-size: 17px; }
+#plot text.onelab { fill: var(--one); }
+#plot .axis { stroke: var(--dim); stroke-width: 1; }
+#plot .gridl { stroke: var(--line); stroke-width: 1; }
+#plot .pt { fill: var(--pt); }
+#plot .path { stroke: var(--pt); stroke-width: 1; opacity: .35; fill: none; }
+#plot .oneline { stroke: var(--one); stroke-width: 1.5; stroke-dasharray: 4 4; }
+#plot .sqU { fill: var(--use); stroke: var(--bg); stroke-width: 2; }
+#plot .sqN { fill: none; stroke: var(--dim); stroke-width: 2; }
+#plot .ltr { fill: none; stroke: var(--one); stroke-width: 2; }
+#plot .bmark { fill: none; stroke: var(--accent); stroke-width: 3; }
+#plot .cross { stroke: var(--dim); stroke-width: 1; }
+.tip { position: absolute; pointer-events: none; background: var(--bg); border: 1px solid var(--box-line);
+  border-radius: 4px; padding: 2px 8px; font: 1rem var(--mono); display: none; white-space: nowrap; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .95rem; margin-top: 6px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend svg { width: 16px; height: 16px; }
+.warn { color: var(--err); }
+@media (max-width: 560px) {
+  h1 { font-size: 1.7rem; }
+  input[type=text] { width: 7ch; } input#b, input#n { width: 8ch; }
+  .gctl input[type=range] { width: 150px; }
+  .striplead, .strip .d { font-size: calc(var(--fs, 20px) * 1.8); }
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Modular Exponentiation</h1>
+  <button class="mode" id="mode" type="button"></button>
+</header>
+
+<section class="win">
+  <h2>Input</h2>
+  <div class="body">
+    <div class="controls">
+      <label>a <input id="a" type="text" value="67"></label>
+      <label>b <input id="b" type="text" value="78"></label>
+      <label>n <input id="n" type="text" value="1000"></label>
+      <label>size <input id="fs" type="range" min="12" max="34" value="20"></label>
+      <div class="checks">
+        <label title="Show each product before reducing mod n"><input id="showRaw" type="checkbox" checked> unreduced</label>
+        <label title="One row per bit in the left-to-right table"><input id="ltrMerge" type="checkbox"> one row per bit</label>
+        <label><input id="showNaive" type="checkbox" checked> naive</label>
+        <label><input id="showOrder" type="checkbox" checked> order</label>
+      </div>
+    </div>
+    <div class="presets" id="presets"></div>
+  </div>
+</section>
+
+<section class="win">
+  <h2>Result</h2>
+  <div class="body" id="summary"></div>
+</section>
+
+<section class="win">
+  <h2 title="Hover for values; click a point to set b">Graph <span class="prob" id="graphProb"></span></h2>
+  <div class="body">
+    <div class="gctl">
+      <label>a <input id="sa" type="range" min="0" max="999" value="67"><output id="oa"></output></label>
+      <label>n <input id="sn" type="range" min="2" max="1000" value="1000"><output id="on"></output></label>
+      <label>x <input id="sx" type="range" min="10" max="1000" value="94"><output id="ox"></output></label>
+    </div>
+    <div class="gctl checks">
+      <label><input id="gSq" type="checkbox" checked> squares</label>
+      <label><input id="gLtr" type="checkbox"> left to right</label>
+      <label><input id="gOne" type="checkbox" checked> <span>a<sup>x</sup> = 1</span></label>
+      <label><input id="gJoin" type="checkbox"> joined</label>
+    </div>
+    <div class="plotwrap"><svg id="plot" viewBox="0 0 1000 440" role="img" aria-label="Plot of a to the x mod n"></svg><div class="tip" id="tip"></div></div>
+    <div class="legend" id="legend"></div>
+  </div>
+</section>
+
+<div class="stack" id="panels">
+  <section class="win"><h2>Binary <span class="prob" id="stripProb"></span></h2><div class="body scroll" id="strip"></div></section>
+  <section class="win"><h2>Squares table <span class="prob" id="rtlProb"></span></h2><div class="body scroll" id="rtl"></div></section>
+  <section class="win"><h2>Left to right <span class="prob" id="ltrProb"></span></h2><div class="body scroll" id="ltr"></div></section>
+  <section class="win full" id="naivePanel"><h2>Naive <span class="prob" id="naiveProb"></span></h2><div class="body" id="naive"></div></section>
+  <section class="win full"><h2 title="Click a row to load that base">Other bases <span class="prob" id="basesProb"></span></h2><div class="body scroll" id="bases"></div></section>
+</div>
+</main>
+
+<script>(function(){var r=document.documentElement,b=document.getElementById('mode'),
+MOON='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10z"/></svg>',
+SUN='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>';
+function paint(){var d=r.dataset.motif==='hd';b.innerHTML=(d?SUN:MOON)+'<span>'+(d?'Light':'Dark')+'</span>';b.title=d?'Switch to light mode':'Switch to dark mode';}
+b.onclick=function(){var d=r.dataset.motif!=='hd';if(d)r.dataset.motif='hd';else delete r.dataset.motif;try{localStorage.setItem('handout-motif',d?'hd':'h');}catch(e){}paint();};
+paint();})();</script>
+
+<script>
+const PRESETS = [
+  [67, 78, 1000], [3, 77, 1000], [7, 123, 1000], [3, 218, 1000], [3, 21, 100],
+  [10, 130, 131], [2, 100, 101], [2, 340, 341], [3, 129, 131], [3, -1, 131], [3, -1, 100],
+];
+const $ = id => document.getElementById(id);
+const md = (x, n) => ((x % n) + n) % n;
+const sup = s => `<sup>${s}</sup>`;
+const digits = x => (x < 0n ? -x : x).toString().length;
+
+function egcd(a, b) {
+  let [r0, r1, s0, s1] = [a, b, 1n, 0n];
+  while (r1 !== 0n) { const q = r0 / r1; [r0, r1] = [r1, r0 - q * r1]; [s0, s1] = [s1, s0 - q * s1]; }
+  return [r0, s0];
+}
+function gcd(a, b) { while (b) [a, b] = [b, a % b]; return a < 0n ? -a : a; }
+function order(a, n, limit = 2000000n) {
+  if (gcd(a, n) !== 1n || n > limit) return null;
+  let x = md(a, n), d = 1n;
+  while (x !== md(1n, n)) { x = x * a % n; d++; if (d > n) return null; }
+  return d;
+}
+
+function compute(a0, b0, n) {
+  const out = { a0, b0, n, notes: [] };
+  let a = md(a0, n), b = b0;
+  if (b < 0n) {
+    const [g, x] = egcd(a, n);
+    if (g !== 1n) { out.error = `gcd(${a}, ${n}) = ${g}`; return out; }
+    out.inv = md(x, n);
+    out.notes.push(`${a0}${sup("−1")} ≡ ${out.inv} (mod ${n}), so ${a0}${sup(b0)} ≡ ${out.inv}${sup(-b)}`);
+    a = out.inv; b = -b;
+  }
+  out.a = a; out.b = b;
+  if (b === 0n) { out.result = md(1n, n); out.bits = "0"; out.rtl = []; out.ltr = []; out.ops = []; out.counts = { sq: 0, mul: 0 }; out.maxR = 1; out.maxL = 1; return out; }
+  const bits = b.toString(2); out.bits = bits; const L = bits.length;
+  const rtl = []; let sq = a, acc = null, maxR = digits(a);
+  for (let k = 0; k < L; k++) {
+    const row = { k, pow: 1n << BigInt(k) };
+    if (k > 0) { const raw = sq * sq; maxR = Math.max(maxR, digits(raw)); row.how = `${sq}² = ${raw}`; sq = raw % n; }
+    row.val = sq; row.bit = bits[L - 1 - k];
+    if (row.bit === "1") {
+      if (acc === null) { acc = sq; row.prod = null; row.acc = sq; }
+      else { const raw = acc * sq; maxR = Math.max(maxR, digits(raw)); row.prod = `${acc}·${sq} = ${raw}`; acc = raw % n; row.acc = acc; }
+    }
+    rtl.push(row);
+  }
+  const ltr = []; let r = null, e = 0n, maxL = digits(a);
+  for (let i = 0; i < L; i++) {
+    const bit = bits[i], row = { bit, steps: [] };
+    if (i === 0) { r = a; e = 1n; row.steps.push(`a = ${a}`); }
+    else {
+      const raw = r * r; maxL = Math.max(maxL, digits(raw)); e *= 2n;
+      row.steps.push(`${r}² = <span class="raw">${raw} → </span>${raw % n}`); r = raw % n;
+      if (bit === "1") { const raw2 = r * a; maxL = Math.max(maxL, digits(raw2)); e += 1n;
+        row.steps.push(`·${a} = <span class="raw">${raw2} → </span>${raw2 % n}`); r = raw2 % n; }
+    }
+    row.e = e; row.val = r; ltr.push(row);
+  }
+  const ops = [{ op: "start", e: 1n, txt: `a = ${a}`, val: a }]; let rr = a, ee = 1n;
+  for (let i = 1; i < L; i++) {
+    const raw = rr * rr; ee *= 2n;
+    ops.push({ op: "square", e: ee, txt: `${rr}² = <span class="raw">${raw} → </span>${raw % n}`, val: raw % n }); rr = raw % n;
+    if (bits[i] === "1") { const raw2 = rr * a; ee += 1n;
+      ops.push({ op: "·a (+1)", e: ee, txt: `${rr}·${a} = <span class="raw">${raw2} → </span>${raw2 % n}`, val: raw2 % n }); rr = raw2 % n; }
+  }
+  out.ops = ops;
+  const pop = [...bits].filter(c => c === "1").length;
+  out.rtl = rtl; out.ltr = ltr; out.result = acc; out.maxR = maxR; out.maxL = maxL;
+  out.counts = { sq: L - 1, mul: pop - 1 };
+  return out;
+}
+
+function count(k, v) { return `<div class="count"><div class="k">${k}</div><div class="v">${v}</div></div>`; }
+
+function render() {
+  let a0, b0, n;
+  try { a0 = BigInt($("a").value.trim()); b0 = BigInt($("b").value.trim()); n = BigInt($("n").value.trim()); }
+  catch { $("summary").innerHTML = `<span class="warn">a, b, n must be integers</span>`; return; }
+  if (n < 2n) { $("summary").innerHTML = `<span class="warn">n ≥ 2</span>`; return; }
+  document.documentElement.style.setProperty("--fs", $("fs").value + "px");
+  document.body.classList.toggle("hide-raw", !$("showRaw").checked);
+  $("naivePanel").style.display = $("showNaive").checked ? "" : "none";
+  syncSliders(a0, n);
+  renderGraph(a0, b0, n);
+  renderBases(b0, n, a0);
+  const R = compute(a0, b0, n);
+  if (R.error) {
+    $("summary").innerHTML = `<div class="big">${a0}${sup(b0)} mod ${n}: <span class="warn">undefined, ${R.error}</span></div>`;
+    ["strip", "rtl", "ltr", "naive"].forEach(i => $(i).innerHTML = "");
+    ["stripProb", "rtlProb", "ltrProb", "naiveProb"].forEach(i => $(i).innerHTML = "");
+    return;
+  }
+  const { a, b, bits } = R;
+  const prob = `${a0}${sup(b0)} mod ${n}` + (b > 0n ? `, ${b} = ${bits}<sub>2</sub>` : "");
+  ["stripProb", "rtlProb", "ltrProb", "naiveProb"].forEach(id => $(id).innerHTML = prob);
+
+  // result
+  const terms = [], pows = [];
+  for (let k = bits.length - 1; k >= 0; k--) if (b > 0n && bits[bits.length - 1 - k] === "1") { terms.push((1n << BigInt(k)).toString()); pows.push(`${a}${sup((1n << BigInt(k)).toString())}`); }
+  let html = `<div class="big">${a0}${sup(b0)} ≡ <span class="res">${R.result}</span> (mod ${n})</div>`;
+  R.notes.forEach(t => html += `<div class="row">${t}</div>`);
+  if (b > 0n) {
+    html += `<div class="row">${b} = ${bits}<sub>2</sub>${terms.length <= 12 ? " = " + terms.join(" + ") : ""}</div>`;
+    if (pows.length <= 12) html += `<div class="row">${a}${sup(b)} = ${pows.join(" · ")}</div>`;
+  }
+  html += `<div class="counts">`;
+  html += count("naive", `${b > 0n ? b - 1n : 0n} multiplications`);
+  html += count("repeated squaring", `${R.counts.sq} squarings + ${R.counts.mul} multiplications`);
+  html += count("largest product", `${Math.max(R.maxR, R.maxL)} digits`);
+  if ($("showOrder").checked) {
+    const d = order(a, n);
+    if (d) html += count(`order of ${a} mod ${n}`, `${d}` + (b >= d ? `; ${b} ≡ ${b % d} (mod ${d})` : ""));
+    else if (gcd(a, n) !== 1n) html += count(`gcd(${a}, ${n})`, `${gcd(a, n)}`);
+  }
+  html += `</div>`;
+  $("summary").innerHTML = html;
+
+  // binary strip
+  if (b > 0n) {
+    let s = `<div class="stripwrap"><span class="striplead">${b} =</span><div class="strip">`;
+    [...bits].forEach((c, i) => {
+      s += `<div class="s">${i ? "s" : ""}</div><div class="d">${c}</div><div class="p">${i && c === "1" ? "+1" : ""}</div><div class="kk">${bits.length - 1 - i}</div>`;
+    });
+    $("strip").innerHTML = s + `</div></div>`;
+  } else $("strip").innerHTML = "";
+
+  // naive
+  if ($("showNaive").checked) {
+    const CAP = 400n;
+    if (b === 0n) $("naive").innerHTML = "";
+    else {
+      let x = 1n, s = '<div class="naive">';
+      const shown = b < CAP ? b : CAP;
+      for (let k = 1n; k <= shown; k++) { x = x * a % n; s += `<span class="${x === md(1n, n) ? "one" : ""}${k === b ? " last" : ""}">${sup(k)}${x}</span>`; }
+      if (b > CAP) s += `<span>…</span>`;
+      $("naive").innerHTML = s + "</div>";
+    }
+  }
+
+  // squares table, right to left
+  if (b === 0n) { $("rtl").innerHTML = $("ltr").innerHTML = ""; return; }
+  let t = `<table><tr><th>k</th><th>a<sup>2ᵏ</sup></th><th class="raw">square</th><th>mod ${n}</th><th>bit</th><th>product</th></tr>`;
+  for (const r of R.rtl) {
+    const use = r.bit === "1";
+    t += `<tr class="${use ? "use" : "skip"}"><td>${r.k}</td><td>${a}${sup(r.pow)}</td><td class="raw">${r.how || ""}</td><td class="r">${r.val}</td>
+      <td class="${use ? "bit1" : "bit0"}">${r.bit}</td><td>${use ? (r.prod ? `<span class="raw">${r.prod} → </span>` : "") + r.acc : ""}</td></tr>`;
+  }
+  $("rtl").innerHTML = t + `</table>`;
+
+  // left to right
+  let u;
+  if ($("ltrMerge").checked) {
+    u = `<table><tr><th>bit</th><th>exponent</th><th>binary</th><th>step</th><th>mod ${n}</th></tr>`;
+    for (const r of R.ltr) u += `<tr><td class="${r.bit === "1" ? "bit1" : "bit0"}">${r.bit}</td><td>${a}${sup(r.e)}</td><td>${r.e.toString(2)}</td><td>${r.steps.join(" ")}</td><td class="r">${r.val}</td></tr>`;
+  } else {
+    u = `<table><tr><th>step</th><th>exponent</th><th>binary</th><th>computation</th><th>mod ${n}</th></tr>`;
+    for (const r of R.ops) u += `<tr class="${r.op === "square" ? "sq" : r.op === "start" ? "" : "mul"}"><td class="op">${r.op}</td><td>${a}${sup(r.e)}</td><td>${r.e.toString(2)}</td><td>${r.txt}</td><td class="r">${r.val}</td></tr>`;
+  }
+  $("ltr").innerHTML = u + `</table>`;
+}
+
+function renderBases(b0, n, aCur) {
+  $("basesProb").innerHTML = `a${sup(b0)} mod ${n}`;
+  const top = n - 1n < 20n ? n - 1n : 20n;
+  let t = `<table class="bases"><tr><th>a</th><th>a<sup>${b0}</sup> mod ${n}</th><th>order</th><th>${b0} mod order</th><th>largest product</th></tr>`;
+  for (let a = 2n; a <= top; a++) {
+    const R = compute(a, b0, n);
+    const d = R.error ? null : order(R.a, n);
+    t += `<tr data-a="${a}" class="${md(aCur, n) === a ? "cur" : ""}"><td>${a}</td><td>${R.error ? "undefined" : R.result}</td>
+      <td>${d ?? "–"}</td><td>${d ? (R.b % d) : "–"}</td><td>${R.error ? "–" : Math.max(R.maxR, R.maxL)}</td></tr>`;
+  }
+  $("bases").innerHTML = t + "</table>";
+  $("bases").querySelectorAll("tr[data-a]").forEach(tr => tr.onclick = () => { $("a").value = tr.dataset.a; render(); });
+}
+
+// ---------- graph ----------
+const SVGNS = "http://www.w3.org/2000/svg";
+function el(tag, attrs, parent) { const e = document.createElementNS(SVGNS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent && parent.appendChild(e); return e; }
+function niceStep(range, target) { const raw = range / target, p = 10 ** Math.floor(Math.log10(raw)); return [1, 2, 5, 10].map(m => m * p).find(s => s >= raw); }
+function setXmaxFor(b) { $("sx").value = Math.min(1000, Math.max(40, Math.ceil(Math.abs(b) * 1.2))); }
+
+function syncSliders(a0, n) {
+  if (n <= 1000n) $("sn").value = Number(n);
+  const sa = $("sa"); sa.max = Math.max(1, Math.min(Number(n), 1000) - 1);
+  if (md(a0, n) <= BigInt(sa.max)) sa.value = Number(md(a0, n));
+  $("oa").textContent = md(a0, n); $("on").textContent = n; $("ox").textContent = $("sx").value;
+}
+
+function renderGraph(a0, b0, n) {
+  const svg = $("plot"); svg.innerHTML = "";
+  const W = 1000, H = 440, L = 58, Rm = 16, T = 16, B = 40;
+  const X = Number($("sx").value), N = Number(n), a = md(a0, n);
+  $("graphProb").innerHTML = `${a}${sup("x")} mod ${n}`;
+  const sx = x => L + (W - L - Rm) * x / X, sy = y => H - B - (H - T - B) * y / Math.max(1, N - 1);
+  const vals = []; let v = md(1n, n);
+  for (let x = 0; x <= X; x++) { vals.push(v); v = v * a % n; }
+  const xs = niceStep(X, 10), ys = niceStep(N - 1, 5);
+  for (let x = 0; x <= X; x += xs) { el("line", { x1: sx(x), x2: sx(x), y1: T, y2: H - B, class: "gridl" }, svg); el("text", { x: sx(x), y: H - B + 22, "text-anchor": "middle" }, svg).textContent = x; }
+  for (let y = 0; y <= N - 1; y += ys) { el("line", { x1: L, x2: W - Rm, y1: sy(y), y2: sy(y), class: "gridl" }, svg); el("text", { x: L - 8, y: sy(y) + 5, "text-anchor": "end" }, svg).textContent = y; }
+  el("line", { x1: L, x2: W - Rm, y1: H - B, y2: H - B, class: "axis" }, svg);
+  el("line", { x1: L, x2: L, y1: T, y2: H - B, class: "axis" }, svg);
+  el("text", { x: W - Rm, y: H - 4, "text-anchor": "end" }, svg).textContent = "x";
+  const unit = gcd(a, n) === 1n;
+  if ($("gOne").checked && unit) {
+    let first = true;
+    for (let x = 1; x <= X; x++) if (vals[x] === md(1n, n)) {
+      el("line", { x1: sx(x), x2: sx(x), y1: T, y2: H - B, class: "oneline" }, svg);
+      if (first) { el("text", { x: sx(x) + 4, y: T + 14, class: "onelab" }, svg).textContent = `${a}^${x} ≡ 1`; first = false; }
+    }
+  }
+  if ($("gJoin").checked) el("polyline", { points: vals.map((y, x) => `${sx(x)},${sy(Number(y))}`).join(" "), class: "path" }, svg);
+  const r = X > 400 ? 2.2 : X > 150 ? 2.8 : 3.6;
+  vals.forEach((y, x) => el("circle", { cx: sx(x), cy: sy(Number(y)), r, class: "pt" }, svg));
+  const legend = [`<span><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="3.5" fill="var(--pt)"/></svg><span>${a}<sup>x</sup> mod ${n}</span></span>`];
+  if (b0 > 0n) {
+    const b = b0, bits = b.toString(2);
+    if ($("gSq").checked) {
+      for (let k = 0; (1 << k) <= X; k++) {
+        const x = 1 << k, used = BigInt(x) <= b && bits[bits.length - 1 - k] === "1";
+        el("circle", { cx: sx(x), cy: sy(Number(vals[x])), r: 7, class: used ? "sqU" : "sqN" }, svg);
+      }
+      legend.push(`<span><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="var(--use)"/></svg>a^(2^k), bit 1</span>`,
+                  `<span><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5" fill="none" stroke="var(--dim)" stroke-width="2"/></svg>a^(2^k), bit 0</span>`);
+    }
+    if ($("gLtr").checked) {
+      let e = 0n; const exps = [];
+      for (let i = 0; i < bits.length; i++) { if (i) { e *= 2n; exps.push(e); } if (bits[i] === "1") { e += 1n; exps.push(e); } }
+      exps.forEach(e => { if (e <= BigInt(X)) { const x = Number(e), cx = sx(x), cy = sy(Number(vals[x]));
+        el("rect", { x: cx - 6, y: cy - 6, width: 12, height: 12, transform: `rotate(45 ${cx} ${cy})`, class: "ltr" }, svg); } });
+      legend.push(`<span><svg viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" transform="rotate(45 8 8)" fill="none" stroke="var(--one)" stroke-width="2"/></svg>left to right</span>`);
+    }
+    if (b <= BigInt(X)) {
+      const x = Number(b), cx = sx(x), cy = sy(Number(vals[x]));
+      el("circle", { cx, cy, r: 9, class: "bmark" }, svg);
+      el("text", { x: cx + (x > X * 0.85 ? -12 : 12), y: cy - 12, class: "blab", "text-anchor": x > X * 0.85 ? "end" : "start" }, svg).textContent = `${a}^${b} ≡ ${vals[x]}`;
+      legend.push(`<span><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5" fill="none" stroke="var(--accent)" stroke-width="3"/></svg>x = ${b}</span>`);
+    }
+  }
+  if ($("gOne").checked && unit) legend.push(`<span><svg viewBox="0 0 16 16"><line x1="8" x2="8" y1="1" y2="15" stroke="var(--one)" stroke-width="1.5" stroke-dasharray="3 3"/></svg><span>${a}<sup>x</sup> ≡ 1</span></span>`);
+  $("legend").innerHTML = legend.join("");
+  const cross = el("line", { y1: T, y2: H - B, class: "cross", visibility: "hidden" }, svg);
+  const hit = el("rect", { x: L, y: T, width: W - L - Rm, height: H - T - B, fill: "transparent", style: "cursor:pointer" }, svg);
+  const tip = $("tip");
+  const xAt = ev => { const p = svg.getBoundingClientRect(); const ux = (ev.clientX - p.left) * W / p.width; return Math.max(0, Math.min(X, Math.round((ux - L) / (W - L - Rm) * X))); };
+  hit.onmousemove = ev => {
+    const x = xAt(ev), p = svg.getBoundingClientRect();
+    cross.setAttribute("x1", sx(x)); cross.setAttribute("x2", sx(x)); cross.setAttribute("visibility", "visible");
+    tip.style.display = "block"; tip.textContent = `${a}^${x} ≡ ${vals[x]} (mod ${n})`;
+    const px = sx(x) * p.width / W, py = sy(Number(vals[x])) * p.height / H;
+    tip.style.left = Math.max(0, Math.min(px + 12, p.width - tip.offsetWidth - 4)) + "px"; tip.style.top = Math.max(0, py - 34) + "px";
+  };
+  hit.onmouseleave = () => { tip.style.display = "none"; cross.setAttribute("visibility", "hidden"); };
+  hit.onclick = ev => { $("b").value = xAt(ev); render(); };
+}
+
+PRESETS.forEach(([a, b, n]) => {
+  const btn = document.createElement("button"); btn.className = "pre"; btn.type = "button";
+  btn.innerHTML = `${a}${sup(b)} mod ${n}`;
+  btn.onclick = () => { $("a").value = a; $("b").value = b; $("n").value = n; setXmaxFor(b); render(); };
+  $("presets").appendChild(btn);
+});
+["a", "b", "n", "fs", "showRaw", "ltrMerge", "showNaive", "showOrder", "sx", "gSq", "gLtr", "gOne", "gJoin"].forEach(id => $(id).addEventListener("input", render));
+$("sa").addEventListener("input", () => { $("a").value = $("sa").value; render(); });
+$("sn").addEventListener("input", () => { $("n").value = $("sn").value; render(); });
+render();
+</script>
+</body>
+</html>

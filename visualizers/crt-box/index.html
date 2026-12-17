@@ -1,0 +1,989 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CRT Box</title>
+<style>
+  :root {
+    --bg: #ffffff; --fg: #1d1d1f; --muted: #8a8a90; --line: #d6d6dc; --bar: #f6f6f9;
+    --c0: #2b62d9; --c1: #1f9a55; --c2: #e0353a; --pur: #7b3fbf; --gold: #d99a00;
+    --ts: 1;
+  }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
+    font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; font-size: calc(16px * var(--ts)); }
+  #wrap { display: flex; flex-direction: column; height: 100%; }
+  /* one toolbar across the window */
+  #bar { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; padding: 8px 14px;
+    background: var(--bar); border-bottom: 1px solid var(--line); }
+  #bar .title { font-size: 1.3em; font-weight: 700; white-space: nowrap; }
+  #bar .title .pur { color: var(--pur); }
+  #fact { font-size: 1.05em; white-space: nowrap; }
+  .grp { display: flex; gap: 6px; align-items: center; }
+  .sep { width: 1px; align-self: stretch; background: var(--line); }
+  button { font: inherit; font-size: .9em; padding: 4px 10px; border: 1px solid var(--line); background: #fff;
+    border-radius: 7px; cursor: pointer; white-space: nowrap; }
+  button.on { background: var(--pur); border-color: var(--pur); color: #fff; }
+  input[type=number] { font: inherit; width: 4.2em; padding: 3px 6px; }
+  #nin { width: 4.6em; }
+  select { font: inherit; font-size: .9em; padding: 3px; }
+  #upto { width: 160px; }
+  #uptoval { font-size: .85em; color: #555; min-width: 9em; }
+  #msg { color: #c0392b; font-size: .85em; }
+  /* popovers: settings and help live here, not on the page */
+  .pop { position: absolute; z-index: 20; background: #fff; border: 1px solid #d0d0d8; border-radius: 10px;
+    box-shadow: 0 6px 22px rgba(0,0,0,.15); padding: 12px 14px; font-size: .9em; min-width: 240px; display: none; }
+  .pop.open { display: block; }
+  .pop .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+  .pop .lab { font-size: .78em; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 10px 0 4px; }
+  .pop .lab:first-child { margin-top: 0; }
+  .pop p { margin: 4px 0; line-height: 1.4; }
+  #legend { font-size: .85em; }
+  #legend .sw { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 3px; vertical-align: -1px; }
+  /* the box panel: the picture, plus the rulers it needs */
+  #stage { flex: 1; position: relative; min-height: 0; }
+  canvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+  #rulers { position: absolute; left: 14px; bottom: 12px; background: rgba(255,255,255,.94); border: 1px solid #e2e2e8;
+    border-radius: 10px; padding: 8px 12px; display: flex; flex-direction: column; gap: 5px; font-size: 1.05em; }
+  .rul { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+  .rul .nm { font-weight: 700; min-width: 4.8em; }
+  .rul .c { width: 1.8em; height: 1.8em; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px;
+    font-weight: 700; border: 1.5px solid transparent; }
+  .rul .c.off { color: #c8c8d0 !important; }
+  .rul .c.cur { color: var(--gold) !important; border-color: var(--gold); background: #fff7dc; }
+  .rul .fr { margin-left: 8px; min-width: 2.6em; font-weight: 700; }
+  .rul.inactive .fr { color: #c4c4cc !important; }
+  #total { font-weight: 700; padding-top: 3px; border-top: 1px solid #ececf0; }
+  #info { position: absolute; right: 14px; bottom: 12px; background: rgba(255,255,255,.94); border: 1px solid #e2e2e8;
+    border-radius: 10px; padding: 8px 12px; font-size: .9em; line-height: 1.45; display: none; }
+  #info.show { display: block; }
+  /* divisor window */
+  #hwin { position: absolute; left: 16px; top: 16px; width: 330px; height: 340px; min-width: 200px; min-height: 180px;
+    background: #fff; border: 1px solid #d0d0d8; border-radius: 10px; box-shadow: 0 4px 18px rgba(0,0,0,.12);
+    resize: both; overflow: hidden; display: flex; flex-direction: column; }
+  #hbar { display: flex; gap: 8px; align-items: center; padding: 6px 10px; font-size: .85em; background: var(--bar);
+    border-bottom: 1px solid #e4e4ea; cursor: move; user-select: none; }
+  #hbar b { flex: 1; color: #444; }
+  #hbar select { padding: 2px; font-size: .9em; }
+  #hbar label { cursor: pointer; }
+  #hcv { flex: 1; width: 100%; min-height: 0; cursor: grab; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="bar">
+    <span class="title">&#8484;<sub>n</sub> as a box, <span class="pur" id="ntitle">mod 60</span></span>
+    <span id="fact"></span>
+    <div class="grp">
+      <input type="number" id="nin" min="2" max="2000" value="60" title="n, at most three distinct primes">
+      <button data-n="12">12</button><button data-n="30">30</button><button data-n="60">60</button>
+      <button data-n="72">72</button><button data-n="90">90</button><button data-n="360">360</button>
+      <span id="msg"></span>
+    </div>
+    <div class="sep"></div>
+    <div class="grp">
+      <button id="bpath" title="draw the walk (w)">Walk</button>
+      <span>s =</span><input type="number" id="stepin" min="1" value="1" title="step s">
+      <button id="play" title="play">&#9654;</button>
+      <input type="range" id="upto" min="0" max="59" value="59">
+      <span id="uptoval"></span>
+    </div>
+    <div class="sep"></div>
+    <div class="grp">
+      <button id="bunroll" title="neighbouring copies (u)">Copies</button>
+      <button id="bhasse" title="divisor diagram (d)">Divisors</button>
+    </div>
+    <div class="sep" id="phsep"></div>
+    <div class="grp" id="phgrp">
+      <span id="phlab">h =</span><input type="number" id="phin" min="0" value="0" title="target value h (0 = off)">
+      <button id="bphax" title="dim every point off the axes">Axes</button>
+      <button id="bphx" title="ring the point x with g^x = h">x</button>
+    </div>
+    <div class="grp" style="margin-left:auto">
+      <button data-pop="pview">View &#9662;</button>
+      <button data-pop="pctl">Controls &#9662;</button>
+      <button data-pop="phelp">?</button>
+    </div>
+  </div>
+
+  <div id="stage"><canvas id="cv"></canvas>
+    <div id="rulers"></div>
+    <div id="info"></div>
+    <div id="hwin">
+      <div id="hbar"><b>divisors of <span id="hn"></span></b>
+        <label title="turn with the box"><input type="checkbox" id="hlink" checked> match box</label>
+        <select id="dlab"><option value="gcd">gcd</option><option value="order">order</option></select>
+      </div>
+      <canvas id="hcv"></canvas>
+    </div>
+  </div>
+</div>
+
+<div class="pop" id="pview">
+  <div class="lab">Camera</div>
+  <div class="row"><button data-view="board">board</button><button data-view="front">front</button><button data-view="side">side</button><button data-view="top">top</button></div>
+  <div class="lab">Axis numbers</div>
+  <div class="row"><select id="axlab"><option value="both" selected>rulers and axes</option><option value="rulers">rulers only</option><option value="axes">on the axes only</option></select></div>
+  <div class="lab">Text size</div>
+  <div class="row"><button data-ts="1">normal</button><button data-ts="1.25">large</button><button data-ts="1.5">huge</button></div>
+</div>
+<div class="pop" id="pctl">
+  <div class="lab">Label points by</div>
+  <div class="row"><select id="labmode"></select></div>
+  <div class="lab">Colour points by</div>
+  <div class="row"><select id="colmode"><option value="plain">plain</option><option value="gcd">gcd(x, n)</option></select></div>
+  <div id="legend"></div>
+  <div class="lab">Removed points</div>
+  <div class="row"><label><input type="checkbox" id="hide"> hide them (h)</label></div>
+  <!-- kept for the code that reads them -->
+  <input type="checkbox" id="path" hidden><input type="checkbox" id="unroll" hidden><input type="checkbox" id="hasse" checked hidden>
+  <select id="hmark" hidden><option value="slots">slots</option></select>
+</div>
+<div class="pop" id="phelp">
+  <div class="lab">Picture</div>
+  <p>x sits at the lattice point (x mod each prime power). Drag to rotate, Shift+drag to move, scroll to zoom (a flat box only moves and zooms).</p>
+  <div class="lab">Conditions</div>
+  <p>Click a ruler (or an axis) to switch its condition. With no divisor picked, a condition removes the multiples of that prime. Pick a divisor d in the divisor window to require gcd(x, n) = d.</p>
+  <div class="lab">Keys</div>
+  <p>w walk &middot; &larr; &rarr; step &middot; u copies &middot; d divisors &middot; b board view &middot; h hide removed &middot; a prime's digit toggles its condition &middot; Esc clears</p>
+</div>
+
+<script>
+(function () {
+  const AX = ['#2b62d9', '#1f9a55', '#e0353a'];   // smallest prime blue, next green, next red
+  const PUR = '#7b3fbf';
+  const SUP = { 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹' };
+  const sup = k => String(k).split('').map(d => SUP[d]).join('');
+  const $ = id => document.getElementById(id);
+  const cv = $('cv'), ctx = cv.getContext('2d');
+
+  // ---------- number theory ----------
+  const gcd = (a, b) => { while (b) [a, b] = [b, a % b]; return a; };
+  const modpow = (b, e, m) => { let r = 1; b %= m; while (e > 0) { if (e & 1) r = r * b % m; b = b * b % m; e >>= 1; } return r; };
+  const isPrime = q => { if (q < 2) return false; for (let i = 2; i * i <= q; i++) if (q % i === 0) return false; return true; };
+  function factor(n) {
+    const f = []; let m = n;
+    for (let p = 2; p * p <= m; p++) if (m % p === 0) { let e = 0; while (m % p === 0) { m /= p; e++; } f.push({ p, e, m: p ** e }); }
+    if (m > 1) f.push({ p: m, e: 1, m });
+    return f;
+  }
+
+  // ---------- state ----------
+  let n = 60, F = [], D = 0, L = [1, 1, 0], Lb = [0, 0, 0], pts = [], cond = [], q = 0, g = 0;
+  let hmark = 'slots';
+  let TS = 1, axLab = 'both', unroll = false, dlab = 'gcd', hlink = true, hyaw = 0.5, hpitch = -0.4, panX = 0, panY = 0, showHasse = true, hoverD = 0, divs = [], hasseScr = [];
+  let step = 1, NW = 60, selD = 0;
+  let phH = 0, phAxes = false, phX = false;
+  let hide = false, showPath = false, upto = 59, playing = null, labmode = 'x', colmode = 'plain';
+  let mode = 'board', yaw = 0.5, pitch = -0.4, zoom = 1, hover = -1;
+  const OB = { k: 1.0, th: 53 * Math.PI / 180 };  // chosen so no two cell centres land closer than 0.44 cells
+
+  function setN(newN) {
+    newN = Math.round(+newN);
+    if (!(newN >= 2 && newN <= 2000)) { $('msg').textContent = 'Pick n from 2 to 2000.'; return; }
+    const f = factor(newN);
+    if (f.length > 3) { $('msg').textContent = `${newN} has ${f.length} distinct primes; at most 3 fit in a box.`; return; }
+    $('msg').textContent = '';
+    n = newN; F = f; D = F.length;
+    if (D <= 2) mode = 'board';   // a flat box never turns: drag pans, scroll zooms
+    L = [F[0].m, D >= 2 ? F[1].m : 1, D >= 3 ? F[2].m : 0];
+    Lb = [F[0].m - 1, D >= 2 ? F[1].m - 1 : 0, D >= 3 ? F[2].m - 1 : 0];
+    cond = F.map(() => false);
+    pts = [];
+    for (let x = 0; x < n; x++) {
+      const r = F.map(t => x % t.m);
+      pts.push({ x, r, g: gcd(x, n), P: [r[0], D >= 2 ? r[1] : 0, D >= 3 ? r[2] : 0] });   // x sits at the lattice point of its residues; 0 is the origin
+    }
+    divs = [];
+    const ranges = F.map(t => Array.from({ length: t.e + 1 }, (_, k) => k));
+    const prod = ranges.reduce((acc, r) => acc.flatMap(a => r.map(k => a.concat([k]))), [[]]);
+    for (const k of prod) {
+      const d = F.reduce((acc, t, i) => acc * t.p ** k[i], 1);
+      const res = F.map((t, i) => (t.p ** k[i]) % t.m);
+      const rep = pts.find(pp => pp.r.every((v, i) => v === res[i])).x;
+      const c = i => i < D ? (k[i] === F[i].e ? F[i].m : F[i].p ** k[i]) : 0;
+      divs.push({ d, k, res, rep, P: [c(0), c(1), c(2)] });
+    }
+    hoverD = 0;
+    q = isPrime(n + 1) ? n + 1 : 0;
+    g = 0;
+    if (q) for (let c = 2; c < q; c++) if (F.every(t => modpow(c, n / t.p, q) !== 1)) { g = c; break; }
+    selD = 0; setStep(1, true);
+    $('nin').value = n;
+    $('ntitle').textContent = 'mod ' + n;
+    $('fact').innerHTML = n + ' = ' + F.map((t, i) => `<b style="color:${AX[i]}">${t.p}${t.e > 1 ? '<sup>' + t.e + '</sup>' : ''}</b>`).join(' &middot; ');
+    axisHit = [];
+    const opts = [['x', 'x'], ['res', 'residues (' + F.map(t => 'mod ' + t.m).join(', ') + ')'], ['none', 'no labels']];
+    if (q) opts.splice(2, 0, ['pow', `${g}^x mod ${q}  (${g} is a primitive root)`]);
+    if (!opts.some(o => o[0] === labmode)) labmode = 'x';
+    $('labmode').innerHTML = opts.map(o => `<option value="${o[0]}"${o[0] === labmode ? ' selected' : ''}>${o[1]}</option>`).join('');
+    $('phgrp').style.display = $('phsep').style.display = q ? '' : 'none';
+    if (!q || phH >= q) phH = 0;
+    $('phin').value = phH; $('phin').max = q ? q - 1 : 0;
+    if (q) $('phlab').innerHTML = `${g}<sup>x</sup> = h =`;
+    if (D < 3 && mode !== 'board') { mode = 'board'; }
+    draw();
+  }
+
+  // condition on axis i: the residue mod p^e has exactly the power of p that the chosen divisor has (none chosen: p does not divide)
+  let axisHit = [];
+  const val = (i, r) => { if (r === 0) return F[i].e; let k = 0; while (r % F[i].p === 0) { r /= F[i].p; k++; } return k; };
+  const target = i => { if (!selD) return 0; let d = selD, k = 0; while (d % F[i].p === 0) { d /= F[i].p; k++; } return k; };
+  const allowed = (i, r) => val(i, r) === target(i);
+  const removedBy = p => F.map((t, i) => (cond[i] && !allowed(i, p.r[i])) ? i : -1).filter(i => i >= 0);
+
+  function drawPointLabel(p, x, y, r, tc, plain) {
+    if (labmode === 'none') return;
+    const s = labmode === 'x' ? String(p.x) : labmode === 'pow' ? String(modpow(g, p.x, q)) : p.r.join(',');
+    const fs = Math.max(8, r * (s.length <= 2 ? 1.0 : s.length === 3 ? 0.8 : 0.62));
+    ctx.font = `${labmode === 'res' ? 700 : 600} ${fs}px -apple-system, Arial`; ctx.fillStyle = tc; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    if (labmode === 'res' && !plain) {   // each residue in its axis colour, commas grey
+      const parts = []; p.r.forEach((v, i) => { if (i) parts.push([',', '#9a9aa2']); parts.push([String(v), AX[i]]); });
+      const w = parts.reduce((a, [t]) => a + ctx.measureText(t).width, 0);
+      let x0 = x - w / 2; ctx.textAlign = 'left';
+      for (const [t, c] of parts) { ctx.fillStyle = c; ctx.fillText(t, x0, y + 0.5); x0 += ctx.measureText(t).width; }
+    } else ctx.fillText(s, x, y + 0.5);
+  }
+
+  // ---------- projection ----------
+  function raw(X, Y, Z) {
+    if (mode === 'board') {
+      return { u: X + OB.k * Z * Math.cos(OB.th), v: Y + OB.k * Z * Math.sin(OB.th), z: Z - 0.01 * (X + Y), f: 1 };
+    }
+    const S = Math.hypot(Lb[0], Lb[1], Lb[2]) || 1;
+    X -= Lb[0] / 2; Y -= Lb[1] / 2; Z -= Lb[2] / 2;
+    const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const x1 = cy * X + sy * Z, z1 = -sy * X + cy * Z;
+    const y2 = cp * Y - sp * z1, z2 = sp * Y + cp * z1;
+    const f = (1.7 * S) / (1.7 * S + z2);
+    return { u: x1 * f, v: y2 * f, z: z2, f };
+  }
+  let VT = { s: 1, uc: 0, vc: 0 };
+  function setView() {
+    const W = cv.clientWidth, H = cv.clientHeight;
+    let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+    if (mode === 'board') {
+      const lo = [0, 0, 0], hi = Lb;   // the neighbouring copies never change the framing
+      for (const X of [lo[0], hi[0]]) for (const Y of [lo[1], hi[1]]) for (const Z of [lo[2], hi[2]]) {
+        const r = raw(X, Y, Z); u0 = Math.min(u0, r.u); u1 = Math.max(u1, r.u); v0 = Math.min(v0, r.v); v1 = Math.max(v1, r.v);
+      }
+      u0 -= 2.2; v0 -= 1.5; u1 += 1.6;   // room for tick labels and axis names
+    } else {
+      const ext = Lb;
+      const S = Math.hypot(ext[0], ext[1], ext[2]) / 2 * 1.3 + 0.6; u0 = v0 = -S; u1 = v1 = S;
+    }
+    const pad = 70, IW = 0;
+    const s = Math.min((W - IW - 2 * pad) / (u1 - u0), (H - 2 * pad) / (v1 - v0)) * zoom;
+    VT = { s, uc: (u0 + u1) / 2, vc: (v0 + v1) / 2, ox: W / 2 + panX, oy: H / 2 + panY, IW };
+  }
+  function project(X, Y, Z) {
+    const r = raw(X, Y, Z), W = cv.clientWidth, H = cv.clientHeight;
+    return { sx: VT.ox + (r.u - VT.uc) * VT.s, sy: VT.oy - (r.v - VT.vc) * VT.s, z: r.z, f: r.f };
+  }
+
+  // ---------- drawing ----------
+  // in the rotating view, things farther from the viewer are drawn fainter (lo = alpha at the far end)
+  function depthFade(z, lo) {
+    if (mode === 'board') return 1;
+    const S = Math.hypot(Lb[0], Lb[1], Lb[2]) || 1, t = Math.max(0, Math.min(1, 0.5 - z / S));
+    return lo + (1 - lo) * t;
+  }
+  function seg(A, B, color, w, dash) {
+    const a = project(...A), b = project(...B);
+    ctx.globalAlpha = depthFade((a.z + b.z) / 2, 0.2);
+    ctx.strokeStyle = color; ctx.lineWidth = w; ctx.setLineDash(dash || []);
+    ctx.beginPath(); ctx.moveTo(a.sx, a.sy); ctx.lineTo(b.sx, b.sy); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+  }
+  function text(pos, s, color, size, weight, align) {
+    const P = project(...pos);
+    ctx.font = `${weight || 500} ${size}px -apple-system, Arial`; ctx.fillStyle = color;
+    ctx.textAlign = align || 'center'; ctx.textBaseline = 'middle'; ctx.fillText(s, P.sx, P.sy);
+  }
+
+  // step vector: the nearest copy of the point s, i.e. each residue taken between -m/2 and m/2
+  const stepDir = () => [0, 1, 2].map(i => { if (i >= D) return 0; const m = F[i].m, v = step % m; return v > m / 2 ? v - m : v; });
+  function torusPieces(P0, v) {
+    const pieces = [], exits = []; let P = P0.slice(), rem = 1;
+    for (let guard = 0; guard < 20 && rem > 1e-9; guard++) {
+      let tmin = rem;
+      for (let i = 0; i < 3; i++) if (v[i]) { const t = v[i] > 0 ? (L[i] - 0.5 - P[i]) / v[i] : (-0.5 - P[i]) / v[i]; if (t < tmin) tmin = t; }
+      const Q = P.map((c, i) => c + v[i] * tmin);
+      pieces.push([P, Q]); rem -= tmin;
+      if (rem <= 1e-9) break;
+      const E = Q.map((c, i) => v[i] > 0 && c >= L[i] - 0.5 - 1e-9 ? -0.5 : v[i] < 0 && c <= -0.5 + 1e-9 ? L[i] - 0.5 : c);
+      exits.push(Q, E); P = E;
+    }
+    return { pieces, exits };
+  }
+  function walkPieces(x) {
+    // continuous walk on the torus: centre of x, half a step to the faces, wrap, half a step to centre of x+1
+    const p = pts[x], qn = pts[(x + 1) % n];
+    const step = [0.5, D >= 2 ? 0.5 : 0, D >= 3 ? 0.5 : 0];
+    const mid = p.P.map((c, i) => c + step[i]);
+    const wraps = mid.map((c, i) => step[i] > 0 && c >= L[i] - 1e-9);
+    if (!wraps.some(Boolean)) return { pieces: [[p.P, qn.P]], exits: [] };
+    const entry = mid.map((c, i) => wraps[i] ? 0 : c);
+    return { pieces: [[p.P, mid], [entry, qn.P]], exits: [mid, entry] };
+  }
+
+  function draw() {
+    const W = cv.clientWidth, H = cv.clientHeight;
+    ctx.clearRect(0, 0, W, H);
+    setView();
+    const [A, B, C] = Lb;
+
+    // cell lattice
+    const lat = '#ececf0';
+    if (D >= 3) {
+      for (let y = 0; y <= B; y++) for (let z = 0; z <= C; z++) seg([0, y, z], [A, y, z], lat, 1);
+      for (let x = 0; x <= A; x++) for (let z = 0; z <= C; z++) seg([x, 0, z], [x, B, z], lat, 1);
+      for (let x = 0; x <= A; x++) for (let y = 0; y <= B; y++) seg([x, y, 0], [x, y, C], lat, 1);
+    } else {
+      for (let y = 0; y <= B; y++) seg([0, y, 0], [A, y, 0], '#dcdce2', 1);
+      for (let x = 0; x <= A; x++) seg([x, 0, 0], [x, B, 0], '#dcdce2', 1);
+    }
+
+    // box: edges through 0 solid in the prime's colour, far edges dashed (identified with the 0 edges)
+    const far = '#77777f';
+    if (D >= 3) {
+      const E = [
+        [[A,0,0],[A,B,0]], [[A,0,0],[A,0,C]], [[0,B,0],[A,B,0]], [[0,B,0],[0,B,C]], [[0,0,C],[A,0,C]], [[0,0,C],[0,B,C]],
+        [[A,B,0],[A,B,C]], [[A,0,C],[A,B,C]], [[0,B,C],[A,B,C]]
+      ];
+      for (const [u, v] of E) seg(u, v, far, 1.3);   // box edges through the far points (not identified with 0 any more)
+      seg([0,0,0], [A,0,0], AX[0], 3.5); seg([0,0,0], [0,B,0], AX[1], 3.5); seg([0,0,0], [0,0,C], AX[2], 3.5);
+    } else {
+      seg([A,0,0], [A,B,0], far, 1.3); seg([0,B,0], [A,B,0], far, 1.3);
+      seg([0,0,0], [A,0,0], AX[0], 3.5);
+      seg([0,0,0], [0,B,0], D >= 2 ? AX[1] : far, D >= 2 ? 3.5 : 1.3);
+    }
+
+    // ticks and axis names: drawn last, over the points
+    const drawTicks = cur => {
+      const tk = 20 * TS, nm = 20 * TS;
+      if (axLab === 'rulers') {   // numbers live on the rulers; the axes carry only tick marks
+        axisHit = [];
+        const tickPt = [r => [r, 0, 0], r => [0, r, 0], r => [0, 0, r]];
+        for (let ax = 0; ax < D; ax++) for (let r = 0; r < F[ax].m; r++) {
+          const Q = project(...tickPt[ax](r)), isCur = cur && cur[ax] === r;
+          ctx.beginPath(); ctx.arc(Q.sx, Q.sy, isCur ? 6 : 3.2, 0, 2 * Math.PI);
+          ctx.fillStyle = isCur ? '#d99a00' : AX[ax]; ctx.fill();
+          if (isCur) { ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke(); }
+        }
+        return;
+      }
+      const name = i => 'mod ' + (F[i].e > 1 ? F[i].p + sup(F[i].e) + ' = ' + F[i].m : F[i].m);
+      axisHit = [];
+      const tickAt = [r => [r, -0.45, 0], r => [-0.45, r, 0], r => [A + 0.55, -0.45, r]];
+      const nameAt = [[A / 2, -1.15, 0], [-0.95, B / 2, 0], [A + 1.2, -0.6, C / 2]];
+      // rotating view: red numbers beside the red axis itself, pushed off it on the side away from the box
+      let redScr = null;
+      if (D >= 3 && mode !== 'board') {
+        const o = project(0, 0, 0), e = project(0, 0, C), c = project(A / 2, B / 2, C / 2);
+        const len = Math.hypot(e.sx - o.sx, e.sy - o.sy) || 1, dx = (e.sx - o.sx) / len, dy = (e.sy - o.sy) / len;
+        let nx = -dy, ny = dx;
+        if (nx * (c.sx - o.sx) + ny * (c.sy - o.sy) > 0) { nx = -nx; ny = -ny; }
+        redScr = {
+          tick: r => { const P = project(0, 0, r); return { sx: P.sx + nx * 30, sy: P.sy + ny * 30 }; },
+          name: { sx: e.sx + dx * 40 + nx * 60, sy: e.sy + dy * 40 + ny * 60, align: Math.abs(nx) < 0.3 ? 'center' : nx < 0 ? 'right' : 'left' },
+        };
+      }
+      const scrText = (P, str, color, size, weight, align) => {
+        ctx.font = `${weight} ${size}px -apple-system, Arial`; ctx.textAlign = align || 'center'; ctx.textBaseline = 'middle';
+        ctx.lineJoin = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(255,255,255,0.92)'; ctx.strokeText(str, P.sx, P.sy);   // white halo so labels read over points and lines
+        ctx.fillStyle = color; ctx.fillText(str, P.sx, P.sy);
+      };
+      for (let ax = 0; ax < D; ax++) {
+        const every = tickEvery(ax, tickAt[ax], tk);
+        for (let r = 0; r < F[ax].m; r++) {
+          if (r % every && !(cur && cur[ax] === r)) continue;
+          const on = cond[ax], ok = allowed(ax, r);
+          const col = on && !ok ? '#c4c4cc' : AX[ax], sz = on && ok ? tk + 3 : tk, wt = on && ok ? 800 : 700;
+          const P = ax === 2 && redScr ? redScr.tick(r) : project(...tickAt[ax](r));
+          const isCur = cur && cur[ax] === r;   // walk mode: the current point's residue on this axis, in gold
+          scrText(P, String(r), isCur ? '#d99a00' : col, isCur ? sz + 5 : sz, isCur ? 800 : wt);
+          axisHit.push({ ax, sx: P.sx, sy: P.sy, r: 16 });
+        }
+        const nmtxt = name(ax) + (cond[ax] ? '  \u2713' : '');
+        const NP = ax === 2 && redScr ? redScr.name : project(...nameAt[ax]);
+        const al = ax === 2 && redScr ? redScr.name.align : ax === 1 ? 'right' : 'center';
+        scrText(NP, nmtxt, AX[ax], nm, cond[ax] ? 800 : 600, al);
+        axisHit.push({ ax, sx: al === 'right' ? NP.sx - 45 : al === 'left' ? NP.sx + 45 : NP.sx, sy: NP.sy, r: 45 });
+      }
+    };
+
+    // neighbouring copies of the box: the multiples of s repeat with periods (m0, m1, m2); together they form one lattice
+    if (unroll) {
+      // only the current lattice: every copy of k*s (periods m0, m1, m2), on a faint grid in the axis colours;
+      // each step moves the whole lattice by v, and inside the box the one current entry fills in
+      const W0 = cv.clientWidth, H0 = cv.clientHeight, curP = pts[upto * step % n].P, curVal = upto * step % n;
+      const near = P => { const r = raw(...P); return r.f > 1.5 || r.f <= 0; };   // too close to the camera: skip
+      const R = D >= 3 ? 3 : 7;
+      const rng = i => i < D ? Array.from({ length: 2 * R + 1 }, (_, t) => t - R) : [0];
+      const at = o => curP.map((c, i) => c + o[i] * (i < D ? L[i] : 0));
+      const onScreen = Q => Q.sx > -40 && Q.sx < W0 + 40 && Q.sy > -40 && Q.sy < H0 + 40;
+      // grid: lines along each axis through the lattice points
+      ctx.lineWidth = 1.2; ctx.setLineDash([]);
+      for (let ax = 0; ax < D; ax++) {
+        const others = [0, 1, 2].filter(i => i !== ax);
+        for (const a of rng(others[0])) for (const b of rng(others[1])) {
+          const o0 = [0, 0, 0]; o0[others[0]] = a; o0[others[1]] = b;
+          const lo = o0.slice(), hi = o0.slice(); lo[ax] = -R; hi[ax] = R;
+          // walk the line copy by copy so the near-camera part is skipped cleanly
+          for (let t = -R; t < R; t++) {
+            const o1 = o0.slice(), o2 = o0.slice(); o1[ax] = t; o2[ax] = t + 1;
+            const P1 = at(o1), P2 = at(o2); if (near(P1) || near(P2)) continue;
+            const Q1 = project(...P1), Q2 = project(...P2);
+            ctx.globalAlpha = 0.22 * depthFade((Q1.z + Q2.z) / 2, 0.3); ctx.strokeStyle = AX[ax];
+            ctx.beginPath(); ctx.moveTo(Q1.sx, Q1.sy); ctx.lineTo(Q2.sx, Q2.sy); ctx.stroke();
+          }
+        }
+      }
+      ctx.globalAlpha = 1;
+      // the lattice points (the copy inside the box is the box's own point)
+      for (const a of rng(0)) for (const b of rng(1)) for (const c of rng(2)) {
+        if (!a && !b && !c) continue;
+        const P3 = at([a, b, c]); if (near(P3)) continue;
+        const Q = project(...P3); if (!onScreen(Q)) continue;
+        const rr = Math.max(5, Math.min(16, VT.s * (D >= 3 ? 0.15 : 0.22) * Q.f));
+        ctx.globalAlpha = depthFade(Q.z, 0.35);
+        ctx.beginPath(); ctx.arc(Q.sx, Q.sy, rr, 0, 2 * Math.PI); ctx.fillStyle = '#fff4cf'; ctx.fill();
+        ctx.lineWidth = 2.5; ctx.strokeStyle = '#f2a900'; ctx.stroke();
+        if (rr >= 9) drawPointLabel(pts[curVal], Q.sx, Q.sy, rr, PUR);   // a copy wears the point's own label
+        ctx.globalAlpha = 1;
+      }
+      // the chosen step: from 0 to the nearest copy of s
+      const v = stepDir(), a = project(0, 0, 0), b = project(...v);
+      const dx = b.sx - a.sx, dy = b.sy - a.sy, len = Math.hypot(dx, dy);
+      if (len > 1) {
+        const ux = dx / len, uy = dy / len;
+        ctx.strokeStyle = '#f2a900'; ctx.fillStyle = '#f2a900'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(a.sx, a.sy); ctx.lineTo(b.sx - ux * 14, b.sy - uy * 14); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(b.sx, b.sy); ctx.lineTo(b.sx - ux * 18 - uy * 9, b.sy - uy * 18 + ux * 9); ctx.lineTo(b.sx - ux * 18 + uy * 9, b.sy - uy * 18 - ux * 9); ctx.closePath(); ctx.fill();
+      }
+    }
+
+    // walk 0, s, 2s, ...: visited = first upto+1 multiples of s
+    const last = Math.min(upto, NW - 1);
+    const visited = new Set(); for (let k = 0; k <= last; k++) visited.add(k * step % n);
+    const lastX = upto * step % n;
+    if (showPath) {
+      ctx.lineCap = 'round';
+      const lastStep = upto >= NW - 1 ? NW - 1 : upto - 1;
+      const marks = [], v = stepDir();
+      for (let kk = 0; kk <= lastStep; kk++) {
+        const x = kk * step % n;
+        const p = pts[x], qn = pts[(x + step) % n];
+        if (hide && (removedBy(p).length || removedBy(qn).length)) continue;
+        // with copies shown, a step drawn at step kk keeps growing along v: at step upto it is (upto - kk) steps long
+        let ext = 1;
+        if (unroll) { ext = Math.max(1, upto - kk); while (ext > 1) { const r = raw(...p.P.map((c, i) => c + v[i] * ext)); if (r.f > 0 && r.f <= 1.5) break; ext--; } }
+        const { pieces, exits } = unroll ? { pieces: [[p.P, p.P.map((c, i) => c + v[i] * ext)]], exits: [] } : torusPieces(p.P, v);
+        const t = kk / Math.max(1, NW - 1), cur = kk === lastStep;
+        const col = `hsla(275, 60%, ${68 - 36 * t}%, ${cur ? 1 : 0.8})`;
+        for (const [u, v] of pieces) seg(u, v, cur ? '#f2a900' : col, cur ? 4.5 : 2.4);
+        for (const e of exits) marks.push({ e, col: cur ? '#f2a900' : col });
+      }
+      for (const { e, col } of marks) {
+        const P = project(...e);
+        ctx.beginPath(); ctx.arc(P.sx, P.sy, 3.2, 0, 2 * Math.PI); ctx.fillStyle = '#fff'; ctx.fill();
+        ctx.lineWidth = 1.6; ctx.strokeStyle = col; ctx.stroke();
+      }
+    }
+
+    // numbers, back to front
+    const order = pts.map(p => ({ p, P: project(...p.P) })).sort((u, v) => v.P.z - u.P.z);
+    const cell = VT.s;
+    const gcols = gcdColors();
+    for (const { p, P } of order) {
+      p._scr = null;
+      const vis = visited.has(p.x);
+      if (step === 1 && !vis) continue;
+      const rem = removedBy(p);
+      if (hide && rem.length) continue;
+      const r = Math.max(7, Math.min(30, cell * (D >= 3 ? 0.21 : 0.3) * P.f));
+      let ring = PUR, fill = '#fff', tc = PUR, dash = [];
+      if (colmode === 'gcd') { fill = gcols[p.g]; ring = gcols[p.g]; tc = '#fff'; }
+      const inWalk = step > 1 && vis;   // a multiple of s: on the walk, but its gcd is bigger than the chosen d
+      if (rem.length) { ring = AX[rem[0]]; fill = inWalk ? '#fff' : '#f6f6f8'; tc = inWalk ? '#6e6e78' : '#b0b0b8'; dash = [3, 3]; }
+      let al = depthFade(P.z, 0.45);
+      if (rem.length) al *= inWalk ? 0.85 : 0.28;
+      if (!vis) al *= 0.22;
+      if (phOn() && phAxes && p.r.filter(v => v !== 0).length >= 2) al *= 0.15;
+      ctx.globalAlpha = al;
+      ctx.beginPath(); ctx.arc(P.sx, P.sy, r, 0, 2 * Math.PI);
+      ctx.fillStyle = fill; ctx.fill(); ctx.setLineDash(dash); ctx.lineWidth = 2; ctx.strokeStyle = ring; ctx.stroke(); ctx.setLineDash([]);
+      if (p.x === hover) { ctx.lineWidth = 3; ctx.strokeStyle = '#000'; ctx.stroke(); }
+      if (showPath && p.x === lastX && upto < NW - 1) { ctx.lineWidth = 4; ctx.strokeStyle = '#f2a900'; ctx.stroke(); }
+      p._scr = { sx: P.sx, sy: P.sy, r, z: P.z };
+      drawPointLabel(p, P.sx, P.sy, r, tc, rem.length || colmode === 'gcd');
+      ctx.globalAlpha = 1;
+    }
+    if (phOn()) drawPH();
+    drawTicks(showPath ? pts[lastX].r : null);
+    drawInset();
+    panel();
+  }
+
+  // label every k-th residue on an axis when neighbours would collide (k from 1, 2, 4, 5, 8, 10, ...)
+  function tickEvery(ax, at, fs) {
+    if (F[ax].m < 2) return 1;
+    const a = project(...at(0)), b = project(...at(1)), sp = Math.hypot(b.sx - a.sx, b.sy - a.sy) || 1;
+    const need = fs * (String(F[ax].m - 1).length * 0.62 + 0.5);
+    return [1, 2, 4, 5, 8, 10, 16, 20, 25, 32, 50, 64, 100].find(k => k * sp >= need) || 100;
+  }
+
+  // ---------- Pohlig-Hellman overlay: the target h = g^x, and the points (n/m)x on each axis ----------
+  const phOn = () => q && phH > 0 && phH < q;
+  function phLog(v) { let w = 1; for (let k = 0; k < n; k++) { if (w === v) return k; w = w * g % q; } return -1; }
+  function drawPH() {
+    const x = phLog(phH); if (x < 0) return;
+    const ring = (pt, color, w, dash, scale) => {
+      const P = project(...pt.P), r = Math.max(7, Math.min(30, VT.s * (D >= 3 ? 0.21 : 0.3) * P.f)) * (scale || 1.45);
+      ctx.beginPath(); ctx.arc(P.sx, P.sy, r, 0, 2 * Math.PI); ctx.setLineDash(dash || []);
+      ctx.lineWidth = w; ctx.strokeStyle = color; ctx.stroke(); ctx.setLineDash([]);
+      return { P, r };
+    };
+    const tag = (P, r, str, color) => {
+      const fs = 18 * TS;
+      ctx.font = `700 ${fs}px -apple-system, Arial`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+      ctx.strokeText(str, P.sx + r + 4, P.sy - r * 0.6); ctx.fillStyle = color; ctx.fillText(str, P.sx + r + 4, P.sy - r * 0.6);
+    };
+    if (phAxes) F.forEach((t, i) => {   // step count j on each axis: the point (n/m) j, i.e. (g^(n/m))^j
+      const k = n / t.m;
+      const a0 = project(...pts[0].P), a1 = project(...pts[(n / t.m) * 1 % n].P);
+      const roomy = t.m <= 30 && Math.hypot(a1.sx - a0.sx, a1.sy - a0.sy) > 0;
+      const spacing = (() => { const tick = [r => [r, 0, 0], r => [0, r, 0], r => [0, 0, r]][i]; const u = project(...tick(0)), v = project(...tick(1)); return Math.hypot(v.sx - u.sx, v.sy - u.sy); })();
+      for (let j = 0; j < t.m; j++) {
+        if (!(roomy && spacing >= 24 * TS) && j !== 1) continue;
+        const P = project(...pts[k * j % n].P), r = Math.max(7, Math.min(30, VT.s * (D >= 3 ? 0.21 : 0.3) * P.f));
+        const fs = 14 * TS, str = '×' + j;
+        ctx.font = `600 ${fs}px -apple-system, Arial`; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+        ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+        const ox = P.sx - r * 1.5 - 2, oy = P.sy + r * 1.05;
+        ctx.strokeText(str, ox, oy); ctx.fillStyle = AX[i]; ctx.fillText(str, ox, oy);
+      }
+    });
+    F.forEach((t, i) => {
+      const k = n / t.m, y = k * x % n, v = modpow(phH, k, q);
+      const { P, r } = ring(pts[y], AX[i], 4);
+      tag(P, r, `h${sup(k)} = ${v}`, AX[i]);
+    });
+    if (phX) { const { P, r } = ring(pts[x], PUR, 4, [7, 5], 1.6); tag(P, r, 'h', PUR); }
+  }
+
+  // separate Hasse diagram on the left: exponent k_i along prime i's direction (blue right, green up, red oblique)
+  const hcv = $('hcv'), hctx = hcv.getContext('2d');
+  function drawInset() {
+    $('hwin').style.display = showHasse ? 'flex' : 'none';
+    hasseScr = [];
+    if (!showHasse) return;
+    $('hn').textContent = n;
+    const dpr = window.devicePixelRatio || 1, W = hcv.clientWidth, H = hcv.clientHeight;
+    if (hcv.width !== Math.round(W * dpr) || hcv.height !== Math.round(H * dpr)) { hcv.width = Math.round(W * dpr); hcv.height = Math.round(H * dpr); }
+    const c = hctx; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+    const hm = hlink ? mode : 'rot', hy = hlink ? yaw : hyaw, hp = hlink ? pitch : hpitch;
+    // placed by order: exponent of n/d along prime i's axis, so gcd n (x = 0) sits at the box's origin corner
+    const E = [0, 1, 2].map(i => i < D ? F[i].e : 0), ctr = E.map(e => e / 2), R3 = Math.max(0.6, Math.hypot(...E) / 2);
+    const rot = k => {
+      const X = k[0] - ctr[0], Y = (D >= 2 ? k[1] : 0) - ctr[1], Z = (D >= 3 ? k[2] : 0) - ctr[2];
+      if (hm === 'board' || D < 3) return { u: X + 0.8 * Z * Math.cos(OB.th), v: Y + 0.8 * Z * Math.sin(OB.th), z: Z, f: 1 };
+      const cy = Math.cos(hy), sy = Math.sin(hy), cp = Math.cos(hp), sp = Math.sin(hp);
+      const x1 = cy * X + sy * Z, z1 = -sy * X + cy * Z, y2 = cp * Y - sp * z1, z2 = sp * Y + cp * z1;
+      const f = (3.4 * R3) / (3.4 * R3 + z2);
+      return { u: x1 * f, v: y2 * f, z: z2, f };
+    };
+    const m = 30;
+    let sc, cx, cyy;
+    if (hm === 'board' || D < 3) {
+      const rs = divs.map(v => rot(v.k));
+      const u0 = Math.min(...rs.map(r => r.u)), u1 = Math.max(...rs.map(r => r.u)), v0 = Math.min(...rs.map(r => r.v)), v1 = Math.max(...rs.map(r => r.v));
+      sc = Math.min(130, (W - 2 * m) / Math.max(1e-9, u1 - u0), (H - 2 * m) / Math.max(1e-9, v1 - v0));
+      cx = W / 2 - (u0 + u1) / 2 * sc; cyy = H / 2 + (v0 + v1) / 2 * sc;
+    } else {
+      sc = Math.min(130, (W - 2 * m) / (2.3 * R3), (H - 2 * m) / (2.3 * R3)); cx = W / 2; cyy = H / 2;
+    }
+    const at = k => { const r = rot(k.map((v, i) => i < D ? F[i].e - v : 0)); return { x: cx + r.u * sc, y: cyy - r.v * sc, z: r.z, f: r.f }; };
+    c.lineCap = 'round';
+    const edges = [];
+    for (const v of divs) for (let i = 0; i < D; i++) {
+      if (v.k[i] >= F[i].e) continue;
+      const k2 = v.k.slice(); k2[i]++;
+      edges.push({ i, a: at(v.k), b: at(k2) });
+    }
+    edges.sort((e1, e2) => (e2.a.z + e2.b.z) - (e1.a.z + e1.b.z));
+    for (const { i, a, b } of edges) { c.strokeStyle = AX[i]; c.lineWidth = 3; c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke(); }
+    const gc = gcdColors(), R0 = Math.max(13, Math.min(22, sc * 0.2)) * TS;
+    const nodes = divs.map(v => ({ v, P: at(v.k) })).sort((a, b) => b.P.z - a.P.z);
+    for (const { v, P } of nodes) {
+      const sel = v.d === selD, R1 = R0 * P.f;
+      c.beginPath(); c.arc(P.x, P.y, R1, 0, 2 * Math.PI);
+      c.fillStyle = colmode === 'gcd' ? gc[v.d] : '#fff'; c.fill();
+      c.lineWidth = sel ? 4 : 2; c.strokeStyle = sel ? '#f2a900' : '#222'; c.stroke();
+      const s = String(dlab === 'order' ? n / v.d : v.d);
+      c.font = `700 ${Math.round(R1 * (s.length <= 2 ? 0.85 : 0.68))}px -apple-system, Arial`; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillStyle = colmode === 'gcd' ? '#fff' : '#111'; c.fillText(s, P.x, P.y + 0.5);
+      hasseScr.push({ d: v.d, sx: P.x, sy: P.y, r: R1 + 4 });
+    }
+  }
+  // the window: drag the title bar to move it, its corner to resize; drag inside to rotate, click a divisor to pick it
+  (function () {
+    const win = $('hwin'), bar = $('hbar');
+    let mv = null;
+    bar.addEventListener('pointerdown', e => { if (e.target.closest('select,input,label')) return; mv = { x: e.clientX, y: e.clientY, l: win.offsetLeft, t: win.offsetTop }; bar.setPointerCapture(e.pointerId); });
+    bar.addEventListener('pointermove', e => { if (!mv) return; win.style.left = (mv.l + e.clientX - mv.x) + 'px'; win.style.top = Math.max(0, mv.t + e.clientY - mv.y) + 'px'; });
+    bar.addEventListener('pointerup', () => { mv = null; });
+    let hd = null;
+    hcv.addEventListener('pointerdown', e => { hd = { x: e.clientX, y: e.clientY, moved: false }; hcv.setPointerCapture(e.pointerId); });
+    hcv.addEventListener('pointermove', e => {
+      const r = hcv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+      if (!hd) { hcv.style.cursor = hasseScr.some(o => Math.hypot(mx - o.sx, my - o.sy) <= o.r) ? 'pointer' : 'grab'; return; }
+      const dx = e.clientX - hd.x, dy = e.clientY - hd.y;
+      if (!hd.moved && Math.hypot(dx, dy) < 3) return;
+      if (D <= 2) { hd.moved = true; return; }   // flat: nothing to turn
+      if (!hd.moved) {
+        hd.moved = true;
+        if (hlink) { if (mode === 'board') { mode = 'rot'; yaw = 0.5; pitch = -0.4; } hd.yaw = yaw; hd.pitch = pitch; }
+        else { hd.yaw = hyaw; hd.pitch = hpitch; }
+      }
+      const ny = hd.yaw + dx * 0.008, np = Math.max(-1.55, Math.min(1.55, hd.pitch + dy * 0.008));
+      if (hlink) { yaw = ny; pitch = np; } else { hyaw = ny; hpitch = np; }
+      draw();
+    });
+    hcv.addEventListener('pointerup', e => {
+      const click = hd && !hd.moved; hd = null;
+      if (!click) return;
+      const r = hcv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+      const hh = [...hasseScr].reverse().find(o => Math.hypot(mx - o.sx, my - o.sy) <= o.r);
+      if (hh) selectD(hh.d);
+    });
+    $('hlink').addEventListener('change', e => { hlink = e.target.checked; if (!hlink) { hyaw = mode === 'board' ? 0.5 : yaw; hpitch = mode === 'board' ? -0.4 : pitch; } draw(); });
+    if (window.ResizeObserver) new ResizeObserver(() => drawInset()).observe(win);
+  })();
+
+  function drawHasse() {
+    const cell = VT.s;
+    const key = k => k.join(',');
+    const byK = new Map(divs.map(v => [key(v.k), v]));
+    const scr = new Map(divs.map(v => {
+      const P = project(...v.P);
+      const R0 = Math.max(10, Math.min(34, cell * (D >= 3 ? 0.24 : 0.3) * P.f));
+      const nr = v.k.reduce((a, b) => a + b, 0) || 1;
+      if (hmark === 'rings') return [key(v.k), { v, P, R0, Rout: R0 + 4 * nr }];
+      const G = nodeGeom(v, R0);
+      return [key(v.k), { v, P, R0, G, Rout: Math.hypot(G.w, G.h) / 2 * 0.92 }];
+    }));
+    // edges: x p_i, coloured by the prime, arrow toward the multiple
+    ctx.lineCap = 'round';
+    for (const v of divs) for (let i = 0; i < D; i++) {
+      if (v.k[i] >= F[i].e) continue;
+      const k2 = v.k.slice(); k2[i]++;
+      const a = scr.get(key(v.k)), b = scr.get(key(k2));
+      const dx = b.P.sx - a.P.sx, dy = b.P.sy - a.P.sy, len = Math.hypot(dx, dy);
+      if (len < 1) continue;
+      const ux = dx / len, uy = dy / len;
+      const x0 = a.P.sx + ux * (a.Rout + 2), y0 = a.P.sy + uy * (a.Rout + 2);
+      const x1 = b.P.sx - ux * (b.Rout + 4), y1 = b.P.sy - uy * (b.Rout + 4);
+      ctx.strokeStyle = AX[i]; ctx.fillStyle = AX[i]; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1 - ux * 6, y1 - uy * 6); ctx.stroke();
+      const hl = 13, hw = 7;
+      ctx.beginPath(); ctx.moveTo(x1, y1);
+      ctx.lineTo(x1 - ux * hl - uy * hw, y1 - uy * hl + ux * hw);
+      ctx.lineTo(x1 - ux * hl + uy * hw, y1 - uy * hl - ux * hw);
+      ctx.closePath(); ctx.fill();
+    }
+    // vertices, back to front: white disc, d in black, one ring per prime factor (counted with multiplicity)
+    hasseScr = [];
+    const order = [...scr.values()].sort((a, b) => b.P.z - a.P.z);
+    for (const { v, P, R0, G, Rout } of order) {
+      if (hmark !== 'rings') { drawBoxNode(v, P, R0, G); hasseScr.push({ v, sx: P.sx, sy: P.sy, r: Rout, z: P.z }); continue; }
+      ctx.beginPath(); ctx.arc(P.sx, P.sy, R0, 0, 2 * Math.PI); ctx.fillStyle = '#fff'; ctx.fill();
+      let rad = R0, any = false;
+      for (let i = 0; i < D; i++) for (let j = 0; j < v.k[i]; j++) {
+        ctx.beginPath(); ctx.arc(P.sx, P.sy, rad, 0, 2 * Math.PI); ctx.lineWidth = 2.6; ctx.strokeStyle = AX[i]; ctx.stroke();
+        rad += 4; any = true;
+      }
+      if (!any) { ctx.beginPath(); ctx.arc(P.sx, P.sy, rad, 0, 2 * Math.PI); ctx.lineWidth = 2.6; ctx.strokeStyle = '#111'; ctx.stroke(); }
+      if (v.d === hoverD) { ctx.beginPath(); ctx.arc(P.sx, P.sy, rad + 3, 0, 2 * Math.PI); ctx.lineWidth = 3; ctx.strokeStyle = '#f2a900'; ctx.stroke(); }
+      const s = String(v.d), fs = Math.max(10, R0 * (s.length <= 2 ? 0.95 : s.length === 3 ? 0.75 : 0.6));
+      ctx.font = `700 ${fs}px -apple-system, Arial`; ctx.fillStyle = '#111'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(s, P.sx, P.sy + 0.5);
+      hasseScr.push({ v, sx: P.sx, sy: P.sy, r: rad, z: P.z });
+    }
+  }
+
+  // ---------- node styles for the divisor lattice ----------
+  function factorParts(v) {
+    return F.map((t, i) => ({ i, t, k: v.k[i] })).filter(o => o.k > 0);
+  }
+  function nodeGeom(v, R0) {
+    const fs = Math.max(13, R0 * 1.1);
+    ctx.font = `700 ${fs}px -apple-system, Arial`;
+    let tw;
+    if (hmark === 'factor') {
+      const parts = factorParts(v);
+      tw = parts.length ? parts.reduce((a, o) => a + ctx.measureText(String(o.t.p)).width + (o.k > 1 ? fs * 0.45 : 0), 0) + (parts.length - 1) * fs * 0.45 : ctx.measureText('1').width;
+      return { fs, w: tw + fs * 0.9, h: fs * 1.55, tw };
+    }
+    tw = ctx.measureText(String(v.d)).width;
+    const sq = Math.max(8, fs * 0.45), gap = sq * 0.3, ggap = sq * 0.8;
+    const slots = F.reduce((a, t) => a + t.e, 0);
+    const sw = slots * sq + (slots - F.length) * gap + (F.length - 1) * ggap;
+    return { fs, sq, gap, ggap, sw, w: Math.max(tw, sw) + fs * 0.8, h: fs * 1.25 + sq + fs * 0.45, tw };
+  }
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+  function drawBoxNode(v, P, R0, G) {
+    const x = P.sx - G.w / 2, y = P.sy - G.h / 2;
+    roundRect(x, y, G.w, G.h, Math.min(10, G.h / 3));
+    ctx.fillStyle = '#fff'; ctx.fill();
+    ctx.lineWidth = v.d === hoverD ? 3.5 : 1.8; ctx.strokeStyle = v.d === hoverD ? '#f2a900' : '#222'; ctx.stroke();
+    ctx.textBaseline = 'middle';
+    if (hmark === 'factor') {
+      const parts = factorParts(v);
+      ctx.font = `700 ${G.fs}px -apple-system, Arial`;
+      if (!parts.length) { ctx.fillStyle = '#111'; ctx.textAlign = 'center'; ctx.fillText('1', P.sx, P.sy + 0.5); return; }
+      let cx = P.sx - G.tw / 2; ctx.textAlign = 'left';
+      parts.forEach((o, j) => {
+        if (j) { ctx.fillStyle = '#555'; ctx.font = `700 ${G.fs}px -apple-system, Arial`; ctx.fillText('\u00b7', cx + G.fs * 0.1, P.sy); cx += G.fs * 0.45; }
+        ctx.fillStyle = AX[o.i]; ctx.font = `700 ${G.fs}px -apple-system, Arial`;
+        ctx.fillText(String(o.t.p), cx, P.sy + 0.5); cx += ctx.measureText(String(o.t.p)).width;
+        if (o.k > 1) { ctx.font = `700 ${G.fs * 0.6}px -apple-system, Arial`; ctx.fillText(String(o.k), cx + 1, P.sy - G.fs * 0.35); cx += G.fs * 0.45; }
+      });
+      return;
+    }
+    // number on top, exponent slots below
+    ctx.font = `700 ${G.fs}px -apple-system, Arial`; ctx.fillStyle = '#111'; ctx.textAlign = 'center';
+    ctx.fillText(String(v.d), P.sx, y + G.fs * 0.75);
+    let sx = P.sx - G.sw / 2; const sy = y + G.fs * 1.3;
+    F.forEach((t, i) => {
+      for (let j = 0; j < t.e; j++) {
+        ctx.beginPath(); ctx.rect(sx, sy, G.sq, G.sq);
+        if (j < v.k[i]) { ctx.fillStyle = AX[i]; ctx.fill(); }
+        else { ctx.fillStyle = '#fff'; ctx.fill(); }
+        ctx.lineWidth = 1.4; ctx.strokeStyle = AX[i]; ctx.stroke();
+        sx += G.sq + (j < t.e - 1 ? G.gap : 0);
+      }
+      sx += G.ggap;
+    });
+  }
+
+  function gcdColors() {
+    const ds = []; for (let d = 1; d <= n; d++) if (n % d === 0) ds.push(d);
+    const out = {};
+    ds.forEach((d, i) => { out[d] = d === 1 ? PUR : `hsl(${(i * 137.5) % 360}, 55%, ${d === n ? 25 : 48}%)`; });
+    return out;
+  }
+
+  function panel() {
+    const kept = pts.filter(p => !removedBy(p).length).length;
+    // rulers: one per axis, current residue gold, kept residues bold when a condition is on; click toggles the condition
+    const cur = showPath ? pts[upto * step % n].r : null;
+    let html = '';
+    F.forEach((t, i) => {
+      let a = 0, cells = '';
+      for (let r = 0; r < t.m; r++) {
+        const ok = !cond[i] || allowed(i, r); if (ok) a++;
+        cells += `<span class="c${ok ? '' : ' off'}${cur && cur[i] === r ? ' cur' : ''}" style="color:${AX[i]}">${r}</span>`;
+      }
+      for (let r = t.m; r < Math.max(...F.map(u => u.m)); r++) cells += '<span class="c"></span>';   // pad so the fractions line up
+      const nm = 'mod ' + (t.e > 1 ? t.p + '<sup>' + t.e + '</sup>' : t.m);
+      html += `<div class="rul${cond[i] ? '' : ' inactive'}" data-ax="${i}" title="click to switch this axis's condition"><span class="nm" style="color:${AX[i]}">${nm}</span>${cells}<span class="fr" style="color:${AX[i]}">${a}/${t.m}</span></div>`;
+    });
+    html += `<div id="total">${kept} of ${n}</div>`;
+    $('rulers').innerHTML = html;
+    $('rulers').style.display = axLab === 'axes' || Math.max(...F.map(t => t.m)) > 32 ? 'none' : 'flex';
+    document.querySelectorAll('#rulers .rul').forEach(el => el.addEventListener('click', () => { cond[+el.dataset.ax] = !cond[+el.dataset.ax]; draw(); }));
+    if (colmode === 'gcd') {
+      const gc = gcdColors();
+      $('legend').innerHTML = Object.keys(gc).map(Number).sort((a, b) => a - b).map(d =>
+        `<span style="white-space:nowrap;margin-right:7px"><span class="sw" style="background:${gc[d]}"></span>${d}</span>`).join(' ');
+    } else $('legend').innerHTML = '';
+    $('bpath').classList.toggle('on', showPath); $('bunroll').classList.toggle('on', unroll); $('bhasse').classList.toggle('on', showHasse);
+    $('bphax').classList.toggle('on', phAxes); $('bphx').classList.toggle('on', phX);
+  }
+  function selectD(d) {
+    if (selD === d) { selD = 0; cond = F.map(() => false); setStep(1); }
+    else { selD = d; cond = F.map(() => true); setStep(d); }   // walk 0, d, 2d, ...: the multiples of d
+  }
+
+  function setDivInfo(v) {
+    $('info').classList.toggle('show', !!v);
+    if (!v) { $('info').textContent = ''; return; }
+    const fac = F.map((t, i) => v.k[i] ? `<span style="color:${AX[i]}">${t.p}${v.k[i] > 1 ? '<sup>' + v.k[i] + '</sup>' : ''}</span>` : '').filter(Boolean).join(' &middot; ') || '1';
+    const cnt = pts.filter(p => p.g === v.d).length;
+    $('info').innerHTML = `divisor d = ${v.d} = ${fac}<br>cell (${F.map(t => 'mod ' + t.m).join(', ')}) = (${v.res.join(', ')}), the number ${v.rep}<br>class gcd(x, ${n}) = ${v.d}: <b>${cnt}</b> numbers = &phi;(${n / v.d}), lit up`;
+  }
+
+  function setInfo(p) {
+    $('info').classList.toggle('show', !!p);
+    if (!p) { $('info').textContent = ''; return; }
+    let s = `x = ${p.x} &nbsp; (${F.map(t => 'mod ' + t.m).join(', ')}) = (${p.r.join(', ')})<br>gcd(x, ${n}) = ${p.g}`;
+    if (q) s += `<br>${g}<sup>${p.x}</sup> &equiv; ${modpow(g, p.x, q)} mod ${q}, order ${n / p.g}`;
+    $('info').innerHTML = s;
+  }
+
+  // ---------- controls ----------
+  const maxK = () => unroll ? Math.min(4 * NW, 1200) - 1 : NW - 1;   // with copies shown the march can run past one cycle
+  function setUpto(v) {
+    upto = Math.max(0, Math.min(maxK(), v)); $('upto').value = upto;
+    $('uptoval').textContent = upto >= NW ? upto + ' steps (' + NW + ' make a cycle)' : step === 1 ? '0 to ' + upto : (upto + 1) + ' of ' + NW + ' multiples of ' + step;
+    draw();
+  }
+  function setStep(s, quiet) {
+    s = Math.max(1, Math.round(+s) || 1) % n || n;
+    step = s; NW = n / gcd(s, n); $('stepin').value = s; stopPlay();
+    $('upto').max = maxK(); upto = NW - 1; $('upto').value = upto;
+    if (quiet) { $('uptoval').textContent = step === 1 ? '0 to ' + upto : NW + ' of ' + NW + ' multiples of ' + step; return; }
+    setUpto(upto);
+  }
+  function stopPlay() { if (playing) { clearInterval(playing); playing = null; } $('play').innerHTML = '&#9654;'; }
+  $('play').addEventListener('click', () => {
+    if (playing) { stopPlay(); return; }
+    if (upto >= maxK()) setUpto(0);
+    showPath = true; $('path').checked = true;
+    $('play').innerHTML = '&#10074;&#10074;';
+    playing = setInterval(() => { if (upto >= maxK()) stopPlay(); else setUpto(upto + 1); }, Math.max(60, Math.min(500, 27000 / NW)));
+  });
+  $('upto').addEventListener('input', e => { stopPlay(); setUpto(+e.target.value); });
+  $('path').addEventListener('change', e => { showPath = e.target.checked; draw(); });
+  $('hide').addEventListener('change', e => { hide = e.target.checked; draw(); });
+  $('hmark').addEventListener('change', e => { hmark = e.target.value; draw(); });
+  $('bpath').addEventListener('click', () => { showPath = !showPath; $('path').checked = showPath; draw(); });
+  $('bunroll').addEventListener('click', () => { unroll = !unroll; $('unroll').checked = unroll; $('upto').max = maxK(); setUpto(upto); });
+  $('bhasse').addEventListener('click', () => { showHasse = !showHasse; $('hasse').checked = showHasse; draw(); });
+  document.querySelectorAll('[data-pop]').forEach(b => b.addEventListener('click', e => {
+    e.stopPropagation();
+    const pop = $(b.dataset.pop), open = pop.classList.contains('open');
+    document.querySelectorAll('.pop').forEach(x => x.classList.remove('open'));
+    if (!open) {
+      const r = b.getBoundingClientRect();
+      pop.classList.add('open');
+      pop.style.top = (r.bottom + 6) + 'px';
+      pop.style.left = Math.max(8, Math.min(window.innerWidth - pop.offsetWidth - 8, r.right - pop.offsetWidth)) + 'px';
+    }
+  }));
+  document.querySelectorAll('.pop').forEach(p => p.addEventListener('click', e => e.stopPropagation()));
+  document.addEventListener('click', () => document.querySelectorAll('.pop').forEach(x => x.classList.remove('open')));
+  document.querySelectorAll('[data-ts]').forEach(b => b.addEventListener('click', () => {
+    TS = +b.dataset.ts; document.documentElement.style.setProperty('--ts', TS); resize();
+  }));
+  $('axlab').addEventListener('change', e => { axLab = e.target.value; draw(); });
+  $('unroll').addEventListener('change', e => { unroll = e.target.checked; $('upto').max = maxK(); setUpto(upto); });
+  $('dlab').addEventListener('change', e => { dlab = e.target.value; draw(); });
+  $('hasse').addEventListener('change', e => { showHasse = e.target.checked; hoverD = 0; draw(); });
+  $('labmode').addEventListener('change', e => { labmode = e.target.value; draw(); });
+  $('colmode').addEventListener('change', e => { colmode = e.target.value; draw(); });
+  $('nin').addEventListener('change', e => setN(e.target.value));
+  $('phin').addEventListener('change', e => { const v = Math.round(+e.target.value) || 0; phH = q && v > 0 && v < q ? v : 0; e.target.value = phH; if (phH && labmode !== 'pow') { labmode = 'pow'; $('labmode').value = 'pow'; } draw(); });
+  $('bphax').addEventListener('click', () => { phAxes = !phAxes; draw(); });
+  $('bphx').addEventListener('click', () => { phX = !phX; draw(); });
+  $('stepin').addEventListener('change', e => { setStep(e.target.value); setUpto(0); });   // a new step starts the drawing from 0
+  document.querySelectorAll('[data-n]').forEach(b => b.addEventListener('click', () => setN(b.dataset.n)));
+
+  function animateTo(y1, p1) {
+    if (D <= 2) return;   // flat: front, side and top add nothing
+    if (mode === 'board') { mode = 'rot'; yaw = 0.5; pitch = -0.4; }
+    const t0 = performance.now(), y0 = yaw, p0 = pitch;
+    const dy = ((y1 - y0) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;
+    const step = now => {
+      const t = Math.min(1, (now - t0) / 600), e = t * t * (3 - 2 * t);
+      yaw = y0 + dy * e; pitch = p0 + (p1 - p0) * e; draw();
+      if (t < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+  document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => {
+    const v = b.dataset.view;
+    if (v === 'board') { mode = 'board'; zoom = 1; panX = panY = 0; draw(); }
+    else if (v === 'front') animateTo(0, 0);
+    else if (v === 'side') animateTo(-Math.PI / 2, 0);
+    else if (v === 'top') animateTo(0, -Math.PI / 2 + 0.001);
+  }));
+
+  let drag = null;
+  cv.addEventListener('pointerdown', e => {
+    drag = { x: e.clientX, y: e.clientY, moved: false, pan: e.shiftKey || D <= 2, px: panX, py: panY };
+    cv.setPointerCapture(e.pointerId); cv.style.cursor = 'grabbing';
+  });
+  cv.addEventListener('pointerup', e => {
+    const click = drag && !drag.moved; drag = null; cv.style.cursor = 'grab';
+    if (!click) return;
+    const rect = cv.getBoundingClientRect(), mx = e.clientX - rect.left, my = e.clientY - rect.top;
+    const ah = axisHit.find(o => Math.hypot(mx - o.sx, my - o.sy) <= o.r);
+    if (ah) { cond[ah.ax] = !cond[ah.ax]; draw(); return; }
+
+  });
+  cv.addEventListener('pointermove', e => {
+    if (drag) {
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (!drag.moved && Math.hypot(dx, dy) < 3) return;
+      if (drag.pan) { drag.moved = true; panX = drag.px + dx; panY = drag.py + dy; draw(); return; }
+      if (mode === 'board') { mode = 'rot'; yaw = 0.5; pitch = -0.4; }
+      if (!drag.moved) { drag.moved = true; drag.yaw = yaw; drag.pitch = pitch; }
+      yaw = drag.yaw + dx * 0.008;
+      pitch = Math.max(-1.55, Math.min(1.55, drag.pitch + dy * 0.008));
+      draw(); return;
+    }
+    const rect = cv.getBoundingClientRect(), mx = e.clientX - rect.left, my = e.clientY - rect.top;
+    if (axisHit.some(o => Math.hypot(mx - o.sx, my - o.sy) <= o.r)) { cv.style.cursor = 'pointer'; return; }
+    cv.style.cursor = 'grab';
+    let best = null, bz = Infinity;
+    for (const p of pts) {
+      const s = p._scr; if (!s) continue;
+      if (Math.hypot(mx - s.sx, my - s.sy) <= s.r && s.z < bz) { bz = s.z; best = p; }
+    }
+    const h = best ? best.x : -1;
+    if (h !== hover) { hover = h; setInfo(best); draw(); }
+  });
+  cv.addEventListener('wheel', e => { e.preventDefault(); zoom = Math.max(0.3, Math.min(4, zoom * Math.exp(-e.deltaY * 0.0015))); draw(); }, { passive: false });
+
+  window.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT' && e.target.type === 'number') return;
+    if (e.target.tagName === 'SELECT') return;
+    const k = e.key;
+    const idx = F.findIndex(t => String(t.p) === k);
+    if (idx >= 0) { cond[idx] = !cond[idx]; draw(); }
+    else if (k === 'Escape') { selD = 0; cond = F.map(() => false); setStep(1); }
+    else if (k === 'h') { hide = !hide; $('hide').checked = hide; draw(); }
+    else if (k === 'd') { showHasse = !showHasse; $('hasse').checked = showHasse; hoverD = 0; draw(); }
+    else if (k === 'u') { unroll = !unroll; $('unroll').checked = unroll; $('upto').max = maxK(); setUpto(upto); }
+    else if (k === 'w') { showPath = !showPath; $('path').checked = showPath; draw(); }
+    else if (k === 'b') { mode = 'board'; zoom = 1; draw(); }
+    else if (k === 'ArrowRight') { e.preventDefault(); stopPlay(); setUpto(upto + 1); }
+    else if (k === 'ArrowLeft') { e.preventDefault(); stopPlay(); setUpto(upto - 1); }
+  });
+
+  function resize() {
+    const dpr = window.devicePixelRatio || 1;
+    cv.width = cv.clientWidth * dpr; cv.height = cv.clientHeight * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw();
+  }
+  window.addEventListener('resize', resize);
+  const h = new URLSearchParams(location.hash.slice(1));
+  setN(h.get('n') || 60);
+  if (h.get('walk')) { showPath = true; $('path').checked = true; setUpto(+h.get('walk')); }
+  if (h.get('cut')) { h.get('cut').split(',').forEach(p => { const i = F.findIndex(t => String(t.p) === p); if (i >= 0) cond[i] = true; }); }
+  if (h.get('view') === 'rot' && D > 2) mode = 'rot';
+  if (h.get('yp') && D > 2) { const [y1, p1] = h.get('yp').split(',').map(Number); mode = 'rot'; yaw = y1; pitch = p1; }
+  if (h.get('hasse')) { showHasse = h.get('hasse') !== '0'; $('hasse').checked = showHasse; }
+  if (h.get('hd')) hoverD = +h.get('hd');
+  if (h.get('hm')) { hmark = h.get('hm'); $('hmark').value = hmark; }
+  if (h.get('unroll')) { unroll = true; $('unroll').checked = true; $('upto').max = maxK(); }
+  if (h.get('lab')) { labmode = h.get('lab'); $('labmode').value = labmode; }
+  if (h.get('col')) { colmode = h.get('col'); $('colmode').value = colmode; }
+  if (h.get('sel')) selectD(+h.get('sel'));
+  if (h.get('step')) { setStep(+h.get('step')); }
+  if (h.get('k')) setUpto(+h.get('k'));
+  if (q && +h.get('h') > 0 && +h.get('h') < q) { phH = +h.get('h'); $('phin').value = phH; labmode = 'pow'; $('labmode').value = 'pow'; }
+  if (h.get('phax')) phAxes = true;
+  if (h.get('phx')) phX = true;
+  resize();
+})();
+</script>
+</body>
+</html>
