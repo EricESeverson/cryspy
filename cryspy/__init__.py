@@ -26,6 +26,7 @@ from .stack import Blocker, CryptoStack
 # The group classes are flat (cp.ZpStar); the dlogs written for every group
 # stay in their module (cp.group_dlog.dlog_rho), since dlog_rho and friends
 # already name the versions mod p.
-from .groups import Element, Group, Zn, ZpStar
+from .groups import Element, Group
+from .integer_groups import Zn, ZpStar
 from .spaces import Bytes, Pair, Space
 from . import discrete_log, factoring, group_dlog, group_protocols, groups, spaces, speedups

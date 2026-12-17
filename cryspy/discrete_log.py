@@ -22,7 +22,8 @@ import random
 from .factoring import L, is_smooth
 from .group_dlog import dlog_pohlig_hellman as dlog_pohlig_hellman_group
 from .group_dlog import dlog_rho as dlog_rho_group
-from .groups import Group, ZpStar
+from .groups import Group
+from .integer_groups import ZpStar
 from .number_theory import (crt, factorize, find_gen, gcd, is_gen, isqrt,
                             mult_inverse, primes_under)
 

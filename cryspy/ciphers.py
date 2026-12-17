@@ -17,7 +17,8 @@ range(n) and self.mod, still works in a CryptoStack.
 from abc import ABC, abstractmethod
 
 from .group_protocols import elgamal_decrypt, elgamal_encrypt
-from .groups import Group, Zn, ZpStar
+from .groups import Group
+from .integer_groups import Zn, ZpStar
 from .number_theory import mult_inverse, totient
 from .spaces import Pair, Space
 

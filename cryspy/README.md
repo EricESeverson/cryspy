@@ -8,7 +8,8 @@
 | [`encoders.py`](encoders.py) | text to bytes and back |
 | [`compression.py`](compression.py) | LZ77 then a huffman code, as an encoder |
 | [`spaces.py`](spaces.py) | the sets a cipher's messages and ciphertexts live in: `Bytes`, `Pair` |
-| [`groups.py`](groups.py) | `Group`, `Zn` (mod n, under +), `ZpStar` (mod p, under *), and `Element` for writing `g ** a` |
+| [`groups.py`](groups.py) | `Group`, the interface every group fills in, and `Element` for writing `g ** a` |
+| [`integer_groups.py`](integer_groups.py) | `Zn` (mod n, under +) and `ZpStar` (mod p, under *) |
 | [`ciphers.py`](ciphers.py) | addition, multiplication, affine, exponentiation, power, RSA and ElGamal ciphers |
 | [`stack.py`](stack.py) | `CryptoStack`: encode, cut into blocks, encrypt every block, send as text, and back |
 | [`group_protocols.py`](group_protocols.py) | Diffie-Hellman and ElGamal in any group |
