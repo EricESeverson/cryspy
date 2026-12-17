@@ -9,6 +9,7 @@ from .ciphers import (AdditionCipher, AffineCipher, Cipher, ElGamalCipher,
                       MultiplicationCipher, PowerCipher, RSACipher,
                       find_key, find_key_from_factors)
 from .compression import CompressionEncoder, TextCompressionEncoder
+from .elliptic import EllipticCurve, EllipticPoint, lift_x, sqrt_mod
 from .encoders import Encoder, TextEncoder
 from .number_theory import (crt, factor, factor_diff_squares, factor_rho, factor_trial,
                             factorize, factorize_trial, find_gen, find_gens, gcd,
