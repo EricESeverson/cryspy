@@ -39,7 +39,7 @@ KaTeX or fonts from a CDN.
 
 ## Student projects
 
-The visualizers from the seven Unit 3 projects, also on the site in the
+Visualizers from the Unit 3 projects, also on the site in the
 [Student Projects](https://eric-severson.netlify.app/cryptography/projects/) collection.
 
 | Project | Page | Title |
@@ -50,11 +50,6 @@ The visualizers from the seven Unit 3 projects, also on the site in the
 | 2, signatures and zero knowledge | [zk-sudoku](zk-sudoku/index.html) | Zero Knowledge: Sudoku |
 | 3, elliptic curves | [elliptic-curves](elliptic-curves/index.html) | Elliptic Curves v6 |
 | 4, finite fields | [aes](aes/index.html) | AES Explorer v4 |
-| 5, pseudorandomness | [prng-explorer](prng-explorer/index.html) | PRNG Explorer v4 |
-| 6, number field sieve | [nfs-grid](nfs-grid/index.html) | NFS Grid v8 |
-| 6, number field sieve | [nfs-polynomial](nfs-polynomial/index.html) | NFS Polynomial v3 |
-| 6, number field sieve | [nfs-combine](nfs-combine/index.html) | NFS Combine v2 |
-| 6, number field sieve | [nfs-cube-root](nfs-cube-root/index.html) | NFS Grid x³ − 2 v1 |
-| 7, lattices | [lattice-reduction](lattice-reduction/index.html) | Lattice Reduction v3 |
+| 5, pseudorandomness | [prng-explorer](prng-explorer/index.html) | PRNG Explorer v5 |
 
 The project 2 pages come from [crischai1/cryptography-widgets](https://github.com/crischai1/cryptography-widgets).
