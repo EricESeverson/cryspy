@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PRNG Explorer v3</title>
+<title>PRNG Explorer v4</title>
 <style>
 :root {
   --bg: #fafaf7; --panel: #ffffff; --ink: #1d1d1f; --muted: #6b6b70; --line: #d9d9de;
@@ -78,6 +78,49 @@ table.cmp th { color: var(--muted); font-weight: 600; }
 .hidden { display: none !important; }
 button:disabled { opacity: .35; cursor: default; }
 button:disabled:hover { background: #fff; } button.on:disabled:hover { background: #1d1d1f; }
+
+/* Squaring map tab (Blum Blum Shub) */
+#squaring .sqbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 6px; }
+#squaring .sqbar label { display: flex; align-items: center; gap: 6px; font-size: 16px; color: var(--ink); }
+#squaring .sqbar input[type=text] { font: inherit; font-size: 16px; width: 5.5em; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; }
+#squaring .sqbar select { font: inherit; font-size: 16px; padding: 3px 6px; }
+#squaring .fact { color: var(--muted); min-width: 7em; }
+#squaring .note { color: var(--muted); font-size: 15px; margin: 2px 0 6px; min-height: 1.2em; }
+#squaring .sqstatus { font-size: 21px; margin: 2px 0 8px; min-height: 1.5em; font-variant-numeric: tabular-nums; }
+#squaring .sqstatus b { color: var(--new); }
+#squaring .pics { height: calc(100vh - 330px); min-height: 380px; display: grid; gap: 10px;
+  grid-template-columns: minmax(0,1fr) minmax(0,2fr); grid-template-rows: minmax(0,1fr) minmax(0,1fr); }
+#squaring .pics.one { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr); }
+#squaring .pic { border: 1px solid var(--line); border-radius: 12px; padding: 6px 8px; background: var(--panel);
+  display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+#squaring .pic.big { grid-column: 2; grid-row: 1 / span 2; }
+#squaring .pics.one .pic.big { grid-column: 1; grid-row: 1; }
+#squaring .pic h3 { margin: 0 4px; font-size: 18px; }
+#squaring .pic .sub { margin: 0 4px 2px; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+#squaring svg { flex: 1; min-height: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+#squaring svg.drag { cursor: grabbing; }
+#squaring .bits { margin-top: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel);
+  padding: 6px 10px; overflow-x: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#squaring .bits .lab { display: inline-block; vertical-align: top; color: var(--muted); font-size: 14px; line-height: 1.6; margin-right: 10px; }
+#squaring .bits .col { display: inline-block; text-align: center; margin-right: 6px; font-size: 14px; line-height: 1.6; vertical-align: top; }
+#squaring .bits .col .b { font-size: 19px; font-weight: 700; }
+#squaring .bits .col.cur { color: var(--new); }
+#squaring .bits .col.x0 { color: var(--muted); }
+#squaring circle.n { stroke: rgb(30,90,160); stroke-width: 1.2; cursor: pointer; }
+#squaring circle.n.cyc { fill: rgb(30,90,160); }
+#squaring circle.n.tail { fill: #fff; }
+#squaring.bitcolor circle.n.even { fill: rgb(30,90,160); stroke: rgb(30,90,160); }
+#squaring.bitcolor circle.n.odd { fill: rgb(230,160,40); stroke: rgb(230,160,40); }
+#squaring circle.n.on { stroke: var(--new); stroke-width: 3; }
+#squaring circle.n.cur { stroke: var(--new); stroke-width: 5; }
+#squaring line.e { stroke: #c4c4cc; stroke-width: 1; }
+#squaring circle.ring { fill: none; stroke: #c4c4cc; stroke-width: 1.2; }
+#squaring path.loop { fill: none; stroke: #c4c4cc; stroke-width: 1.2; }
+#squaring path.walk { fill: none; stroke: var(--new); stroke-width: 3; stroke-linejoin: round; opacity: .85; }
+#squaring text.lbl { font-size: 11px; text-anchor: middle; dominant-baseline: central; pointer-events: none; fill: var(--ink); }
+#squaring text.lbl.oncyc { fill: #fff; }
+#squaring.bitcolor text.lbl { fill: #1d1d1f; }
+.gotomap { margin-top: 12px; }
 /* Inside tab */
 #insideA { font-size: 17px; }
 #insideA .cap { color: var(--muted); font-size: 15px; margin: 4px 0 10px; line-height: 1.4; }
@@ -114,8 +157,8 @@ table.ops .chg { color: #c0392b; font-weight: 700; }
 <body>
 
 <div id="toolbar">
-  <span class="title">PRNG Explorer <span class="ver" id="ver">v3</span></span>
-  <span class="seg"><button id="tabInside" class="on">Algorithm Walkthrough</button><button id="tabExplore">Explore</button><button id="tabCompare">Compare</button></span>
+  <span class="title">PRNG Explorer <span class="ver" id="ver">v4</span></span>
+  <span class="seg"><button id="tabInside" class="on">Algorithm Walkthrough</button><button id="tabExplore">Explore</button><button id="tabCompare">Compare</button><button id="tabSquare" title="Blum Blum Shub only: every number mod p·q and where squaring sends it">Squaring map</button></span>
   <span class="sep"></span>
   <button id="bNext">Next</button>
   <button id="bNext10">Next 10</button>
@@ -179,6 +222,38 @@ table.ops .chg { color: #c0392b; font-weight: 700; }
       <div class="card"><h3>Autocorrelation, lags 1 to 50</h3><canvas class="chart" id="cmpAuto"></canvas>
         <div class="small">Dashed band: &plusmn;2/&radic;n.</div></div>
     </div>
+  </section>
+  <!-- Squaring map (Blum Blum Shub) -->
+  <section id="squaring" class="hidden">
+    <div class="sqbar">
+      <label>N = p · q <input id="sqN" type="text" value="2033"></label>
+      <span class="fact" id="sqFact"></span>
+      <label>examples <select id="sqEx">
+        <option value="">choose</option>
+        <option value="2033">2033 = 19 · 107</option>
+        <option value="1081">1081 = 23 · 47</option>
+        <option value="209">209 = 11 · 19</option>
+        <option value="77">77 = 7 · 11</option>
+        <option value="21">21 = 3 · 7</option>
+        <option value="2047">2047 = 23 · 89 (89 is 1 mod 4)</option>
+        <option value="107">107 (a prime alone)</option>
+        <option value="499">499 (a prime alone)</option>
+      </select></label>
+      <label>start x₀ <input id="sqX0" type="text" value="4" style="width:4.5em"></label>
+      <button id="sqStep">Step</button>
+      <button id="sqRun">Run</button>
+      <button id="sqReset">Reset</button>
+      <label><input type="checkbox" id="sqBits"> colour by last bit</label>
+    </div>
+    <div class="note" id="sqNote"></div>
+    <div class="sqstatus" id="sqStatus"></div>
+    <div class="pics" id="sqPics">
+      <div class="pic" id="sqPic-p"><h3 id="sqH-p"></h3><div class="sub" id="sqS-p"></div><svg id="sqSvg-p"></svg></div>
+      <div class="pic" id="sqPic-q"><h3 id="sqH-q"></h3><div class="sub" id="sqS-q"></div><svg id="sqSvg-q"></svg></div>
+      <div class="pic big" id="sqPic-N"><h3 id="sqH-N"></h3><div class="sub" id="sqS-N"></div><svg id="sqSvg-N"></svg></div>
+    </div>
+    <div class="bits" id="sqBitsStrip"></div>
+    <div class="small" style="margin-top:6px">Every number from 0 to N − 1 is a dot with an arrow to x² mod N: each piece is a cycle (filled dots on a ring, turning clockwise) with the numbers that lead into it. By CRT, x mod N is the pair (x mod p, x mod q), and squaring squares both. Click a dot to walk from it. Drag to move, scroll to zoom, double-click to fit.</div>
   </section>
 </main>
 
@@ -430,6 +505,7 @@ const GENERATORS = {
     params: [["seed", "seed", "5489", "0 <= seed < 2^32"]],
     blurb: "624 words of state, regenerated in batches (the twist), and each word scrambled (tempered) before output. Period 2^19937 - 1 and excellent statistics, but the tempering can be undone, so 624 consecutive outputs give away the entire state." },
   bbs: { name: "Blum Blum Shub", py: "blum_blum_shub", make: makeBBS,
+    presets: { "small enough to draw: 19 · 107": { seed: "2", p: "19", q: "107" }, "default: 499 · 547": { seed: "2026", p: "499", q: "547" } },
     params: [["seed", "seed", "2026", "1 < seed < pq, coprime to pq"], ["p", "p (prime, 3 mod 4)", "499", ""],
              ["q", "q (prime, 3 mod 4)", "547", ""], ["bpv", "bits per value", "8", "1 to 32"]],
     blurb: "Square mod M = pq and output the lowest bit. Predicting the bits is as hard as factoring M, which makes it cryptographically secure when p and q are huge, and slow. With the small default primes the period is short enough to see. (Primality of p and q is not checked, as in prng.py.)" },
@@ -815,8 +891,9 @@ function kvHTML(src) {
 function plotSize(host, max) { return Math.max(300, Math.min(max, host.clientWidth || max)); }
 
 function refresh() {
+  $("tabSquare").disabled = A.key !== "bbs";
   for (const b of document.querySelectorAll("[data-view]")) b.classList.toggle("on", b.dataset.view === view);
-  for (const b of document.querySelectorAll("[data-view]")) b.disabled = tab === "inside";
+  for (const b of document.querySelectorAll("[data-view]")) b.disabled = tab === "inside" || tab === "square";
   if (A.gen) A.gen.tracing = tab === "inside";
   $("viewA").classList.toggle("hidden", tab === "inside");
   $("insideA").classList.toggle("hidden", tab !== "inside");
@@ -964,14 +1041,15 @@ function insideLFSR(el, g, tr, t, src) {
 function insideBBS(el, g, tr, t, src) {
   const p = g.peek();
   let h = `<div class="cap">The state is x, a number mod M = p·q = ${big(p.M)}. Each step squares it mod M and outputs its lowest bit (odd → 1, even → 0).</div>`;
-  if (!tr) { el.innerHTML = h + `<div class="now">x = <b class="mono">${big(p.x)}</b></div>` + (src.values.length ? staleNote : pressNext(0)); return; }
+  if (!tr) { el.innerHTML = h + `<div class="now">x = <b class="mono">${big(p.x)}</b></div>` + (src.values.length ? staleNote : pressNext(0)) + gotoMap; return; }
   const n = tr.steps.length, k = Math.min(n - 1, Math.floor(t * n)), done = t >= 1;
   const rows = tr.steps.slice(0, k + 1).slice(-12);
   h += `<table class="ops">` + rows.map(s => `<tr><td>${big(s.prev)}² mod ${big(tr.M)}</td><td>= ${big(s.x)}</td><td class="lbl">lowest bit</td><td class="chg">${s.bit}</td></tr>`).join("") + `</table>`;
   h += `<div class="cap" style="margin-top:12px">Output bits so far, packed ${tr.bpv} per value${done ? ` → <b class="mono" style="color:var(--ink)">${tr.value}</b>` : ""}</div>` +
     valueBits(tr.steps.slice(0, k + 1).map(s => s.bit), tr.bpv, done ? -1 : k);
-  el.innerHTML = h;
+  el.innerHTML = h + gotoMap;
 }
+const gotoMap = `<div class="gotomap"><button onclick="setTab('square')">See the whole squaring map ▸</button></div>`;
 
 // SHA-256 counter
 function insideHash(el, g, tr, t, src) {
@@ -1105,16 +1183,289 @@ $("len").onchange = () => {
 for (const b of document.querySelectorAll("[data-view]")) b.onclick = () => { view = b.dataset.view; refresh(); };
 function setTab(name) {
   tab = name; anim = null; queued = 0;
-  for (const [id, t] of [["tabInside", "inside"], ["tabExplore", "explore"], ["tabCompare", "compare"]]) $(id).classList.toggle("on", t === name);
-  $("explore").classList.toggle("hidden", name === "compare");
+  for (const [id, t] of [["tabInside", "inside"], ["tabExplore", "explore"], ["tabCompare", "compare"], ["tabSquare", "square"]]) $(id).classList.toggle("on", t === name);
+  $("explore").classList.toggle("hidden", name === "compare" || name === "square");
   $("compare").classList.toggle("hidden", name !== "compare");
+  $("squaring").classList.toggle("hidden", name !== "square");
+  for (const id of ["bNext", "bNext10", "bAll", "bReset", "len"]) $(id).disabled = name === "square";
   refresh();
+  if (name === "square") SQ.enter();
 }
 $("tabExplore").onclick = () => setTab("explore");
 $("tabCompare").onclick = () => setTab("compare");
 $("tabInside").onclick = () => setTab("inside");
+$("tabSquare").onclick = () => setTab("square");
 $("aboutBtn").onclick = e => { e.stopPropagation(); $("aboutPop").classList.toggle("open"); };
 document.addEventListener("click", e => { if (!$("aboutPop").contains(e.target)) $("aboutPop").classList.remove("open"); });
+/* ---------------- Squaring map: the whole graph of x -> x^2 mod N (Blum Blum Shub) ---------------- */
+const SQ = (() => {
+  const MAXN = 6000, NS = "http://www.w3.org/2000/svg";
+  const gcd = (a, b) => { while (b) [a, b] = [b, a % b]; return a; };
+  function factorize(n) {
+    const f = [];
+    for (let d = 2; d * d <= n; d++) while (n % d === 0) { f.push(d); n /= d; }
+    if (n > 1) f.push(n);
+    return f;
+  }
+  function analyze(m) {
+    const f = new Int32Array(m);
+    for (let x = 0; x < m; x++) f[x] = (x * x) % m;
+    const state = new Uint8Array(m), onCycle = new Uint8Array(m), cycles = [];
+    for (let s = 0; s < m; s++) {
+      if (state[s]) continue;
+      const path = [];
+      let x = s;
+      while (state[x] === 0) { state[x] = 1; path.push(x); x = f[x]; }
+      if (state[x] === 1) { const cyc = path.slice(path.indexOf(x)); cyc.forEach(v => onCycle[v] = 1); cycles.push(cyc); }
+      path.forEach(v => state[v] = 2);
+    }
+    const children = Array.from({ length: m }, () => []);
+    for (let x = 0; x < m; x++) if (!onCycle[x]) children[f[x]].push(x);
+    return { m, f, onCycle, cycles, children };
+  }
+  function cycleSummary(A) {
+    const c = {};
+    A.cycles.forEach(cy => c[cy.length] = (c[cy.length] || 0) + 1);
+    const parts = Object.keys(c).map(Number).sort((a, b) => a - b).map(L => `${c[L]} of length ${L}`);
+    return `${A.cycles.length} cycle${A.cycles.length > 1 ? "s" : ""}: ${parts.join(", ")}`;
+  }
+  function layout(A, nodeR, aspect) {
+    const S = nodeR * 2 * 1.45, step = S * 1.5;
+    const leaves = new Int32Array(A.m);
+    function countLeaves(v) {
+      let t = 0;
+      for (const c of A.children[v]) t += countLeaves(c);
+      leaves[v] = Math.max(1, t);
+      return t === 0 ? 1 : t;
+    }
+    const comps = A.cycles.map(cyc => {
+      const L = cyc.length;
+      const R = L === 1 ? 0 : Math.max(S * L / (2 * Math.PI), S * 0.75);
+      let need = 0;
+      cyc.forEach(c => { let t = 0; for (const ch of A.children[c]) t += countLeaves(ch); leaves[c] = Math.max(1, t); });
+      cyc.forEach(c => { if (A.children[c].length) need = Math.max(need, S * leaves[c] / (2 * Math.PI / L)); });
+      const pos = new Map();
+      const rows = Math.max(1, Math.min(4, Math.ceil(need / (R + step))));
+      const r1 = Math.max(R + step, need / rows);
+      let rMax = R;
+      function place(v, a0, a1, rParent, d) {
+        const kids = A.children[v];
+        if (!kids.length) return;
+        const tot = kids.reduce((s, k) => s + leaves[k], 0);
+        let a = a0;
+        kids.forEach((k, i) => {
+          const w = (a1 - a0) * leaves[k] / tot, mid = a + w / 2;
+          const r = d === 0 ? r1 + (i % rows) * step * 0.8 : rParent + step;
+          rMax = Math.max(rMax, r);
+          pos.set(k, [r * Math.cos(mid), r * Math.sin(mid)]);
+          place(k, a, a + w, r, d + 1);
+          a += w;
+        });
+      }
+      cyc.forEach((c, j) => {
+        const th = -Math.PI / 2 + 2 * Math.PI * j / L;
+        pos.set(c, [R * Math.cos(th), R * Math.sin(th)]);
+        const half = L === 1 ? Math.PI : Math.PI / L;
+        place(c, th - half, th + half, R, 0);
+      });
+      return { cyc, R, pos, rad: rMax + S * 0.9, L };
+    });
+    comps.sort((a, b) => b.rad - a.rad);
+    const area = comps.reduce((s, c) => s + 4 * c.rad * c.rad, 0);
+    const W = Math.max(2 * comps[0].rad, Math.sqrt(area * aspect) * 1.2);
+    let x = 0, y = 0, rowH = 0;
+    const gap = S * 0.8;
+    for (const c of comps) {
+      const d = 2 * c.rad;
+      if (x > 0 && x + d > W) { x = 0; y += rowH + gap; rowH = 0; }
+      c.cx = x + c.rad; c.cy = y + c.rad;
+      x += d + gap; rowH = Math.max(rowH, d);
+    }
+    const P = new Float64Array(2 * A.m);
+    for (const c of comps) for (const [v, [px, py]] of c.pos) { P[2 * v] = c.cx + px; P[2 * v + 1] = c.cy + py; }
+    return { comps, P, width: Math.max(...comps.map(c => c.cx + c.rad)), height: y + rowH, S };
+  }
+  const panels = {};
+  function el(name, attrs, parent) {
+    const e = document.createElementNS(NS, name);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function drawPanel(key, m) {
+    const svg = $("sqSvg-" + key);
+    svg.innerHTML = "";
+    const A = analyze(m);
+    const nodeR = m <= 40 ? 13 : m <= 160 ? 10 : m <= 700 ? 5 : 3.6;
+    const box = svg.getBoundingClientRect();
+    const aspect = box.width > 0 && box.height > 0 ? Math.min(3, Math.max(0.5, box.width / box.height)) : 1.4;
+    const Lo = layout(A, nodeR, aspect);
+    const pad = Lo.S, vb = [-pad, -pad, Lo.width + 2 * pad, Lo.height + 2 * pad];
+    const g = el("g", {}, svg);
+    const gE = el("g", {}, g), gW = el("g", {}, g), gN = el("g", {}, g), gL = el("g", {}, g);
+    for (const c of Lo.comps) {
+      if (c.L > 1) el("circle", { class: "ring", cx: c.cx, cy: c.cy, r: c.R }, gE);
+      else {
+        const v = c.cyc[0], x = Lo.P[2 * v], y = Lo.P[2 * v + 1], r = nodeR;
+        el("path", { class: "loop", d: `M ${x - r * 0.6} ${y - r * 0.8} C ${x - r * 1.6} ${y - r * 3}, ${x + r * 1.6} ${y - r * 3}, ${x + r * 0.6} ${y - r * 0.8}` }, gE);
+      }
+    }
+    for (let v = 0; v < m; v++) if (!A.onCycle[v]) {
+      const w = A.f[v];
+      el("line", { class: "e", x1: Lo.P[2 * v], y1: Lo.P[2 * v + 1], x2: Lo.P[2 * w], y2: Lo.P[2 * w + 1] }, gE);
+    }
+    const dots = new Array(m);
+    for (let v = 0; v < m; v++) {
+      const d = el("circle", { class: `n ${A.onCycle[v] ? "cyc" : "tail"} ${v % 2 ? "odd" : "even"}`, cx: Lo.P[2 * v], cy: Lo.P[2 * v + 1], r: nodeR }, gN);
+      d.dataset.v = v;
+      el("title", {}, d).textContent = `${v} → ${v}² mod ${m} = ${A.f[v]}`;
+      dots[v] = d;
+      if (nodeR >= 10) {
+        const tx = el("text", { class: "lbl" + (A.onCycle[v] ? " oncyc" : ""), x: Lo.P[2 * v], y: Lo.P[2 * v + 1] }, gL);
+        if (nodeR < 12) tx.style.fontSize = "9px";
+        tx.textContent = v;
+      }
+    }
+    const P = { key, m, A, Lo, svg, dots, walkPath: el("path", { class: "walk", d: "" }, gW), vb: vb.slice(), home: vb.slice(), lit: [] };
+    panels[key] = P;
+    svg.setAttribute("viewBox", P.vb.join(" "));
+    return P;
+  }
+  function attachPanZoom(svg, key) {
+    let drag = null;
+    const setVB = p => p.svg.setAttribute("viewBox", p.vb.join(" "));
+    svg.addEventListener("wheel", e => {
+      e.preventDefault();
+      const p = panels[key]; if (!p) return;
+      const r = svg.getBoundingClientRect(), s = Math.min(p.vb[2] / r.width, p.vb[3] / r.height);
+      const cx = p.vb[0] + p.vb[2] / 2 + (e.clientX - r.left - r.width / 2) * s;
+      const cy = p.vb[1] + p.vb[3] / 2 + (e.clientY - r.top - r.height / 2) * s;
+      const k = Math.exp(e.deltaY * 0.0015);
+      p.vb = [cx - (cx - p.vb[0]) * k, cy - (cy - p.vb[1]) * k, p.vb[2] * k, p.vb[3] * k];
+      setVB(p);
+    }, { passive: false });
+    svg.addEventListener("pointerdown", e => {
+      if (e.target.classList && e.target.classList.contains("n")) return;
+      const p = panels[key]; if (!p) return;
+      drag = { x: e.clientX, y: e.clientY, vb: p.vb.slice() };
+      svg.classList.add("drag"); svg.setPointerCapture(e.pointerId);
+    });
+    svg.addEventListener("pointermove", e => {
+      if (!drag) return;
+      const p = panels[key], r = svg.getBoundingClientRect();
+      const s = Math.max(drag.vb[2] / r.width, drag.vb[3] / r.height);
+      p.vb = [drag.vb[0] - (e.clientX - drag.x) * s, drag.vb[1] - (e.clientY - drag.y) * s, drag.vb[2], drag.vb[3]];
+      setVB(p);
+    });
+    const end = () => { drag = null; svg.classList.remove("drag"); };
+    svg.addEventListener("pointerup", end); svg.addEventListener("pointercancel", end);
+    svg.addEventListener("dblclick", () => { const p = panels[key]; if (p) { p.vb = p.home.slice(); setVB(p); } });
+    svg.addEventListener("click", e => {
+      if (e.target.classList && e.target.classList.contains("n")) { $("sqX0").value = e.target.dataset.v; resetWalk(); }
+    });
+  }
+  ["p", "q", "N"].forEach(k => attachPanZoom($("sqSvg-" + k), k));
+
+  let N = 2033, fac = [], walk = [], timer = null, built = false;
+  function orbitInfo(x, m) {
+    const seen = new Map();
+    let i = 0;
+    while (!seen.has(x)) { seen.set(x, i++); x = (x * x) % m; }
+    return { tail: seen.get(x), cycle: i - seen.get(x) };
+  }
+  function build() {
+    stop();
+    const n = parseInt($("sqN").value, 10);
+    if (!(n >= 2 && n <= MAXN)) { $("sqStatus").textContent = `Choose N from 2 to ${MAXN}.`; return; }
+    N = n; fac = factorize(N); built = true;
+    const two = fac.length === 2 && fac[0] !== fac[1];
+    $("sqFact").textContent = fac.length === 1 ? "prime" : "= " + fac.join(" · ");
+    $("sqPics").classList.toggle("one", !two);
+    $("sqPic-p").classList.toggle("hidden", !two);
+    $("sqPic-q").classList.toggle("hidden", !two);
+    for (const k in panels) delete panels[k];
+    if (two) for (const [k, m] of [["p", fac[0]], ["q", fac[1]]]) {
+      const P = drawPanel(k, m);
+      $("sqH-" + k).textContent = `x → x² mod ${m}`;
+      $("sqS-" + k).textContent = `${m} ≡ ${m % 4} mod 4 · ${cycleSummary(P.A)}`;
+    }
+    const P = drawPanel("N", N);
+    $("sqH-N").textContent = `x → x² mod ${N}`;
+    $("sqS-N").textContent = `${N} numbers · ${cycleSummary(P.A)}`;
+    resetWalk();
+  }
+  function resetWalk() {
+    stop();
+    let x0 = parseInt($("sqX0").value, 10);
+    if (!(x0 >= 0)) x0 = 2;
+    x0 %= N; $("sqX0").value = x0;
+    walk = [x0];
+    render();
+  }
+  const closed = () => walk.indexOf(walk[walk.length - 1]) < walk.length - 1;
+  function stepOnce() {
+    if (closed()) return false;
+    const x = walk[walk.length - 1];
+    walk.push((x * x) % N);
+    render();
+    return !closed();
+  }
+  function stop() { if (timer) { clearInterval(timer); timer = null; } $("sqRun").textContent = "Run"; }
+  function render() {
+    for (const k in panels) {
+      const P = panels[k];
+      P.lit.forEach(v => P.dots[v].classList.remove("on", "cur"));
+      P.lit = [];
+      const vals = walk.map(x => x % P.m);
+      let d = "";
+      vals.forEach((v, i) => {
+        d += (i ? " L " : "M ") + P.Lo.P[2 * v].toFixed(1) + " " + P.Lo.P[2 * v + 1].toFixed(1);
+        P.dots[v].classList.add("on"); P.lit.push(v);
+      });
+      P.walkPath.setAttribute("d", walk.length > 1 ? d : "");
+      P.dots[vals[vals.length - 1]].classList.add("cur");
+    }
+    const x0 = walk[0], o = orbitInfo(x0, N);
+    let s = `start <b>${x0}</b>: ${o.tail ? `a tail of ${o.tail}, then ` : ""}a cycle of length ${o.cycle}`;
+    if (panels.p) s += ` = lcm(${orbitInfo(x0 % fac[0], fac[0]).cycle}, ${orbitInfo(x0 % fac[1], fac[1]).cycle})`;
+    $("sqStatus").innerHTML = s + ` · step ${walk.length - 1}`;
+    const cols = walk.map((x, i) => `<span class="col${i === 0 ? " x0" : ""}${i === walk.length - 1 ? " cur" : ""}">x<sub>${i}</sub><br>${x}<br><span class="b">${i === 0 ? "·" : x % 2}</span></span>`).join("");
+    $("sqBitsStrip").innerHTML = `<span class="lab">walk<br>x<br>last bit</span>${cols}`;
+    $("sqBitsStrip").scrollLeft = $("sqBitsStrip").scrollWidth;
+  }
+  // Coming from Blum Blum Shub: draw its own p · q when it is small enough.
+  function enter() {
+    let note = "";
+    if (A.key === "bbs") {
+      const p = parseInt(A.params.p, 10), q = parseInt(A.params.q, 10), seed = parseInt(A.params.seed, 10);
+      if (p * q <= MAXN && p * q >= 2) {
+        $("sqN").value = p * q;
+        $("sqX0").value = (seed * seed) % (p * q);
+        note = `Blum Blum Shub's p = ${p}, q = ${q}, seed = ${seed}. Its first state is x₀ = seed² mod pq = ${(seed * seed) % (p * q)}; the last bits of x₁, x₂, … are its output bits.`;
+      } else {
+        note = `Blum Blum Shub's p · q = ${(BigInt(A.params.p) * BigInt(A.params.q)).toString()} has too many numbers to draw, so this shows ${$("sqN").value} instead. The preset "small enough to draw: 19 · 107" draws its own.`;
+      }
+    }
+    $("sqNote").textContent = note;
+    build();
+  }
+  $("sqN").addEventListener("change", build);
+  $("sqN").addEventListener("keydown", e => { if (e.key === "Enter") build(); });
+  $("sqEx").addEventListener("change", () => { if ($("sqEx").value) { $("sqN").value = $("sqEx").value; $("sqEx").value = ""; $("sqNote").textContent = ""; build(); } });
+  $("sqX0").addEventListener("change", resetWalk);
+  $("sqX0").addEventListener("keydown", e => { if (e.key === "Enter") resetWalk(); });
+  $("sqStep").onclick = () => { stop(); stepOnce(); };
+  $("sqReset").onclick = resetWalk;
+  $("sqRun").onclick = () => {
+    if (timer) { stop(); return; }
+    if (closed()) resetWalk();
+    $("sqRun").textContent = "Stop";
+    timer = setInterval(() => { if (!stepOnce()) stop(); }, N > 600 ? 90 : 220);
+  };
+  $("sqBits").onchange = () => $("squaring").classList.toggle("bitcolor", $("sqBits").checked);
+  return { enter };
+})();
+
 window.addEventListener("resize", refresh);
 refresh();
 </script>
