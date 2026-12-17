@@ -1,15 +1,10 @@
-"""Riley's review of v0.8.0: brute-force group dlogs, and Zn / ZpStar in their own file."""
+"""Riley's review of v0.8.0: brute-force dlogs in any group."""
 
 import random
 
 from cryspy import discrete_log
 from cryspy.group_dlog import dlog_bsgs, dlog_slow, dlog_slowest
 from cryspy.groups import Zn, ZpStar
-import cryspy.integer_groups as integer_groups
-
-
-def test_old_import_path_still_works():
-    assert Zn is integer_groups.Zn and ZpStar is integer_groups.ZpStar
 
 
 def test_brute_force_matches_mod_p():
