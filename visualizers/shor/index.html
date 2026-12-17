@@ -1,0 +1,684 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shor's algorithm v3</title>
+<style>
+  :root {
+    --ink: #222; --muted: #777; --line: #ddd;
+    --cl: #1f8f5a; --cl-bg: #effaf4; --cl-border: #5cc394;
+    --qu: #c96a00; --qu-bg: #fff5e8; --qu-border: #f0a347;
+    --em: #5b2bb5;
+    --err: #b3261e; --mark: #d9480f; --arc: #d4a017;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 17px/1.45 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; color: var(--ink); background: #fff; }
+  button { font: inherit; cursor: pointer; }
+  sup { line-height: 0; }
+  .em { color: var(--em); font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  .toolbar { position: sticky; top: 0; z-index: 10; background: #fafafa; border-bottom: 1px solid var(--line); padding: 10px 16px 4px; }
+  .tb { display: flex; flex-wrap: wrap; gap: 4px 26px; align-items: flex-start; }
+  .title { font-weight: 600; font-size: 20px; padding-top: 4px; }
+  .title .ver { font-weight: 400; color: var(--muted); font-size: 14px; margin-left: 4px; }
+  .field { display: flex; flex-direction: column; }
+  .field label { font-size: 19px; display: flex; align-items: center; gap: 6px; }
+  .field input { width: 80px; font-size: 19px; padding: 3px 6px; border: 1.5px solid #888; border-radius: 6px; background: #fff; }
+  .field select { font-size: 16px; padding: 4px; border-radius: 5px; }
+  .field .err { color: var(--err); font-size: 13.5px; height: 19px; max-width: 380px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stepbtn { width: 30px; height: 32px; border: 1.5px solid #888; background: #fff; border-radius: 6px; font-size: 15px; color: #444; padding: 0; }
+  .stepbtn:hover { background: #eee; }
+
+  .layout { display: grid; grid-template-columns: minmax(0, 560px); justify-content: center; gap: 18px; padding: 14px 16px 60px; }
+  .layout.split { grid-template-columns: minmax(340px, 470px) minmax(0, 1fr); justify-content: stretch; }
+  @media (max-width: 900px) { .layout.split { grid-template-columns: 1fr; } }
+  .lead { font-size: 15.5px; color: #444; margin: 0 0 10px; }
+  .colhead { font-weight: 600; font-size: 19px; margin: 0 0 2px; }
+
+  .step { position: relative; border: 2px solid; border-radius: 12px; padding: 10px 14px 12px; }
+  .step.cl { border-color: var(--cl-border); background: var(--cl-bg); }
+  .step.qu { border-color: var(--qu-border); background: var(--qu-bg); }
+  .step h3 { margin: 0 0 6px; font-size: 18px; }
+  .step.cl h3 { color: var(--cl); }
+  .step.qu h3 { color: var(--qu); }
+  .step .tag { position: absolute; right: 44px; top: 12px; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  .step.cl .tag { color: var(--cl); }
+  .step.qu .tag { color: var(--qu); }
+  .down { text-align: center; color: #888; font-size: 20px; line-height: 24px; height: 24px; }
+  .ro { display: flex; flex-wrap: wrap; gap: 2px 18px; font-size: 17px; }
+  .ln { margin: 3px 0; }
+  .small { font-size: 14px; }
+  .muted { color: var(--muted); }
+  .fail { color: var(--mark); font-weight: 600; }
+  .bigline { font-size: 22px; margin: 4px 0; }
+  .openbtn { margin-top: 8px; font-size: 16px; padding: 6px 12px; border: 2px solid var(--qu); color: #fff; background: var(--qu); border-radius: 8px; font-weight: 600; }
+  .openbtn:hover { background: #a85700; }
+  .openbtn.on { background: #fff; color: var(--qu); }
+  .againbtn { font-size: 15px; padding: 3px 12px; border: 1.5px solid var(--qu); background: #fff; color: var(--qu); border-radius: 7px; font-weight: 600; }
+  .againbtn:hover { background: var(--qu-bg); }
+  .euclid { display: flex; gap: 22px; flex-wrap: wrap; margin: 6px 0; }
+  .euclid .eu { border-left: 3px solid var(--cl-border); padding: 1px 10px; font-variant-numeric: tabular-nums; font-size: 15px; }
+  .answer { font-size: 24px; font-weight: 700; margin: 6px 0 0; }
+  .hist { width: 100%; height: auto; display: block; }
+
+  /* ? popovers */
+  .info { position: absolute; right: 10px; top: 10px; width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid #888; background: #fff; color: #555; font-size: 15px; font-weight: 600; line-height: 22px; padding: 0; z-index: 3; }
+  .info:hover, .info.on { background: #333; color: #fff; border-color: #333; }
+  .pop { position: absolute; z-index: 6; right: 10px; top: 42px; width: min(360px, 90%); background: #fffef4; border: 1px solid #ccc; border-radius: 8px; padding: 10px 12px; font-size: 15px; box-shadow: 0 4px 14px rgba(0,0,0,.14); color: #222; font-weight: 400; }
+  .pop .op { display: block; font-family: Menlo, Consolas, monospace; font-size: 14px; background: #fff; border: 1px solid #ddd; border-radius: 5px; padding: 4px 6px; margin-bottom: 6px; }
+
+  /* right side tabs */
+  #side { display: none; min-width: 0; }
+  .layout.split #side { display: block; }
+  .tabs { display: flex; gap: 4px; align-items: flex-end; border-bottom: 2px solid var(--qu-border); }
+  .tab { border: 2px solid var(--qu-border); border-bottom: none; background: #fff; color: var(--qu); border-radius: 10px 10px 0 0; padding: 6px 14px; font-weight: 600; font-size: 16px; margin-bottom: -2px; }
+  .tab.active { background: var(--qu-bg); }
+  .tab:disabled { color: #ccc; border-color: #eee; cursor: default; }
+  #closeSide { margin-left: auto; border: 1px solid #999; background: #fff; border-radius: 6px; font-size: 15px; padding: 3px 10px; margin-bottom: 4px; }
+  .pane { border: 2px solid var(--qu-border); border-top: none; border-radius: 0 0 12px 12px; background: #fff; padding: 12px 14px 16px; }
+  .pane h2 { color: var(--qu); font-size: 20px; margin: 0 0 2px; }
+
+  .qstep { position: relative; display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 4px 14px; padding: 10px 44px 10px 0; border-bottom: 1px dashed #e3c9a3; }
+  .qstep:last-child { border-bottom: none; }
+  .qstep .name { color: var(--qu); font-weight: 600; font-size: 17px; }
+  .qstep .name .op { display: block; color: #8a5a20; font-weight: 400; font-size: 13.5px; font-family: Menlo, Consolas, monospace; }
+  .reg { display: flex; align-items: baseline; gap: 10px; margin: 2px 0; font-variant-numeric: tabular-nums; }
+  .reg .rl { width: 46px; flex: none; color: #8a5a20; font-size: 14.5px; }
+  .ket { font-size: 17px; }
+  .pairs { display: flex; flex-wrap: wrap; gap: 4px; }
+  .pair { border: 1.5px solid #eee; border-radius: 6px; padding: 2px 6px; text-align: center; font-size: 15px; line-height: 1.3; font-variant-numeric: tabular-nums; background: #fff; min-width: 40px; }
+  .pair .t { color: #999; font-size: 11px; display: block; }
+  .pair.kept { border-color: #3d7be0; box-shadow: 0 0 0 1px #3d7be0; }
+  .ast { color: var(--qu); font-weight: 700; }
+  .astnote { font-size: 13.5px; color: #8a5a20; margin-top: 8px; }
+
+  /* phases */
+  .phctl { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 16px; margin: 6px 0; }
+  .stepper { display: inline-flex; align-items: center; border: 1.5px solid #888; border-radius: 6px; background: #fff; }
+  .stepper button { border: none; background: none; width: 28px; font-size: 18px; color: #333; }
+  .stepper button:disabled { color: #ccc; cursor: default; }
+  .stepper span { min-width: 92px; text-align: center; font-variant-numeric: tabular-nums; }
+  .scroller { overflow-x: auto; padding-bottom: 6px; }
+  .grid { display: grid; gap: 0; align-items: center; }
+  .rowlab { position: sticky; left: 0; background: #fff; z-index: 2; padding: 0 8px 0 2px; font-size: 14px; line-height: 1.2; }
+  .rowlab b { font-size: 16px; }
+  .rowlab .stp { color: var(--arc); font-size: 12px; }
+  .yhead { text-align: center; font-size: 12.5px; color: #555; font-variant-numeric: tabular-nums; }
+  .yhead.pk { color: #000; font-weight: 700; }
+  .pcell { text-align: center; }
+  .pcell svg { display: block; margin: 0 auto; }
+  .deg { font-size: 10px; color: #666; font-variant-numeric: tabular-nums; height: 13px; white-space: nowrap; }
+  .pnum { font-size: 12px; font-variant-numeric: tabular-nums; }
+  .pnum.hit { font-weight: 700; color: var(--em); }
+  .pnum.zero { color: #bbb; }
+  .sumsep { grid-column: 1 / -1; border-top: 1px solid #ccc; margin: 6px 0; }
+  .boxlab { font-weight: 600; font-size: 15px; color: #444; margin: 10px 0 2px; }
+
+  #tests { font: 13px/1.5 Menlo, monospace; white-space: pre-wrap; border: 1px solid #ccc; padding: 10px; margin: 20px 16px; }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="tb">
+    <div class="title">Shor's algorithm <span class="ver">v3</span></div>
+    <div class="field">
+      <label>N = <input id="inN" type="text" inputmode="numeric" value="21"></label>
+      <div class="err" id="errN"></div>
+    </div>
+    <div class="field">
+      <label>a = <button class="stepbtn" id="aDown" title="previous a">&#9664;</button><input id="inA" type="text" inputmode="numeric" value="2" style="width:64px"><button class="stepbtn" id="aUp" title="next a">&#9654;</button></label>
+      <div class="err" id="errA"></div>
+    </div>
+    <div class="field">
+      <label><select id="examples" title="Examples">
+        <option value="">examples…</option>
+        <option value="21,2">N = 21, a = 2</option>
+        <option value="91,2">N = 91, a = 2</option>
+        <option value="15,7">N = 15, a = 7</option>
+        <option value="2033,3">N = 2033, a = 3</option>
+        <option value="2033,2">N = 2033, a = 2</option>
+        <option value="2047,3">N = 2047, a = 3</option>
+        <option value="2047,2">N = 2047, a = 2</option>
+      </select></label>
+      <div class="err"></div>
+    </div>
+  </div>
+</div>
+
+<div class="layout" id="layout">
+  <!-- (1) Shor's algorithm start to finish -->
+  <div id="main">
+    <div class="colhead">Shor's algorithm, start to finish</div>
+    <p class="lead">Factor N in five steps: the <span style="color:var(--cl);font-weight:600">classical</span> steps choose a and turn the period r into factors, and the <span style="color:var(--qu);font-weight:600">quantum</span> steps find r.</p>
+
+    <div class="step cl" data-info="select">
+      <span class="tag">classical</span>
+      <h3>Select N and a</h3>
+      <div class="ro" id="selRo"></div>
+      <div class="ln small" id="selNote"></div>
+    </div>
+    <div class="down">&darr;</div>
+
+    <div class="step qu">
+      <span class="tag" style="right:14px">quantum</span>
+      <h3>Quantum Fourier transform</h3>
+      <div class="small" style="color:#8a5a20">Probability of each y, after the quantum steps:</div>
+      <svg class="hist" id="mainHist" viewBox="0 0 460 150"></svg>
+      <button class="openbtn" id="open2">How does the quantum part find r? &rarr;</button>
+    </div>
+    <div class="down">&darr;</div>
+
+    <div class="step qu">
+      <span class="tag" style="right:14px">quantum</span>
+      <h3>Measure the state</h3>
+      <div class="bigline" id="measLine"></div>
+      <button class="againbtn" id="again1">Measure again</button>
+    </div>
+    <div class="down">&darr;</div>
+
+    <div class="step cl" data-info="extract">
+      <span class="tag">classical</span>
+      <h3>Extract r</h3>
+      <div id="extract"></div>
+    </div>
+    <div class="down">&darr;</div>
+
+    <div class="step cl" data-info="factor">
+      <span class="tag">classical</span>
+      <h3>Factor</h3>
+      <div id="factor"></div>
+    </div>
+  </div>
+
+  <!-- (2) and (3) -->
+  <div id="side">
+    <div class="tabs">
+      <button class="tab" id="tab2">2 &middot; Quantum period finding</button>
+      <button class="tab" id="tab3" disabled>3 &middot; QFT phases</button>
+      <button id="closeSide" title="Close the side panel">&times;</button>
+    </div>
+
+    <div class="pane" id="pane2">
+      <h2>How the quantum part finds r</h2>
+      <p class="lead">Two registers go through five steps; at the end, the likely values of y sit near multiples of Q/r.</p>
+      <div class="qstep" data-info="init">
+        <div class="name">Initialize<span class="op">|0&hellip;0&#x27E9;|1&#x27E9;</span></div>
+        <div><div class="reg"><span class="rl">reg 1</span><span class="ket" id="i1"></span></div><div class="reg"><span class="rl">reg 2</span><span class="ket">|1&#x27E9;</span></div></div>
+      </div>
+      <div class="qstep" data-info="had">
+        <div class="name">Hadamards<span class="op">H on each qubit of reg 1</span></div>
+        <div><div class="reg"><span class="rl">reg 1</span><span class="ket" id="h1"></span></div><div class="reg"><span class="rl">reg 2</span><span class="ket">|1&#x27E9;</span></div></div>
+      </div>
+      <div class="qstep" data-info="modexp">
+        <div class="name">Modular exponentiation<span class="op">|x&#x27E9;|1&#x27E9; &rarr; |x&#x27E9;|a<sup>x</sup> mod N&#x27E9;</span></div>
+        <div><div class="pairs" id="pairs"></div><div class="small muted" id="pairNote" style="margin-top:4px"></div></div>
+      </div>
+      <div class="qstep" data-info="m2">
+        <div class="name">Measure reg 2<span class="op">leaves a comb in reg 1</span></div>
+        <div>
+          <div class="reg"><span class="rl">reg 2</span><span class="ket"><span class="em" id="m2v"></span> <span class="small muted">(random)</span></span> <button class="againbtn" id="again2">Resample</button></div>
+          <div class="reg"><span class="rl">reg 1</span><span class="ket" id="comb"></span></div>
+        </div>
+      </div>
+      <div class="qstep" data-info="qft">
+        <div class="name">QFT<span class="op">QFT on reg 1</span></div>
+        <div>
+          <div class="reg"><span class="rl">reg 1</span><span class="ket" id="qftKet"></span></div>
+          <svg class="hist" id="hist2" viewBox="0 0 700 170"></svg>
+          <svg class="hist" id="zoom2" viewBox="0 0 700 150"></svg>
+          <div class="small" id="zoomCap" style="color:#8a5a20"></div>
+          <button class="openbtn" id="open3">How does the QFT do this? &rarr;</button>
+        </div>
+      </div>
+      <div class="astnote"><span class="ast">*</span> Normalizing factors (like 1/&radic;Q) are left out of the written states. In a real state the squared sizes of the coefficients add up to 1.</div>
+    </div>
+
+    <div class="pane" id="pane3" hidden>
+      <h2>How the QFT uses phase shifts</h2>
+      <p class="lead">Each input turns its arrow by a fixed angle per step in y; where the comb's arrows line up, that y is likely, and where they cancel, it is not.</p>
+      <div class="phctl">
+        <span>Register</span>
+        <span class="stepper"><button id="phMinus">&minus;</button><span id="phQ"></span><button id="phPlus">+</button></span>
+        <span class="small muted" id="phNote"></span>
+      </div>
+      <div class="boxlab">Input</div>
+      <div class="ket" id="phIn"></div>
+      <div class="boxlab">Each input's arrows across y, then their sum<span class="ast">*</span></div>
+      <div class="scroller"><div class="grid" id="phGrid"></div></div>
+      <div class="boxlab">Returns</div>
+      <div class="ket" id="phOut"></div>
+      <div class="astnote"><span class="ast">*</span> The QFT does not add separate arrows one by one: it is a single transformation of the whole state. The arrows are the terms of each output coefficient, which is their sum times 1/&radic;(MQ) for M inputs. Drawn with a smaller register than the real one so every arrow fits.</div>
+    </div>
+  </div>
+</div>
+<div id="tests" hidden></div>
+
+<script>
+const ShorMath = (() => {
+  const MAXN = 4095;
+  function gcd(a, b) { a = Math.abs(a); b = Math.abs(b); while (b) { [a, b] = [b, a % b]; } return a; }
+  function powmod(a, e, n) {
+    let r = 1n, b = BigInt(a) % BigInt(n), E = BigInt(e), N = BigInt(n);
+    while (E > 0n) { if (E & 1n) r = r * b % N; b = b * b % N; E >>= 1n; }
+    return Number(r);
+  }
+  function isPrime(n) { if (n < 2) return false; for (let d = 2; d * d <= n; d++) if (n % d === 0) return false; return true; }
+  function factorize(n) { const f = []; for (let p = 2; p * p <= n; p++) { if (n % p === 0) { let e = 0; while (n % p === 0) { n /= p; e++; } f.push([p, e]); } } if (n > 1) f.push([n, 1]); return f; }
+  function primePowerBase(n) { const f = factorize(n); return (f.length === 1 && f[0][1] >= 2) ? f[0][0] : 0; }
+  function parseInt_(s) { s = String(s).trim(); return /^\d+$/.test(s) ? Number(s) : NaN; }
+  function checkN(s) {
+    const N = parseInt_(s);
+    if (Number.isNaN(N)) return `Type a whole number from 15 to ${MAXN}.`;
+    if (N >= 2 && N % 2 === 0) return "N is even, so 2 is a factor. Try an odd N.";
+    if (isPrime(N)) return "N is prime: nothing to factor.";
+    const p = primePowerBase(N);
+    if (p) return `N is a power of the prime ${p}. Try another N.`;
+    if (N < 15 || N > MAXN) return `Pick N from 15 to ${MAXN}.`;
+    return "";
+  }
+  function checkA(s, N) {
+    const a = parseInt_(s);
+    if (Number.isNaN(a)) return "Type a whole number.";
+    if (a < 2 || a > N - 1) return `Pick a from 2 to ${N - 1}.`;
+    return "";
+  }
+  function order(a, N) { let x = a % N, r = 1; while (x !== 1) { x = x * a % N; r++; if (r > N) return 0; } return r; }
+  function lcm(a, b) { return a / gcd(a, b) * b; }
+  function setup(N) { let Q = 1; while (Q < N * N) Q *= 2; return { Q, n1: Math.round(Math.log2(Q)), n2: Math.ceil(Math.log2(N)) }; }
+  function combSize(Q, r, x0) { return Math.floor((Q - 1 - x0) / r) + 1; }
+  // P(y) after the QFT, closed form. Only (r*y mod Q) matters; r*y < 2^36, exact in a double.
+  function prob(y, Q, r, M) {
+    const num = (r * y) % Q;
+    if (num === 0) return M / Q;
+    const f = num / Q, s1 = Math.sin(Math.PI * M * f), s0 = Math.sin(Math.PI * f);
+    return (s1 * s1) / (Q * M * s0 * s0);
+  }
+  // Sample y without storing a length-Q array.
+  function sampleY(Q, r, M, u) { let c = 0; for (let y = 0; y < Q; y++) { c += prob(y, Q, r, M); if (u < c) return y; } return Q - 1; }
+  function convergents(y, Q) {
+    const out = []; let h0 = 0, h1 = 1, k0 = 1, k1 = 0, num = y, den = Q;
+    while (den !== 0) { const c = Math.floor(num / den); [h0, h1] = [h1, c * h1 + h0]; [k0, k1] = [k1, c * k1 + k0]; out.push([h1, k1]); [num, den] = [den, num - c * den]; }
+    return out;
+  }
+  function recoverPeriod(y, Q, a, N) {
+    const conv = convergents(y, Q);
+    if (y === 0) return { ok: false, conv, reason: "y = 0 says nothing about r." };
+    for (const [p, q] of conv) if (q > 0 && q < N && powmod(a, q, N) === 1) return { ok: true, conv, p, q, r: q, mult: 1 };
+    for (const [p, q] of [...conv].reverse()) {
+      if (q <= 1 || q >= N) continue;
+      for (let m = 2; m <= 6 && m * q < N; m++) if (powmod(a, m * q, N) === 1) return { ok: true, conv, p, q, r: m * q, mult: m };
+    }
+    const last = conv.filter(c => c[1] < N).pop() || [0, 1];
+    return { ok: false, conv, p: last[0], q: last[1], reason: `best denominator ${last[1]}, but a^${last[1]} mod N = ${powmod(a, last[1], N)}, not 1, and no small multiple works.` };
+  }
+  function finish(a, N, r) {
+    if (r % 2 === 1) return { ok: false, kind: "odd", r };
+    const h = powmod(a, r / 2, N);
+    if (h === N - 1) return { ok: false, kind: "minus1", r, h, g1: gcd(h - 1, N), g2: N };
+    const g1 = gcd(h - 1, N), g2 = gcd(h + 1, N), nt = g => g > 1 && g < N;
+    return { ok: nt(g1) || nt(g2), kind: (nt(g1) || nt(g2)) ? "factors" : "trivial", r, h, g1, g2 };
+  }
+  function euclid(a, b) { // gcd(a, b) as lines [big, q, small, rem]
+    let x = Math.max(a, b), y = Math.min(a, b); const out = [];
+    while (y > 0) { const q = Math.floor(x / y), r = x - q * y; out.push([x, q, y, r]); [x, y] = [y, r]; }
+    return { g: x, lines: out };
+  }
+  function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  // QFT of the uniform superposition of the inputs xs (phase picture)
+  function amplitude(y, xs, Q) {
+    let re = 0, im = 0;
+    for (const x of xs) { const t = 2 * Math.PI * ((x * y) % Q) / Q; re += Math.cos(t); im += Math.sin(t); }
+    const K = xs.length, c = K ? 1 / Math.sqrt(K * Q) : 0;
+    return { sumRe: re, sumIm: im, re: re * c, im: im * c, p: (re * re + im * im) * c * c };
+  }
+  function phaseDeg(x, y, Q) { return ((x * y) % Q) * 360 / Q; }
+  return { MAXN, gcd, lcm, powmod, factorize, checkN, checkA, order, setup, combSize, prob, sampleY, convergents, recoverPeriod, finish, euclid, rng, amplitude, phaseDeg };
+})();
+
+/* ===================== Display ===================== */
+const M = ShorMath;
+const $ = id => document.getElementById(id);
+const INFO = {
+  select: "N is the number to factor. a is any number from 2 to N &minus; 1; if gcd(a, N) &gt; 1 you already have a factor. Q is the size of register 1: the smallest power of 2 with Q &ge; N<sup>2</sup>, which is what makes the Extract r step work. The period r is the smallest r &gt; 0 with a<sup>r</sup> &equiv; 1 (mod N); the quantum steps are what find it.",
+  extract: "The measured y is close to k&middot;Q/r for some whole number k, so y/Q is close to k/r. Continued fractions list the fractions with small denominators near y/Q. Each denominator q is a guess for r, and the powers of a can check it: a<sup>x</sup> mod N repeats with period r, so a<sup>q</sup> &equiv; 1 (mod N) exactly when r divides q. Computing a<sup>q</sup> mod N is quick by fast powering. If k and r share a factor, the fraction reduces and q is only a divisor of r, so small multiples of q are tried too.",
+  factor: "a<sup>r</sup> &equiv; 1 means N divides a<sup>r</sup> &minus; 1 = (a<sup>r/2</sup> &minus; 1)(a<sup>r/2</sup> + 1). If r is even and a<sup>r/2</sup> &#8802; &minus;1, neither factor is a multiple of N by itself, so each shares part of N, and Euclid's algorithm finds it. Otherwise pick another a.",
+  init: "<span class='op'>reg 1 = |0&hellip;0&#x27E9; (n qubits), reg 2 = |1&#x27E9;</span>Register 1 will hold the exponent x; register 2 will hold a<sup>x</sup> mod N. Starting register 2 at 1 lets the next steps multiply it by a again and again.",
+  had: "<span class='op'>H&#8855;n on reg 1: |0&#x27E9; &rarr; (|0&#x27E9; + |1&#x27E9;)/&radic;2 on each qubit</span>With every qubit an equal mix of 0 and 1, register 1 holds every x from 0 to Q &minus; 1 (in binary) with the same coefficient. Measuring now would just give a random x: this is not yet a speedup.",
+  modexp: "<span class='op'>U: |x&#x27E9;|1&#x27E9; &rarr; |x&#x27E9;|a<sup>x</sup> mod N&#x27E9;</span>One circuit computes a<sup>x</sup> mod N for every x in the superposition at once. It is fast powering: bit j of x controls a multiplication of reg 2 by a<sup>2<sup>j</sup></sup> mod N, so there is one multiplier per qubit and the circuit never counts to r.",
+  m2: "<span class='op'>measure reg 2 &rarr; one value v</span>Only the pairs with a<sup>x</sup> mod N = v survive, and those x sit exactly r apart: a comb. Which v you get is random (Resample), so where the comb starts is random. Its spacing is always r.",
+  qft: "<span class='op'>QFT: |x&#x27E9; &rarr; &Sigma;<sub>y</sub> e<sup>2&pi;i&middot;xy/Q</sup> |y&#x27E9;</span>Each input x contributes an arrow at angle 360&deg;&middot;x&middot;y/Q to every output y. For the comb, these arrows line up near multiples of Q/r and cancel almost everywhere else, so measuring gives a y near some k&middot;Q/r. Tab 3 shows the arrows.",
+};
+let SEED = 7;
+let st = null, rand = null, phN = 0, firstRender = true;
+
+function readInputs() {
+  const eN = M.checkN($("inN").value); $("errN").textContent = eN; $("errN").title = eN;
+  let eA = ""; if (!eN) eA = M.checkA($("inA").value, Number($("inN").value.trim()));
+  $("errA").textContent = eA; $("errA").title = eA;
+  if (eN || eA) return null;
+  return { N: Number($("inN").value.trim()), a: Number($("inA").value.trim()) };
+}
+
+function newSetting() {
+  const inp = readInputs();
+  $("layout").style.opacity = inp ? 1 : 0.35;
+  if (!inp) { st = null; return; }
+  const { N, a } = inp, g = M.gcd(a, N), { Q, n1, n2 } = M.setup(N);
+  const r = g === 1 ? M.order(a, N) : 0;
+  st = { N, a, g, Q, n1, n2, r };
+  rand = M.rng(SEED + 1000 * N + a);
+  phN = 0;
+  measure(true);
+}
+
+// One measurement of both registers. The first render of each (N, a) starts the comb at x = 1, as in the sketch; Resample is random.
+function measure(fresh) {
+  const s = st; if (!s) return;
+  if (s.g === 1) {
+    s.x0 = (fresh && s.r > 1) ? 1 : Math.floor(rand() * s.r);
+    s.v = M.powmod(s.a, s.x0, s.N);
+    s.M = M.combSize(s.Q, s.r, s.x0);
+    s.y = M.sampleY(s.Q, s.r, s.M, rand());
+    s.rec = M.recoverPeriod(s.y, s.Q, s.a, s.N);
+  }
+  drawAll();
+}
+
+function fmtQr(Q, r) { return Q % r === 0 ? String(Q / r) : (Q / r).toFixed(2); }
+function pw(a, e) { return `${a}<sup>${e}</sup>`; }
+
+function drawAll() {
+  drawMain();
+  if (st.g === 1) { drawPane2(); if (!$("pane3").hidden) drawPhases(); }
+  $("open2").disabled = $("again1").disabled = st.g !== 1;
+}
+
+/* ---------- (1) ---------- */
+function drawMain() {
+  const s = st;
+  $("selRo").innerHTML = [`N = <span class="em">${s.N}</span>`, `a = <span class="em">${s.a}</span>`,
+    `Q = 2<sup>${s.n1}</sup> = <span class="em">${s.Q}</span>`,
+    s.g === 1 ? `period r = <span class="em">${s.r}</span>` : `period r = &mdash;`,
+    s.g === 1 ? `Q/r = <span class="em">${fmtQr(s.Q, s.r)}</span>` : ``].filter(Boolean).map(t => `<span>${t}</span>`).join("");
+  if (s.g > 1) {
+    $("selNote").innerHTML = `<span class="fail">gcd(${s.a}, ${s.N}) = ${s.g}, so ${s.N} = ${s.g} &times; ${s.N / s.g} with no quantum step at all.</span> Pick another a to see Shor's algorithm.`;
+    $("mainHist").innerHTML = ""; $("measLine").innerHTML = "&mdash;"; $("extract").innerHTML = "<span class='muted'>skipped</span>"; $("factor").innerHTML = `<div class="answer">${s.N} = ${Math.min(s.g, s.N / s.g)} &times; ${Math.max(s.g, s.N / s.g)}</div>`;
+    return;
+  }
+  $("selNote").innerHTML = `gcd(${s.a}, ${s.N}) = 1, so the quantum steps are needed. <span class="muted">(This page computes r classically to draw what a quantum computer would produce.)</span>`;
+  drawHist($("mainHist"), 460, 150, false);
+  const k = Math.round(s.y * s.r / s.Q);
+  $("measLine").innerHTML = `y = <span class="em">${s.y}</span> <span class="small muted">&asymp; ${k}&middot;Q/r = ${k}&middot;${fmtQr(s.Q, s.r)}</span>`;
+
+  // Extract r
+  const rec = s.rec, ap = rec.p !== undefined ? (s.y * rec.q === rec.p * s.Q ? "=" : "&asymp;") : "";
+  let h = `<div class="ln">y/Q = ${s.y}/${s.Q} &asymp; k/r</div>`;
+  if (rec.ok) {
+    h += `<div class="ln">continued fractions: ${s.y}/${s.Q} ${ap} <span class="em">${rec.p}/${rec.q}</span></div>`;
+    if (rec.mult === 1) h += `<div class="ln">check with the powers of a: ${pw(s.a, rec.q)} &equiv; 1 (mod ${s.N}) &#10003;</div>`;
+    else h += `<div class="ln">check: ${pw(s.a, rec.q)} &equiv; ${M.powmod(s.a, rec.q, s.N)}, not 1; try multiples: ${pw(s.a, rec.r)} &equiv; 1 (mod ${s.N}) &#10003;</div>`;
+    h += `<div class="bigline">r = <span class="em">${rec.r}</span></div>`;
+  } else {
+    h += `<div class="ln fail">${rec.reason} Measure again.</div>`;
+  }
+  const conv = rec.conv.map(([p, q]) => `${p}/${q}`).join(", ");
+  h += `<div class="small muted">convergents: ${conv.length > 160 ? conv.slice(0, 160) + "…" : conv}</div>`;
+  $("extract").innerHTML = h;
+
+  // Factor
+  if (!rec.ok) { $("factor").innerHTML = `<span class="muted">needs r from the step above</span>`; return; }
+  const r = rec.r, f = M.finish(s.a, s.N, r);
+  if (f.kind === "odd") {
+    $("factor").innerHTML = `<div class="ln fail">r = ${r} is odd, so a<sup>r/2</sup> is not a whole power of a. Pick another a (&#9654; in the toolbar).</div>`; return;
+  }
+  const half = r / 2, e1 = M.euclid(f.h - 1, s.N), e2 = M.euclid(f.h + 1, s.N);
+  let fh = `<div class="ln">a<sup>r/2</sup> = ${pw(s.a, half)} &equiv; <span class="em">${f.h}</span> (mod ${s.N})</div>`;
+  fh += `<div class="ln">gcd(${pw(s.a, half)} &minus; 1, ${s.N}) = gcd(${f.h - 1}, ${s.N}) = <span class="em">${e1.g}</span></div>`;
+  fh += `<div class="ln">gcd(${pw(s.a, half)} + 1, ${s.N}) = gcd(${f.h + 1}, ${s.N}) = <span class="em">${e2.g}</span></div>`;
+  const eu = (e, x) => `<div class="eu"><b>gcd(${x}, ${s.N})</b><br>` + e.lines.slice(0, 6).map(([A, q, B, R]) => `${A} = ${q}&middot;${B} + ${R}`).join("<br>") + (e.lines.length > 6 ? "<br>&hellip;" : "") + `</div>`;
+  fh += `<div class="euclid">${eu(e1, f.h - 1)}${eu(e2, f.h + 1)}</div>`;
+  if (f.kind === "minus1") fh += `<div class="ln fail">${pw(s.a, half)} &equiv; &minus;1, so the gcds are only 1 and ${s.N}. Pick another a (&#9654; in the toolbar).</div>`;
+  else { const p = (f.g1 > 1 && f.g1 < s.N) ? f.g1 : f.g2, q = s.N / p; fh += `<div class="answer">${s.N} = ${Math.min(p, q)} &times; ${Math.max(p, q)}</div>`; }
+  $("factor").innerHTML = fh;
+}
+
+function drawHist(svgEl, W, H, labels) {
+  const s = st, Q = s.Q, r = s.r, L = labels ? 46 : 8, R = 8, top = 10, base = H - (labels ? 44 : 30), plotW = W - L - R;
+  const cols = Math.min(Math.floor(plotW), Q), vals = new Float64Array(cols);
+  let maxP = 0;
+  for (let c = 0; c < cols; c++) {
+    const y0 = Math.floor(c * Q / cols), y1 = Math.max(Math.floor((c + 1) * Q / cols), y0 + 1);
+    let m = 0; for (let y = y0; y < y1; y++) { const p = M.prob(y, Q, r, s.M); if (p > m) m = p; }
+    vals[c] = m; if (m > maxP) maxP = m;
+  }
+  let g = "";
+  for (let c = 0; c < cols; c++) {
+    const h = (base - top) * vals[c] / maxP; if (h < 0.4) continue;
+    g += `<rect x="${(L + plotW * c / cols).toFixed(2)}" y="${(base - h).toFixed(2)}" width="${Math.max(plotW / cols, 1.2).toFixed(2)}" height="${h.toFixed(2)}" fill="#e8890c"/>`;
+  }
+  g += `<line x1="${L}" y1="${base}" x2="${W - R}" y2="${base}" stroke="#999"/>`;
+  if (labels) g += `<text x="${L - 6}" y="${top + 5}" text-anchor="end" font-size="12" fill="#666">${maxP.toFixed(3)}</text><text x="${L - 6}" y="${base}" text-anchor="end" font-size="12" fill="#666">0</text>`;
+  const step = plotW / r, names = ["0", "Q/r", "2Q/r", "3Q/r"];
+  for (let k = 0; k < r && step >= 3; k++) {
+    const x = L + plotW * k / r;
+    g += `<line x1="${x}" y1="${base}" x2="${x}" y2="${base + 5}" stroke="#555"/>`;
+    if (k < names.length && (k === 0 || step >= 34)) g += `<text x="${x}" y="${base + 18}" text-anchor="middle" font-size="13" fill="#8a5a20">${names[k]}</text>`;
+  }
+  g += `<text x="${W - R}" y="${base + 18}" text-anchor="end" font-size="12" fill="#777">y up to Q &minus; 1 = ${Q - 1}</text>`;
+  const xy = L + plotW * (s.y + 0.5) / Q;
+  g += `<line x1="${xy}" y1="${top - 4}" x2="${xy}" y2="${base}" stroke="var(--em)" stroke-width="1.5" stroke-dasharray="3 2"/>`;
+  if (labels) g += `<text x="${Math.min(Math.max(xy, 40), W - 60)}" y="${base + 36}" text-anchor="middle" font-size="14" font-weight="700" fill="var(--em)">measured y = ${s.y}</text>`;
+  svgEl.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svgEl.innerHTML = g;
+}
+
+/* ---------- (2) ---------- */
+function ketList(xs, more, total) {
+  return xs.map(x => `|${x}&#x27E9;`).join(" + ") + (more ? ` + &hellip; + |${total}&#x27E9;` : "");
+}
+function drawPane2() {
+  const s = st;
+  $("i1").innerHTML = `|${"0".repeat(Math.min(s.n1, 24))}&#x27E9; <span class="small muted">(${s.n1} qubits)</span>`;
+  $("h1").innerHTML = `|0&#x27E9; + |1&#x27E9; + |2&#x27E9; + &hellip; + |${s.Q - 1}&#x27E9;<span class="ast">*</span> <span class="small muted">(every x below Q = ${s.Q})</span>`;
+  const K = Math.min(Math.max(16, s.r + 2), 24);
+  let ph = "";
+  for (let x = 0; x < K; x++) {
+    const v = M.powmod(s.a, x, s.N), kept = x % s.r === s.x0 % s.r;
+    ph += `<div class="pair ${kept ? "kept" : ""}"><span class="t">x</span>${x}<span class="t">a<sup>x</sup></span>${v}</div>`;
+  }
+  ph += `<div class="pair" style="border-color:transparent">&hellip;</div>`;
+  $("pairs").innerHTML = ph;
+  $("pairNote").innerHTML = `state |0&#x27E9;|1&#x27E9; + |1&#x27E9;|${s.a % s.N}&#x27E9; + |2&#x27E9;|${M.powmod(s.a, 2, s.N)}&#x27E9; + &hellip;<span class="ast">*</span> &nbsp; reg 2 repeats every r = ${s.r}. <span style="color:#3d7be0">Boxed:</span> the pairs the measurement below keeps.`;
+  $("m2v").textContent = `|${s.v}⟩`;
+  const show = []; for (let k = 0; k < 4 && s.x0 + k * s.r < s.Q; k++) show.push(s.x0 + k * s.r);
+  const last = s.x0 + (s.M - 1) * s.r;
+  $("comb").innerHTML = ketList(show, s.M > show.length, last) + `<span class="ast">*</span><br><span class="small">start <span class="em">${s.x0}</span>, spacing <span class="em">r = ${s.r}</span>, ${s.M} values of x</span>`;
+  $("qftKet").innerHTML = `a mix of every |y&#x27E9;, with large coefficients only near multiples of Q/r = ${fmtQr(s.Q, s.r)}`;
+  drawHist($("hist2"), 700, 170, true);
+  drawZoom();
+}
+
+function drawZoom() {
+  const s = st, Q = s.Q, r = s.r, W = 700, L = 10, R = 10, top = 22, base = 116, plotW = W - L - R, span = 10;
+  const y0 = Math.max(0, Math.min(s.y - span, Q - 2 * span - 1)), n = Math.min(2 * span + 1, Q);
+  const P = []; let maxP = 0;
+  for (let i = 0; i < n; i++) { const p = M.prob(y0 + i, Q, r, s.M); P.push(p); if (p > maxP) maxP = p; }
+  const bw = plotW / n; let g = "";
+  for (let i = 0; i < n; i++) {
+    const h = (base - top) * P[i] / maxP, y = y0 + i, x = L + i * bw;
+    g += `<rect x="${(x + 2).toFixed(1)}" y="${(base - h).toFixed(1)}" width="${(bw - 4).toFixed(1)}" height="${Math.max(h, 0).toFixed(1)}" fill="${y === s.y ? "var(--em)" : "#e8890c"}"/>`;
+    if (bw >= 40 || i % 2 === 0 || y === s.y) g += `<text x="${x + bw / 2}" y="${base + 16}" text-anchor="middle" font-size="12" fill="${y === s.y ? "var(--em)" : "#666"}" font-weight="${y === s.y ? 700 : 400}">${y}</text>`;
+    if (P[i] / maxP > 0.02) g += `<text x="${x + bw / 2}" y="${base - h - 4}" text-anchor="middle" font-size="11" fill="#444">${P[i].toFixed(3)}</text>`;
+  }
+  g += `<line x1="${L}" y1="${base}" x2="${W - R}" y2="${base}" stroke="#999"/>`;
+  const k = Math.round(s.y * r / Q), kq = k * Q / r;
+  if (kq >= y0 - 0.5 && kq <= y0 + n - 0.5) {
+    const x = L + (kq - y0 + 0.5) * bw;
+    g += `<line x1="${x}" y1="${top - 14}" x2="${x}" y2="${base}" stroke="#222" stroke-dasharray="2 3"/>`;
+    g += `<text x="${x}" y="${top - 10}" dx="5" font-size="12" fill="#222">${k}&middot;Q/r = ${Number.isInteger(kq) ? kq : kq.toFixed(2)}</text>`;
+  }
+  $("zoom2").setAttribute("viewBox", `0 0 ${W} ${base + 24}`);
+  $("zoom2").innerHTML = g;
+  $("zoomCap").innerHTML = `Zoom on the ${n} values of y around the measured y = ${s.y} (purple), with probabilities.`;
+}
+
+/* ---------- (3) phases ---------- */
+const PALETTE = ["#1f77b4", "#d62728", "#2ca02c", "#9467bd", "#8c564b", "#e377c2", "#17becf", "#ad1457", "#7f7f7f", "#393b79", "#e6550d", "#31a354", "#756bb1", "#843c39", "#3182bd", "#bcbd22"];
+const colorOf = i => PALETTE[i % PALETTE.length];
+function phBounds() { const r = st.r; let lo = 2; while (2 ** lo < 4 * r) lo++; let hi = 7; while (hi > lo && Math.ceil(2 ** hi / r) > 24) hi--; return { lo, hi, ok: lo <= 7 }; }
+function arrow(cx, cy, len, deg, color, width) {
+  const t = deg * Math.PI / 180, x2 = cx + len * Math.cos(t), y2 = cy - len * Math.sin(t);
+  const h = Math.min(6, len * 0.35), a1 = t + Math.PI - 0.45, a2 = t + Math.PI + 0.45;
+  return `<line x1="${cx}" y1="${cy}" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}" stroke="${color}" stroke-width="${width}" stroke-linecap="round"/>` +
+    (len > 2 ? `<polygon points="${x2.toFixed(2)},${y2.toFixed(2)} ${(x2 + h * Math.cos(a1)).toFixed(2)},${(y2 - h * Math.sin(a1)).toFixed(2)} ${(x2 + h * Math.cos(a2)).toFixed(2)},${(y2 - h * Math.sin(a2)).toFixed(2)}" fill="${color}"/>` : "");
+}
+function arcPath(cx, cy, r, d0, sweep) {
+  if (sweep <= 0) return "";
+  if (sweep >= 359.999) return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--arc)" stroke-width="2"/>`;
+  const p = d => [cx + r * Math.cos(d * Math.PI / 180), cy - r * Math.sin(d * Math.PI / 180)];
+  const [x0, y0] = p(d0), [x1, y1] = p(d0 + sweep);
+  return `<path d="M${x0.toFixed(2)} ${y0.toFixed(2)} A${r} ${r} 0 ${sweep > 180 ? 1 : 0} 0 ${x1.toFixed(2)} ${y1.toFixed(2)}" fill="none" stroke="var(--arc)" stroke-width="2"/>`;
+}
+function fmtDeg(d) { return (Number.isInteger(d) ? String(d) : d.toFixed(1)) + "°"; }
+function fmtNum(v) { const r = Math.round(v * 1000) / 1000; return (Object.is(r, -0) ? 0 : r).toFixed(3).replace(/\.?0+$/, "") || "0"; }
+
+function drawPhases() {
+  const s = st, b = phBounds();
+  if (!b.ok) {
+    $("phQ").textContent = "—"; $("phMinus").disabled = $("phPlus").disabled = true; $("phNote").textContent = "";
+    $("phIn").innerHTML = ""; $("phOut").innerHTML = "";
+    $("phGrid").style.gridTemplateColumns = "1fr";
+    $("phGrid").innerHTML = `<div style="padding:10px">r = ${s.r} is too long to draw arrow by arrow. Try N = 21, a = 2 or N = 91, a = 2.</div>`;
+    return;
+  }
+  if (!phN || phN < b.lo || phN > b.hi) phN = b.lo;
+  const Qs = 2 ** phN, x0 = s.x0 % s.r, xs = [];
+  for (let x = x0; x < Qs; x += s.r) xs.push(x);
+  $("phQ").innerHTML = `Q = 2<sup>${phN}</sup> = ${Qs}`;
+  $("phMinus").disabled = phN <= b.lo; $("phPlus").disabled = phN >= b.hi;
+  $("phNote").innerHTML = `smaller than the real Q = ${s.Q}; same start ${x0} and spacing r = ${s.r}, so peaks near multiples of ${Qs}/${s.r} = ${fmtNum(Qs / s.r)}.`;
+  $("phIn").innerHTML = xs.map((x, i) => `<b style="color:${colorOf(i)}">|${x}&#x27E9;</b>`).join(" + ") + `<span class="ast">*</span>`;
+  const cellW = 48, R = 17, cx = cellW / 2, cy = 21, H = 42;
+  const amps = []; for (let y = 0; y < Qs; y++) amps.push(M.amplitude(y, xs, Qs));
+  let g = `<div></div>` + Array.from({ length: Qs }, (_, y) => `<div class="yhead ${amps[y].p > 0.01 ? "pk" : ""}">y=${y}</div>`).join("");
+  xs.forEach((x, i) => {
+    const c = colorOf(i), stp = M.phaseDeg(x, 1, Qs);
+    g += `<div class="rowlab"><b style="color:${c}">|${x}&#x27E9;</b><br><span class="stp">turns ${fmtDeg(stp)}</span></div>`;
+    for (let y = 0; y < Qs; y++) {
+      const d = M.phaseDeg(x, y, Qs);
+      let sv = `<svg width="${cellW}" height="${H}"><circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="#e4e4e4"/>`;
+      if (y > 0) sv += arcPath(cx, cy, 7, M.phaseDeg(x, y - 1, Qs), stp);
+      sv += arrow(cx, cy, R, d, c, 2) + `</svg>`;
+      g += `<div class="pcell">${sv}<div class="deg">${fmtDeg(d)}</div></div>`;
+    }
+  });
+  g += `<div class="sumsep"></div><div class="rowlab"><b>sum</b><br><span class="small muted" style="font-size:11px">prob.</span></div>`;
+  for (let y = 0; y < Qs; y++) {
+    const a = amps[y], K = xs.length;
+    let sv = `<svg width="${cellW}" height="${H + 4}"><circle cx="${cx}" cy="${cy + 2}" r="${R + 2}" fill="none" stroke="#e4e4e4"/>`;
+    xs.forEach((x, i) => { sv += arrow(cx, cy + 2, R + 2, M.phaseDeg(x, y, Qs), colorOf(i), 1.2); });
+    const mRe = a.sumRe / K, mIm = a.sumIm / K, len = Math.hypot(mRe, mIm) * (R + 2);
+    sv += len > 0.5 ? arrow(cx, cy + 2, len, Math.atan2(mIm, mRe) * 180 / Math.PI, "#000", 3) : `<circle cx="${cx}" cy="${cy + 2}" r="2.5" fill="#000"/>`;
+    sv += `</svg>`;
+    g += `<div class="pcell">${sv}<div class="pnum ${a.p > 0.01 ? "hit" : a.p < 1e-9 ? "zero" : ""}">${fmtNum(a.p)}</div></div>`;
+  }
+  $("phGrid").style.gridTemplateColumns = `100px repeat(${Qs}, ${cellW}px)`;
+  $("phGrid").innerHTML = g;
+  const top = amps.map((a, y) => [y, a.p]).filter(([, p]) => p > 0.01).slice(0, 8);
+  $("phOut").innerHTML = top.map(([y, p]) => `${fmtNum(p)}&nbsp;|${y}&#x27E9;`).join(" + ") + (amps.filter(a => a.p > 0.01).length > 8 ? " + &hellip;" : "") + ` <span class="small muted">(probabilities above 0.01; the rest share what is left)</span>`;
+}
+
+/* ---------- wiring ---------- */
+function showTab(n) {
+  if (!st || st.g !== 1) return;
+  $("layout").classList.add("split");
+  $("pane2").hidden = n !== 2; $("pane3").hidden = n !== 3;
+  $("tab2").classList.toggle("active", n === 2); $("tab3").classList.toggle("active", n === 3);
+  if (n === 3) { $("tab3").disabled = false; drawPhases(); }
+  $("open2").classList.add("on"); if (n === 3) $("open3").classList.add("on");
+}
+function closeSide() { $("layout").classList.remove("split"); $("open2").classList.remove("on"); $("open3").classList.remove("on"); }
+$("open2").addEventListener("click", () => showTab(2));
+$("open3").addEventListener("click", () => showTab(3));
+$("tab2").addEventListener("click", () => showTab(2));
+$("tab3").addEventListener("click", () => showTab(3));
+$("closeSide").addEventListener("click", closeSide);
+$("again1").addEventListener("click", () => measure(false));
+$("again2").addEventListener("click", () => measure(false));
+$("phMinus").addEventListener("click", () => { phN--; drawPhases(); });
+$("phPlus").addEventListener("click", () => { phN++; drawPhases(); });
+$("inN").addEventListener("input", newSetting);
+$("inA").addEventListener("input", newSetting);
+function stepA(d) {
+  const N = Number($("inN").value.trim()); if (M.checkN($("inN").value)) return;
+  let a = Number($("inA").value.trim()); if (!(a >= 1)) a = 1;
+  for (let i = 0; i < N; i++) { a += d; if (a < 2) a = N - 1; if (a > N - 1) a = 2; if (M.gcd(a, N) === 1) break; }
+  $("inA").value = a; newSetting();
+}
+$("aDown").addEventListener("click", () => stepA(-1));
+$("aUp").addEventListener("click", () => stepA(1));
+$("examples").addEventListener("change", e => {
+  if (!e.target.value) return;
+  const [n, a] = e.target.value.split(","); $("inN").value = n; $("inA").value = a; e.target.value = ""; newSetting();
+});
+
+document.querySelectorAll("[data-info]").forEach(box => {
+  const b = document.createElement("button");
+  b.className = "info"; b.textContent = "?"; b.title = "What is this step doing?";
+  b.addEventListener("click", e => {
+    e.stopPropagation();
+    const open = box.querySelector(".pop");
+    document.querySelectorAll(".pop").forEach(p => p.remove());
+    document.querySelectorAll(".info.on").forEach(x => x.classList.remove("on"));
+    if (open) return;
+    const p = document.createElement("div"); p.className = "pop"; p.innerHTML = INFO[box.dataset.info];
+    p.addEventListener("click", ev => ev.stopPropagation());
+    box.appendChild(p); b.classList.add("on");
+  });
+  box.appendChild(b);
+});
+document.addEventListener("click", () => { document.querySelectorAll(".pop").forEach(p => p.remove()); document.querySelectorAll(".info.on").forEach(x => x.classList.remove("on")); });
+
+const qs = new URLSearchParams(location.search);
+if (qs.get("N")) $("inN").value = qs.get("N");
+if (qs.get("a")) $("inA").value = qs.get("a");
+if (qs.get("seed")) SEED = Number(qs.get("seed"));
+newSetting();
+if (qs.get("tab") === "2") showTab(2);
+if (qs.get("tab") === "3") showTab(3);
+
+/* ===================== Self-tests: open this page with ?test ===================== */
+function runTests() {
+  const out = []; let fails = 0;
+  const check = (name, cond, extra = "") => { if (!cond) fails++; out.push(`${cond ? "PASS" : "FAIL"}  ${name}${extra ? "  " + extra : ""}`); };
+  const near = (x, y, e = 1e-9) => Math.abs(x - y) < e;
+  check("N=91, a=2: r = 12", M.order(2, 91) === 12);
+  { const f = M.finish(2, 91, 12); check("91: 2^6 = 64, gcd(63,91) = 7, gcd(65,91) = 13", f.kind === "factors" && f.h === 64 && f.g1 === 7 && f.g2 === 13); }
+  check("Euclid gcd(63, 91) = 7 in 3 lines", (() => { const e = M.euclid(63, 91); return e.g === 7 && e.lines.length === 3; })());
+  check("N=21: Q = 512, 9 + 5 qubits", (() => { const s = M.setup(21); return s.Q === 512 && s.n1 === 9 && s.n2 === 5; })());
+  check("N=21, a=2: r = 6, factors 7 and 3", M.order(2, 21) === 6 && M.finish(2, 21, 6).kind === "factors");
+  check("y = 342, Q = 512: convergent 2/3, then 2*3 = 6", (() => { const r = M.recoverPeriod(342, 512, 2, 21); return r.ok && r.q === 3 && r.r === 6 && r.mult === 2; })());
+  check("N=2033 = 19*107, Q = 2^22", M.setup(2033).Q === 2 ** 22);
+  check("N=2033, a=2: r = 954 and 2^477 = -1 (fails)", M.order(2, 2033) === 954 && M.finish(2, 2033, 954).kind === "minus1");
+  check("N=2033, a=3: r = 954, factors", M.finish(3, 2033, M.order(3, 2033)).kind === "factors");
+  check("N=2047, a=2: r = 11, odd (fails)", M.order(2, 2047) === 11 && M.finish(2, 2047, 11).kind === "odd");
+  check("N=2047, a=3: r = 88, factors 23 and 89", (() => { const f = M.finish(3, 2047, 88); return f.kind === "factors" && [f.g1, f.g2].sort((a, b) => a - b).join() === "23,89"; })());
+  for (const N of [9, 14, 16, 17, 25, 4096, 4097]) check(`N=${N} rejected`, M.checkN(String(N)) !== "", M.checkN(String(N)));
+  for (const N of [15, 21, 91, 2033, 2047, 4095]) check(`N=${N} accepted`, M.checkN(String(N)) === "");
+  for (const [N, a] of [[15, 7], [21, 2], [91, 2], [255, 7], [2047, 3]]) {
+    const { Q } = M.setup(N), r = M.order(a, N); let worst = 0;
+    for (const x0 of [0, r - 1]) { const Mm = M.combSize(Q, r, x0); let t = 0; for (let y = 0; y < Q; y++) t += M.prob(y, Q, r, Mm); worst = Math.max(worst, Math.abs(t - 1)); }
+    check(`N=${N}, a=${a} (Q=${Q}, r=${r}): P sums to 1`, worst < 1e-8, worst.toExponential(2));
+  }
+  { let bad = 0, n = 0; for (const [N, a] of [[21, 2], [91, 2], [35, 2]]) { const { Q } = M.setup(N); for (let y = 0; y < Q; y += 13) { const rr = M.recoverPeriod(y, Q, a, N); n++; if (rr.ok && M.powmod(a, rr.r, N) !== 1) bad++; } } check(`recovered r always has a^r = 1 (${n} cases)`, bad === 0); }
+  { let ok = true; for (const Qq of [8, 32]) { const xs = []; for (let x = 0; x < Qq; x += 4) xs.push(x); for (let y = 0; y < Qq; y++) { const p = M.amplitude(y, xs, Qq).p; if (y % (Qq / 4) === 0 ? !near(p, 0.25) : !near(p, 0)) ok = false; } } check("phase picture: comb of 4s gives 1/4 peaks", ok); }
+  const el = $("tests"); el.hidden = false;
+  el.textContent = `${fails === 0 ? "ALL PASS" : fails + " FAILED"}\n` + out.join("\n");
+  document.title = (fails === 0 ? "TESTS PASS " : "TESTS FAIL ") + document.title;
+}
+if (qs.has("test")) runTests();
+</script>
+</body>
+</html>

@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Huffman Block Explorer</title>
+<style>
+:root{--bg:#fff;--fg:#1d1d1f;--mute:#6b6b70;--line:#d8d8de;--card:#fafafc;--hi:#ffd37a;--bar:#9fd3ff;--ideal:#1a5fb4;--node:#eef0f4}
+@media (prefers-color-scheme: dark){:root{--bg:#161618;--fg:#eee;--mute:#9a9aa2;--line:#3a3a40;--card:#1d1d21;--hi:#8a6414;--bar:#1f5c8a;--ideal:#79b8ff;--node:#26262c}}
+body{background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,sans-serif;margin:0;padding:16px;max-width:1100px}
+h1{font-size:1.3rem;margin:0 0 8px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button{font:inherit;padding:5px 12px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg);cursor:pointer}
+button:hover{border-color:var(--mute)}
+button.on{background:var(--hi)}
+input[type=number],input[type=text]{font:inherit;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:2px 4px}
+input[type=number]{width:4em}
+.sl{display:grid;grid-template-columns:2em 1fr 4.5em 5em;gap:8px;align-items:center;max-width:560px}
+.sl b{font:1.2rem ui-monospace,monospace}
+.sl span{font:.95rem ui-monospace,monospace;color:var(--mute)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:760px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;margin-top:12px;overflow-x:auto}
+.card h2{font-size:1rem;margin:0 0 6px}
+table{border-collapse:collapse;width:100%;font:.95rem ui-monospace,monospace}
+td,th{padding:2px 6px;border-bottom:1px solid var(--line);text-align:right}
+td:first-child,th:first-child,td.cw{text-align:left}
+tr.sel{background:var(--hi)}
+.mute{color:var(--mute);font-size:.9rem}
+.lenbar{position:relative;height:12px;min-width:120px}
+.lenbar i{position:absolute;top:0;left:0;height:12px;background:var(--bar);border-radius:2px}
+.lenbar u{position:absolute;top:-2px;height:16px;width:2px;background:var(--ideal)}
+svg text{fill:var(--fg);font:13px ui-monospace,monospace}
+svg .edge{stroke:var(--mute)}
+svg .nd{fill:var(--node);stroke:var(--line)}
+#alph{font:1rem ui-monospace,monospace;width:14em}
+svg .lf{fill:var(--card);stroke:var(--mute)}
+</style>
+</head>
+<body>
+<h1>Huffman codes for an IID source on <span id="ashow"></span></h1>
+
+<div class="row">
+  alphabet:
+  <label>_ABC&hellip; with <input type="number" id="an" min="2" max="27" value="5"> symbols</label>
+  <button id="doge">_DOGE</button>
+  <label>or type one: <input type="text" id="alph" value="_ABCD" spellcheck="false" autocomplete="off"></label>
+</div>
+<div class="row" id="presets"></div>
+<div id="sliders"></div>
+<div class="row">
+  block size b:
+  <button data-b="1">1</button><button data-b="2">2</button><button data-b="3">3</button>
+  <span class="mute">weights are integers; p = weight / total. Words of b symbols get product probabilities.</span>
+</div>
+
+<div class="card">
+  <h2>Bits per source symbol</h2>
+  <table id="summary"></table>
+</div>
+
+<div class="card" id="treecard">
+  <h2>Huffman tree (b = <span id="tb"></span>)</h2>
+  <div id="tree"></div>
+</div>
+
+<div class="card">
+  <h2>Codewords for blocks of <span id="bshow"></span></h2>
+  <div class="row"><input type="text" id="filter" placeholder="filter words" spellcheck="false" autocomplete="off"><span class="mute" id="count"></span></div>
+  <div class="mute">bar = codeword length; blue tick = &minus;log<sub>2</sub> P(word)</div>
+  <table id="codes"></table>
+</div>
+
+<script>
+const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const MAX_TREE = 400, MAX_ROWS = 300;
+// Presets are functions of the alphabet size n.
+const PRESETS = [
+  ["uniform", n => Array(n).fill(1)],
+  ["dyadic 1/2, 1/4, ...", n => n <= 8 ? Array.from({length:n}, (_,i) => 2**(n-2-Math.min(i,n-2))) : null],
+  ["robot 1/2, 1/4, 1/8, 1/8, rest never", n => n >= 4 ? [4,2,1,1, ...Array(n-4).fill(0)] : null],
+  ["first symbol 6x the others", n => [6, ...Array(n-1).fill(1)]],
+  ["first symbol 0.9", n => [9*(n-1), ...Array(n-1).fill(1)]],
+];
+let SYM = [], w = [], B = 1;
+const $ = id => document.getElementById(id);
+const esc = c => c.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+
+// Huffman on integer weights, so ties are exact. Tie-break: smaller weight first,
+// then earlier creation (leaves in reverse alphabetical order, then merged nodes in
+// order made). The second node taken (the heavier) goes left with bit 0, so uniform
+// _ABCD gives _ 01, A 10, B 11, C 000, D 001. Zero-weight words get no codeword.
+// Two queues (sorted leaves, merged nodes in creation order), so 27^3 words stay fast.
+function huffman(words){
+  const live = words.filter(x => x.wt > 0);
+  if (live.length === 1) return {codes:{[live[0].s]:"0"}, root:{wt:live[0].wt, leaf:live[0]}};
+  const cmp = (a,b) => a.wt - b.wt || a.ord - b.ord;
+  const leaves = live.map((x,i) => ({wt:x.wt, ord:live.length-1-i, leaf:x})).sort(cmp);
+  const merged = [];
+  let i = 0, j = 0, ord = leaves.length;
+  const take = () => (j >= merged.length || (i < leaves.length && cmp(leaves[i], merged[j]) < 0)) ? leaves[i++] : merged[j++];
+  while ((leaves.length - i) + (merged.length - j) > 1){
+    const a = take(), b = take();
+    merged.push({wt:a.wt+b.wt, ord:ord++, kids:[b,a]});
+  }
+  const root = merged[merged.length-1], codes = {};
+  (function walk(n,c){ if (n.leaf) codes[n.leaf.s] = c; else { walk(n.kids[0],c+"0"); walk(n.kids[1],c+"1"); } })(root,"");
+  return {codes, root};
+}
+
+function blockWords(b){
+  let out = [{s:"", wt:1}];
+  for (let k=0;k<b;k++) out = out.flatMap(x => SYM.map((c,i) => ({s:x.s+c, wt:x.wt*w[i]})));
+  return out;
+}
+
+function stats(b){
+  const words = blockWords(b), tot = words.reduce((s,x)=>s+x.wt,0);
+  const {codes, root} = huffman(words);
+  let L = 0;
+  for (const x of words){ x.p = x.wt/tot; x.code = codes[x.s]; if (x.code) L += x.p*x.code.length; }
+  return {words, L, root, tot};
+}
+
+function entropy(){
+  const tot = w.reduce((a,b)=>a+b,0);
+  return w.reduce((h,x)=> x ? h - (x/tot)*Math.log2(x/tot) : h, 0);
+}
+
+const f = (x,d=5) => x.toFixed(d);
+
+function setAlphabet(str){
+  const syms = [...new Set([...str].filter(c => !/\s/.test(c)))];
+  if (syms.length < 2) return;
+  w = syms.map((_,i) => i < w.length ? w[i] : 1);
+  if (!w.some(x=>x)) w[0] = 1;
+  SYM = syms;
+  if (document.activeElement !== $("alph")) $("alph").value = SYM.join("");
+  buildControls(); render();
+}
+
+function buildControls(){
+  const n = SYM.length;
+  $("ashow").textContent = "{" + SYM.join(", ") + "}";
+  $("sliders").innerHTML = SYM.map((c,i) =>
+    `<div class="sl"><b>${esc(c)}</b><input type="range" id="r${i}" min="0" max="64" step="1"><input type="number" id="n${i}" min="0" step="1"><span id="p${i}"></span></div>`).join("");
+  SYM.forEach((c,i)=>{
+    const set = v => { w[i] = Math.max(0, Math.round(+v || 0)); if (!w.some(x=>x)) w[i] = 1; render(); };
+    $("r"+i).oninput = e => set(e.target.value);
+    $("n"+i).oninput = e => set(e.target.value);
+  });
+  $("presets").innerHTML = PRESETS.map(([name,fn],k) => `<button data-p="${k}" ${fn(n) ? "" : "disabled"}>${name}</button>`).join("");
+}
+
+function render(){
+  const sw = w.reduce((a,b)=>a+b,0);
+  SYM.forEach((c,i)=>{
+    $("r"+i).max = Math.max(64, w[i]);
+    $("r"+i).value = w[i];
+    if (document.activeElement !== $("n"+i)) $("n"+i).value = w[i];
+    $("p"+i).textContent = "p=" + f(w[i]/sw,4);
+  });
+  document.querySelectorAll("[data-b]").forEach(x => x.classList.toggle("on", +x.dataset.b === B));
+  $("bshow").textContent = B + (B===1 ? " symbol" : " symbols");
+
+  const H = entropy();
+  const S = [1,2,3].map(stats);
+  let t = "<tr><th>b</th><th>words</th><th>H(p)</th><th>L<sub>b</sub>/b</th><th>L<sub>b</sub>/b &minus; H(p)</th><th>H(p) + 1/b</th></tr>";
+  S.forEach((s,k)=>{
+    const b = k+1;
+    t += `<tr class="${b===B?"sel":""}"><td>${b}</td><td>${s.words.filter(x=>x.wt).length}</td><td>${f(H)}</td><td>${f(s.L/b)}</td><td>${f(s.L/b-H)}</td><td>${f(H+1/b)}</td></tr>`;
+  });
+  $("summary").innerHTML = t;
+
+  const s = S[B-1];
+  let q = $("filter").value.trim();
+  if (!SYM.some(c => c !== c.toUpperCase())) q = q.toUpperCase();
+  const live = s.words.filter(x => x.wt);
+  const rows = live.filter(x => x.s.includes(q)).sort((a,b)=> b.wt-a.wt || (a.s<b.s?-1:1));
+  const maxLen = Math.max(...live.map(x=>x.code.length), ...live.map(x=>-Math.log2(x.p)));
+  let c = "<tr><th>word</th><th>P</th><th>&minus;log<sub>2</sub>P</th><th>codeword</th><th>len</th><th></th></tr>";
+  for (const x of rows.slice(0, MAX_ROWS)){
+    const I = -Math.log2(x.p), n = x.code.length;
+    c += `<tr><td>${esc(x.s)}</td><td>${f(x.p,5)}</td><td>${f(I,3)}</td><td class="cw">${x.code}</td><td>${n}</td>`
+       + `<td><div class="lenbar"><i style="width:${100*n/maxLen}%"></i><u style="left:${100*I/maxLen}%"></u></div></td></tr>`;
+  }
+  $("codes").innerHTML = c;
+  $("count").textContent = `${rows.length} of ${live.length} words` + (rows.length > MAX_ROWS ? `, showing the ${MAX_ROWS} most likely` : "");
+
+  $("tb").textContent = B;
+  if (live.length <= MAX_TREE) drawTree(s.root);
+  else $("tree").innerHTML = `<p class="mute">${live.length} leaves is too many to draw (limit ${MAX_TREE}); use the codeword table, or a smaller alphabet or block size.</p>`;
+}
+
+function drawTree(root){
+  let leaves = 0, depth = 0;
+  (function lay(n,d){ n.d = d; depth = Math.max(depth,d);
+    if (n.leaf) n.x = leaves++; else { lay(n.kids[0],d+1); lay(n.kids[1],d+1); n.x = (n.kids[0].x+n.kids[1].x)/2; } })(root,0);
+  // b = 1: roomy, labels under each leaf. b >= 2: packed, labels run downward.
+  const tall = B > 1, dx = tall ? 34 : 90, dy = tall ? 44 : 64;
+  const W = Math.max(leaves*dx, 200), Hh = depth*dy + (tall ? 46 + 8*(depth + 8) : 90);
+  const X = n => (n.x+0.5)*dx, Y = n => 24 + n.d*dy;
+  const tot = root.wt;
+  let g = "";
+  (function edges(n){ if (n.leaf) return;
+    n.kids.forEach((k,i)=>{ g += `<line class="edge" x1="${X(n)}" y1="${Y(n)}" x2="${X(k)}" y2="${Y(k)}"/>`
+      + `<text x="${(X(n)+X(k))/2 + (i?6:-14)}" y="${(Y(n)+Y(k))/2}">${i}</text>`; edges(k); }); })(root);
+  (function nodes(n){
+    if (n.leaf){
+      g += `<circle class="lf" cx="${X(n)}" cy="${Y(n)}" r="${tall ? 16 : 14}"/><text x="${X(n)}" y="${Y(n)+4}" text-anchor="middle" ${tall ? 'style="font-size:11px"' : ""}>${esc(n.leaf.s)}</text>`;
+      if (tall) g += `<text transform="translate(${X(n)+4},${Y(n)+22}) rotate(90)">${n.leaf.code} <tspan style="fill:var(--mute)">${f(n.wt/tot,4)}</tspan></text>`;
+      else g += `<text x="${X(n)}" y="${Y(n)+32}" text-anchor="middle">${n.leaf.code}</text>`
+        + `<text x="${X(n)}" y="${Y(n)+48}" text-anchor="middle" style="fill:var(--mute)">${f(n.wt/tot,3)}</text>`;
+    } else {
+      g += `<circle class="nd" cx="${X(n)}" cy="${Y(n)}" r="5"/>`;
+      n.kids.forEach(nodes);
+    }
+  })(root);
+  $("tree").innerHTML = `<svg width="${W}" height="${Hh}" viewBox="0 0 ${W} ${Hh}">${g}</svg>`;
+}
+
+// controls
+$("presets").onclick = e => { const k = e.target.dataset.p; if (k === undefined) return; w = PRESETS[k][1](SYM.length); render(); };
+$("an").oninput = e => { const n = Math.min(27, Math.max(2, +e.target.value || 2)); setAlphabet("_" + LETTERS.slice(0, n-1)); };
+$("doge").onclick = () => setAlphabet("_DOGE");
+$("alph").oninput = e => setAlphabet(e.target.value);
+document.querySelectorAll("[data-b]").forEach(x => x.onclick = () => { B = +x.dataset.b; render(); });
+$("filter").oninput = render;
+setAlphabet("_ABCD");
+</script>
+</body>
+</html>

@@ -8,6 +8,20 @@ algorithm finds it (measure, apply the QFT, measure, continued fractions).
 The quantum computer here is simulated. A real one holds all 2^t amplitudes
 at once; a classical simulation has to store them, which is why it cannot
 go far.
+
+Worked example, N = 21 and g = 2 (the visualizer's default):
+    the period of 2^x mod 21 is r = 6. This file's counting register has
+    2 * bit length = 10 qubits, Q = 1024 >= 21^2 (the visualizer uses the
+    smallest such power, Q = 512; both work). A measurement y = 171 is near
+    1 * Q/r = 170.67, and continued fractions give 171/1024 ~ 1/6, so
+    r = 6. Then 2^3 = 8,
+    gcd(7, 21) = 7 and gcd(9, 21) = 3. tests/test_shor_examples.py runs
+    this and the visualizer's other examples (N = 91; 2033 and 2047, where
+    g = 2 fails and g = 3 works).
+
+Visualizer: visualizers/shor/ ("Shor's algorithm"), live at
+https://eric-severson.netlify.app/cryptography/shor/ . It draws each step
+for any N up to 4095, with the quantum part and the QFT phases in tabs.
 """
 import math
 import random

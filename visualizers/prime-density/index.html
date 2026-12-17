@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prime Density</title>
+<script>try{if(localStorage.getItem('handout-motif')==='hd')document.documentElement.dataset.motif='hd';}catch(e){}</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/dreampulse/computer-modern-web-font@master/font/Serif/cmun-serif.css">
+<style>
+:root { --bg: #FFFFFF; --box: #EDEDF5; --box-rule: #B9B8D3; --ink: #1C1B2E; --dim: #55546E; --accent: #3B397B; --tint: #E3E3F0;
+  --serif: "Computer Modern Serif", "Latin Modern Roman", Georgia, serif; }
+:root[data-motif="hd"] { --bg: #17171F; --box: #212030; --box-rule: #44436A; --ink: #E9E8F3; --dim: #A7A6C0; --accent: #A6A3EE; --tint: #2C2B45; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: var(--serif); }
+body { display: flex; flex-direction: column; }
+nav { display: flex; gap: 4px; align-items: flex-end; padding: 6px 12px 0; background: var(--box); border-bottom: 1px solid var(--box-rule); flex-wrap: wrap; }
+nav a { font-size: 1.1rem; padding: 6px 16px; border: 1px solid transparent; border-bottom: none; border-radius: 7px 7px 0 0;
+  color: var(--dim); text-decoration: none; margin-bottom: -1px; }
+nav a:hover { color: var(--accent); background: var(--tint); }
+nav a.on { background: var(--bg); color: var(--ink); border-color: var(--box-rule); font-weight: 700; }
+#frames { flex: 1; position: relative; min-height: 0; }
+iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: none; background: var(--bg); }
+iframe.on { display: block; }
+</style>
+</head>
+<body>
+<nav id="tabs">
+  <a href="#sieve" data-t="sieve">Sieve</a>
+  <a href="#primes" data-t="primes">Primes</a>
+  <a href="#stacks" data-t="stacks">Log Stacks</a>
+  <a href="#pascal" data-t="pascal">Pascal</a>
+  <a href="#waves" data-t="waves">Waves</a>
+</nav>
+<div id="frames"></div>
+<script>
+(function () {
+  // Sieve, Primes and Waves are the three tabs of one Prime Density page, kept in ONE frame so the
+  // chosen N carries over; the wrapper switches them by setting that frame's hash. Log Stacks and Pascal are their own pages.
+  // Locally the files sit side by side; on the website each is its own hidden page under /cryptography/.
+  const LOCAL = location.protocol === 'file:';
+  const PAGE = LOCAL ? { pd: 'prime-density.html', stacks: 'log-stacks.html', pascal: 'pascal-bars.html' } : { pd: '../prime-density-lab/', stacks: '../log-stacks/', pascal: '../pascal-bars/' };
+  const FRAME = { sieve: 'pd', primes: 'pd', waves: 'pd', stacks: 'stacks', pascal: 'pascal' };
+  const frames = {};
+  function show(t, sub) {
+    if (!FRAME[t]) t = 'sieve';
+    const f = FRAME[t], inner = f === 'pd' ? 'tab=' + t + '&' : '';
+    const src = PAGE[f] + (LOCAL ? '?fresh=' + Date.now() : '') + '#' + inner + (sub ? sub + '&' : '') + 'embed=1';
+    if (frames[f] && sub) { frames[f].remove(); delete frames[f]; }  // a state link reloads the page so it reads the state
+    if (!frames[f]) { frames[f] = document.createElement('iframe'); frames[f].title = t; frames[f].src = src; document.getElementById('frames').appendChild(frames[f]); }
+    else if (f === 'pd') frames[f].contentWindow.location.replace(src);  // hash only: switches tab, no reload
+    for (const k in frames) frames[k].classList.toggle('on', k === f);
+    document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.t === t));
+    document.title = 'Prime Density: ' + document.querySelector(`#tabs a[data-t="${t}"]`).textContent;
+  }
+  // #waves, or #waves&K=40 to open that tab at a given state
+  function route() {
+    const h = location.hash.slice(1), i = h.indexOf('&');
+    show(i < 0 ? h : h.slice(0, i), i < 0 ? '' : h.slice(i + 1));
+  }
+  window.addEventListener('hashchange', route);
+  route();
+})();
+</script>
+</body>
+</html>
