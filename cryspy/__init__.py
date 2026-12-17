@@ -2,6 +2,8 @@
 
 __version__ = "0.8.0"
 
+from .aes import AESCipher, SimplifiedAESCipher, derive_key
+from .finite_field import FieldStar, FiniteField, Polynomial
 from .ciphers import (AdditionCipher, AffineCipher, Cipher, ElGamalCipher,
                       ExponentiationCipher, GroupCipher, GroupPowerCipher,
                       MultiplicationCipher, PowerCipher, RSACipher,
