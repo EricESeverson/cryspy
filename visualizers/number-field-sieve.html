@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Number Field Sieve v2</title>
+<style>
+:root {
+  --bg: #fbfbf8; --fg: #1d1d1f; --muted: #8a8a90; --grid: #e2e2e7; --panel: #ffffff; --border: #cfcfd6;
+  --rat: #2a9d4b; --alg: #2e86ab; --chi: #8a4fbf; --unit: #d1495b; --gam: #e4572e;
+  --sel: #e4572e; --selbg: rgba(228, 87, 46, 0.13); --okbg: rgba(42, 157, 75, 0.14); --bad: #d1495b; --ok: #2a9d4b;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #17181b; --fg: #ececef; --muted: #8b8b93; --grid: #2f3036; --panel: #222328; --border: #3d3e45;
+    --rat: #5fd17f; --alg: #5cb8e6; --chi: #c08cf0; --unit: #ff6b7d; --gam: #ff7a45;
+    --sel: #ff7a45; --selbg: rgba(255, 122, 69, 0.18); --okbg: rgba(95, 209, 127, 0.16); --bad: #ff6b7d; --ok: #5fd17f;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #17181b; --fg: #ececef; --muted: #8b8b93; --grid: #2f3036; --panel: #222328; --border: #3d3e45;
+  --rat: #5fd17f; --alg: #5cb8e6; --chi: #c08cf0; --unit: #ff6b7d; --gam: #ff7a45;
+  --sel: #ff7a45; --selbg: rgba(255, 122, 69, 0.18); --okbg: rgba(95, 209, 127, 0.16); --bad: #ff6b7d; --ok: #5fd17f;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--fg); font: 20px/1.3 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  display: flex; flex-direction: column; overflow: hidden; }
+#bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 14px 8px; border-bottom: 1px solid var(--border);
+  background: var(--panel); overflow-x: auto; }
+#bar .ver { font-weight: 700; color: var(--muted); }
+#bar .title { font-weight: 600; white-space: nowrap; }
+#bar label { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+#bar select, #bar button, #bar input, .pop select { font: inherit; padding: 2px 8px; border: 1px solid var(--border); border-radius: 6px;
+  background: var(--bg); color: var(--fg); }
+#bar button { cursor: pointer; white-space: nowrap; }
+#bar > * { flex-shrink: 0; }
+#bar button:disabled, #bar input:disabled, #bar select:disabled { opacity: .4; cursor: default; }
+#bar input[type=number] { width: 4.2em; }
+#bar input#nIn { width: 7em; } #bar input#mIn { width: 4.6em; }
+.grp { display: inline-flex; align-items: center; gap: 8px; padding: 3px 9px 4px; border: 1px solid var(--border); border-radius: 8px; position: relative; }
+.grp > .lg { position: absolute; top: -10px; left: 8px; font-size: 13px; color: var(--muted); background: var(--panel); padding: 0 4px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+#bar .seg button { border: 0; border-radius: 0; background: var(--bg); color: var(--muted); }
+#bar .seg button.on { background: var(--fg); color: var(--bg); }
+.spacer { flex: 1; }
+.pop { position: absolute; right: 14px; top: 60px; z-index: 5; background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+  padding: 12px 16px; box-shadow: 0 6px 24px rgba(0,0,0,.18); display: none; max-width: 600px; font-size: 18px; }
+.pop.open { display: block; } .pop div { margin: 6px 0; } .pop p { margin: 8px 0; }
+#main { flex: 1; display: flex; min-height: 0; }
+.tab { flex: 1; display: none; min-width: 0; min-height: 0; }
+.tab.on { display: flex; }
+#t1 iframe { flex: 1; border: 0; width: 100%; height: 100%; background: var(--bg); }
+#t2, #t3 { flex-direction: row; }
+.col { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
+.pane { position: relative; min-height: 0; padding: 6px 8px; }
+.pane h4 { margin: 0 0 4px; font-size: 16px; color: var(--muted); font-weight: 600; }
+.pane canvas, .pane svg { display: block; width: 100%; height: calc(100% - 24px); }
+#scatPane { flex: 0 0 34%; border-bottom: 1px solid var(--border); }
+#matPane { flex: 1; }
+#side { width: 440px; flex: 0 0 440px; border-left: 1px solid var(--border); background: var(--panel); padding: 10px 14px; overflow: auto; font-size: 18px; }
+#side h3 { margin: 4px 0 6px; font-size: 20px; }
+.blk { margin: 8px 0 12px; } .k { color: var(--muted); } .big { font-weight: 700; } .eq { margin: 4px 0; overflow-wrap: anywhere; }
+.chip { display: inline-block; padding: 1px 6px; margin: 2px; border: 1px solid var(--border); border-radius: 5px; font-size: 15px; color: var(--muted); }
+.chip.ev { background: var(--okbg); color: var(--fg); } .chip.od { border-color: var(--bad); color: var(--bad); font-weight: 600; }
+.ok { color: var(--ok); font-weight: 700; } .bad { color: var(--bad); font-weight: 700; }
+#cxPane { flex: 1; border-right: 1px solid var(--border); }
+#planePane { flex: 1; }
+#t3 .col { flex: 1; }
+.rootbtns { position: absolute; left: 10px; top: 28px; z-index: 2; font-size: 15px; display: flex; gap: 4px; align-items: center; }
+.rootbtns button { font: inherit; font-size: 15px; padding: 1px 7px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--muted); cursor: pointer; }
+.rootbtns button.on { background: var(--fg); color: var(--bg); }
+#msg3 { position: absolute; inset: 40px 20px auto 20px; color: var(--muted); font-size: 20px; text-align: center; }
+svg text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+.colhit { cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="bar">
+  <span class="ver">v2</span>
+  <span class="title">Number Field Sieve</span>
+  <span class="grp"><span class="lg">example</span>
+    <span class="seg" id="exSeg"><button data-ex="0">x² + 1</button><button data-ex="1">x³ + 61</button></span>
+    <label>N = <input id="nIn" type="number" min="10"></label>
+    <label>m = <input id="mIn" type="number" min="2"></label>
+  </span>
+  <span class="seg" id="tabSeg"><button data-tab="1">1 · Polynomial</button><button data-tab="2">2 · Relations</button><button data-tab="3">3 · Square</button></span>
+  <span class="grp"><span class="lg">relations</span>
+    <label>B = <input id="bIn" type="number" min="10" max="300"></label>
+    <label>a: ± <input id="aIn" type="number" min="5" max="300"></label>
+    <label>b: 1 .. <input id="bmIn" type="number" min="1" max="30"></label>
+    <button id="findBtn">find a combination</button>
+    <button id="clearBtn">clear</button>
+  </span>
+  <span class="spacer"></span>
+  <button id="viewBtn">View</button>
+  <button id="helpBtn">?</button>
+</div>
+<div class="pop" id="viewPop">
+  <div>theme <select id="theme"><option value="">auto</option><option value="light">light</option><option value="dark">dark</option></select></div>
+  <div><label><input type="checkbox" id="hideEmpty" checked> matrix: hide rows with no entries</label></div>
+</div>
+<div class="pop" id="helpPop">
+  <p><b>1 · Polynomial.</b> N written in base m gives f with f(m) = N. α is a root of f, and ℤ[α] is the number system we factor in. (This tab is the NFS Polynomial page.)</p>
+  <p><b>2 · Relations.</b> A pair (a, b) is a relation when a − b·m is smooth (green) and a − bα is smooth (blue). The size of a − bα is its norm b<sup>d</sup> f(a/b). Blue rows are the primes (p, r) with f(r) ≡ 0 mod p: a − bα contains (p, r) exactly when a ≡ b·r (mod p). When a small element of norm p exists, it is written beside the row. Purple rows are quadratic characters: extra parity checks that catch products that are not squares even with even exponents.</p>
+  <p><b>3 · Square.</b> When every row is even, the product of the a − b·m is a square X², and the product of the a − bα is a square γ² in ℤ[α]. Sending α to a complex root ρ multiplies like complex numbers, so the angles of the chosen a − bρ add up to twice the angle of γ(ρ). Sending α to m instead turns a − bα into a − b·m: a plane over the (a, b) grid. Then γ(m) mod N squares to the same thing as X mod N, and a gcd may split N.</p>
+</div>
+<div id="main">
+  <div class="tab" id="t1"><iframe id="polyFrame" title="NFS Polynomial"></iframe></div>
+  <div class="tab" id="t2">
+    <div class="col">
+      <div class="pane" id="scatPane"><h4 id="scatH">where the relations are</h4><canvas id="scat"></canvas></div>
+      <div class="pane" id="matPane"><h4>exponents: click a column to choose it</h4><svg id="mat"></svg></div>
+    </div>
+  </div>
+  <div class="tab" id="t3">
+    <div class="pane" id="cxPane"><h4 id="cxH">α ↦ ρ: multiply as complex numbers</h4>
+      <div class="rootbtns" id="rootBtns"></div><canvas id="cx"></canvas><div id="msg3"></div></div>
+    <div class="pane" id="planePane"><h4 id="plH">α ↦ m: a − bα becomes a − b·m</h4><canvas id="plane"></canvas></div>
+  </div>
+  <div id="side"></div>
+</div>
+<script>
+(function () {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const EX = [{ N: 10001, m: 100, B: 50, A: 20, Bm: 5 }, { N: 1000061, m: 100, B: 80, A: 80, Bm: 15 }];
+  const st = { ex: 0, tab: 1, N: 10001, m: 100, B: 50, A: 20, Bm: 5, sel: new Set(), deps: [], depAt: -1, root: -1,
+    yaw: -0.7, pitch: 0.55, hideEmpty: true };
+
+  // ---------------- arithmetic ----------------
+  const modn = (x, p) => ((x % p) + p) % p;
+  const modB = (x, n) => ((x % n) + n) % n;
+  function gcd(x, y) { x = Math.abs(x); y = Math.abs(y); while (y) [x, y] = [y, x % y]; return x; }
+  function gcdB(x, y) { if (x < 0n) x = -x; if (y < 0n) y = -y; while (y) [x, y] = [y, x % y]; return x; }
+  function isPrime(n) { if (n < 2) return false; for (let q = 2; q * q <= n; q++) if (n % q === 0) return false; return true; }
+  function primesTo(B) { const o = []; for (let p = 2; p <= B; p++) if (isPrime(p)) o.push(p); return o; }
+  function powmod(b, e, p) { let r = 1n, x = BigInt(b) % BigInt(p); let E = BigInt(e); const P = BigInt(p); while (E > 0n) { if (E & 1n) r = r * x % P; x = x * x % P; E >>= 1n; } return r; }
+  function legendre(a, q) { a = modn(a, q); if (!a) return 0; return powmod(a, (q - 1) / 2, q) === 1n ? 1 : -1; }
+  function baseM(N, m) { const c = []; let n = BigInt(N); const M = BigInt(m); while (n > 0n) { c.push(Number(n % M)); n /= M; } return c; }
+  function fAt(f, x, p) { let a = 0; for (let i = f.length - 1; i >= 0; i--) a = modn(a * x + f[i], p); return a; }
+  function normAB(f, a, b) { const d = f.length - 1; let s = 0n; for (let i = 0; i <= d; i++) s += BigInt(f[i]) * BigInt(a) ** BigInt(i) * BigInt(b) ** BigInt(d - i); return s; }
+
+  // Z[alpha] = Z[x]/f, f monic; elements are BigInt arrays of length d
+  function mkRing(f) {
+    const d = f.length - 1, F = f.map(BigInt);
+    function mul(u, v, Q) {
+      const c = new Array(2 * d - 1).fill(0n);
+      for (let i = 0; i < d; i++) if (u[i]) for (let j = 0; j < d; j++) c[i + j] += u[i] * v[j];
+      for (let k = 2 * d - 2; k >= d; k--) { const t = c[k]; if (t) { c[k] = 0n; for (let i = 0; i < d; i++) c[k - d + i] -= t * F[i]; } }
+      const r = c.slice(0, d); return Q ? r.map(x => modB(x, Q)) : r;
+    }
+    function pw(u, e, Q) { let r = one(); let E = BigInt(e); while (E > 0n) { if (E & 1n) r = mul(r, u, Q); u = mul(u, u, Q); E >>= 1n; } return r; }
+    function one() { const r = new Array(d).fill(0n); r[0] = 1n; return r; }
+    function eq(u, v) { return u.every((x, i) => x === v[i]); }
+    function norm(u) { // determinant of multiplication by u
+      const cols = []; let e = one().map(() => 0n);
+      for (let k = 0; k < d; k++) { const b = new Array(d).fill(0n); b[k] = 1n; cols.push(mul(u, b)); }
+      const M = (i, j) => cols[j][i];
+      if (d === 1) return M(0, 0);
+      if (d === 2) return M(0, 0) * M(1, 1) - M(0, 1) * M(1, 0);
+      return M(0, 0) * (M(1, 1) * M(2, 2) - M(1, 2) * M(2, 1)) - M(0, 1) * (M(1, 0) * M(2, 2) - M(1, 2) * M(2, 0)) + M(0, 2) * (M(1, 0) * M(2, 1) - M(1, 1) * M(2, 0));
+    }
+    return { d, F, mul, pw, one, eq, norm };
+  }
+  function fsqrt(R, a, q) { // Tonelli-Shanks in F_{q^d}
+    const d = R.d, Qd = BigInt(q) ** BigInt(d), Q = BigInt(q), one = R.one();
+    if (!R.eq(R.pw(a, (Qd - 1n) / 2n, Q), one)) return null;
+    let s = 0n, t = Qd - 1n; while (t % 2n === 0n) { t /= 2n; s++; }
+    let z = null;
+    for (let k = 0n; k < 4n * Q && !z; k++) { const c = new Array(d).fill(0n); c[0] = k % Q; if (d > 1) c[1] = 1n; else c[0] = k; if (c.some(x => x) && !R.eq(R.pw(c, (Qd - 1n) / 2n, Q), one)) z = c; }
+    let M = s, c = R.pw(z, t, Q), T = R.pw(a, t, Q), X = R.pw(a, (t + 1n) / 2n, Q);
+    while (!R.eq(T, one)) {
+      let i = 0n, T2 = T; while (!R.eq(T2, one)) { T2 = R.mul(T2, T2, Q); i++; }
+      let b = c; for (let j = 0n; j < M - i - 1n; j++) b = R.mul(b, b, Q);
+      M = i; c = R.mul(b, b, Q); T = R.mul(T, c, Q); X = R.mul(X, b, Q);
+    }
+    return X;
+  }
+  function sqrtAlg(R, f, P) { // exact square root in Z[alpha] by q-adic lifting; null if P is not a square
+    const d = R.d;
+    for (let q = 3; q < 2000; q++) {
+      if (!isPrime(q)) continue;
+      let root = false; for (let r = 0; r < q; r++) if (fAt(f, r, q) === 0) { root = true; break; }
+      if (root) continue;
+      const Q0 = BigInt(q), Pq = P.map(x => modB(x, Q0));
+      if (Pq.every(x => x === 0n)) continue;
+      const s0 = fsqrt(R, Pq, q); if (!s0) return null;
+      let t = R.pw(s0, Q0 ** BigInt(d) - 2n, Q0), Q = Q0;
+      let maxb = 0; P.forEach(x => { const b = (x < 0n ? -x : x).toString(2).length; if (b > maxb) maxb = b; });
+      for (let it = 0; it < 40; it++) {
+        const Q2 = Q * Q, PQ = P.map(x => modB(x, Q2));
+        const u = R.mul(PQ, R.mul(t, t, Q2), Q2).map(x => modB(-x, Q2)); u[0] = modB(u[0] + 3n, Q2);
+        const h = (Q2 + 1n) / 2n;
+        t = R.mul(t, u, Q2).map(x => x * h % Q2); Q = Q2;
+        let g = R.mul(PQ, t, Q).map(x => x > Q / 2n ? x - Q : x);
+        if (R.eq(R.mul(g, g), P)) return g;
+        if (Q.toString(2).length > 2 * maxb + 80) return null;
+      }
+      return null;
+    }
+    return null;
+  }
+  function cRoots(f) { // Durand-Kerner on monic f
+    const d = f.length - 1; let z = []; for (let k = 0; k < d; k++) { const a = 2 * Math.PI * k / d + 0.4; const r = Math.pow(Math.abs(f[0]) || 1, 1 / d); z.push([r * Math.cos(a), r * Math.sin(a)]); }
+    const cm = (a, b) => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]], cd = (a, b) => { const n = b[0] * b[0] + b[1] * b[1]; return [(a[0] * b[0] + a[1] * b[1]) / n, (a[1] * b[0] - a[0] * b[1]) / n]; };
+    for (let it = 0; it < 500; it++) {
+      z = z.map((zi, i) => { let v = [0, 0]; for (let k = d; k >= 0; k--) v = [v[0] * zi[0] - v[1] * zi[1] + f[k], v[0] * zi[1] + v[1] * zi[0]]; let den = [1, 0]; z.forEach((zj, j) => { if (j !== i) den = cm(den, [zi[0] - zj[0], zi[1] - zj[1]]); }); const q = cd(v, den); return [zi[0] - q[0], zi[1] - q[1]]; });
+    }
+    return z.map(w => [w[0], Math.abs(w[1]) < 1e-9 ? 0 : w[1]]).sort((a, b) => (Math.abs(a[1]) > 1e-9) - (Math.abs(b[1]) > 1e-9) || b[1] - a[1]);
+  }
+  function elStr(u) {
+    const nm = ["", "α", "α²", "α³"], t = [];
+    for (let i = 0; i < u.length; i++) { const c = BigInt(u[i]); if (c === 0n) continue; const a = c < 0n ? -c : c, neg = c < 0n;
+      const body = i === 0 ? String(a) : (a === 1n ? nm[i] : a + nm[i]); t.push((t.length ? (neg ? " − " : " + ") : (neg ? "−" : "")) + body); }
+    return t.length ? t.join("") : "0";
+  }
+  function polyStr(f) { const t = []; for (let i = f.length - 1; i >= 0; i--) { const c = f[i]; if (!c) continue; const x = i === 0 ? "" : i === 1 ? "x" : "x" + ["", "", "²", "³", "⁴", "⁵"][i]; t.push((t.length ? " + " : "") + (c === 1 && i ? "" : c) + x); } return t.join(""); }
+
+  // ---------------- model ----------------
+  let M = null;
+  function build() {
+    const f = baseM(st.N, st.m), d = f.length - 1;
+    M = { f, d, ok: d >= 2 && d <= 3 && f[d] === 1, P: [], ALG: [], CH: [], COLS: [], N: BigInt(st.N) };
+    st.sel = new Set(); st.depAt = -1; st.deps = [];
+    if (!M.ok) return;
+    const R = mkRing(f); M.R = R; M.roots = cRoots(f);
+    if (st.root < 0 || st.root >= d) st.root = M.roots.findIndex(z => z[1] > 1e-9); if (st.root < 0) st.root = 0;
+    M.P = primesTo(st.B);
+    for (const p of M.P) for (let r = 0; r < p; r++) if (fAt(f, r, p) === 0) M.ALG.push({ p, r, gen: genFor(R, p, r) });
+    const nch = d === 2 ? 4 : 6;
+    for (let q = st.B + 1; M.CH.length < nch && q < 5000; q++) {
+      if (!isPrime(q) || st.N % q === 0) continue;
+      for (let r = 0; r < q && M.CH.length < nch; r++) if (fAt(f, r, q) === 0) {
+        let df = 0; for (let i = f.length - 1; i >= 1; i--) df = modn(df * r + i * f[i], q);
+        if (df) M.CH.push({ q, r });
+      }
+    }
+    for (let b = 1; b <= st.Bm; b++) for (let a = -st.A; a <= st.A; a++) { const c = relation(a, b); if (c) M.COLS.push(c); }
+    st.deps = depsOf();
+  }
+  function genFor(R, p, r) {
+    const d = R.d, K = d === 2 ? 6 : 6; let best = null;
+    const rng = []; for (let x = -K; x <= K; x++) rng.push(x);
+    const tryE = e => { const n = R.norm(e.map(BigInt)); if ((n === BigInt(p) || n === -BigInt(p))) { let s = 0; for (let i = 0; i < d; i++) s = modn(s + e[i] * Math.pow(r, i), p);
+      if (s === 0) { const key = e.reduce((t, x) => t + Math.abs(x), 0) * 100 + e.filter(x => x).length * 10 + e.filter(x => x < 0).length; if (!best || key < best.key) best = { key, e: e.slice() }; } } };
+    if (d === 2) { for (const x of rng) for (const y of rng) tryE([x, y]); }
+    else { for (const x of rng) for (const y of rng) for (const z of rng) tryE([x, y, z]); }
+    return best ? elStr(best.e) : null;
+  }
+  function relation(a, b) {
+    if (gcd(a, b) !== 1) return null;
+    const Rr = a - b * st.m; if (Rr === 0) return null;
+    const rv = [Rr < 0 ? 1 : 0]; let n = Math.abs(Rr);
+    for (const p of M.P) { let k = 0; while (n % p === 0) { n /= p; k++; } rv.push(k); }
+    const ratSm = n === 1;
+    const nn = normAB(M.f, a, b); if (nn === 0n) return null;
+    let q = nn < 0n ? -nn : nn; const av = [];
+    for (const I of M.ALG) { let k = 0; if (modn(a - b * I.r, I.p) === 0) { const P = BigInt(I.p); while (q % P === 0n) { q /= P; k++; } } av.push(k); }
+    const algSm = q === 1n;
+    const pt = { a, b, rat: ratSm, alg: algSm };
+    (M.pts || (M.pts = [])).push(pt);
+    if (!ratSm || !algSm) return null;
+    const cv = M.CH.map(C => legendre(a - b * C.r, C.q) === -1 ? 1 : 0);
+    const c = { a, b, R: Rr, nn, rv, av, cv }; pt.col = M.COLS.length; return c;
+  }
+  const vecOf = c => c.rv.concat(c.av, c.cv);
+  function depsOf() {
+    const basis = new Map(), out = [];
+    M.COLS.forEach((c, i) => {
+      let v = 0n; vecOf(c).forEach((e, j) => { if (e % 2) v |= 1n << BigInt(j); });
+      let t = 1n << BigInt(i);
+      while (v) { const h = BigInt(v.toString(2).length - 1); if (basis.has(h)) { const [bv, bt] = basis.get(h); v ^= bv; t ^= bt; } else { basis.set(h, [v, t]); break; } }
+      if (!v) { const S = []; for (let j = 0; j <= i; j++) if ((t >> BigInt(j)) & 1n) S.push(j); out.push(S); }
+    });
+    return out;
+  }
+  function sums() { const L = 1 + M.P.length + M.ALG.length + M.CH.length, s = new Array(L).fill(0); for (const i of st.sel) vecOf(M.COLS[i]).forEach((e, j) => s[j] += e); return s; }
+  let FC = null;
+  function finish() {
+    const s = sums(), nr = 1 + M.P.length, na = M.ALG.length;
+    const F = { s, ratEven: s.slice(0, nr).every(e => e % 2 === 0), algEven: s.slice(nr, nr + na).every(e => e % 2 === 0), chiEven: s.slice(nr + na).every(e => e % 2 === 0) };
+    if (!st.sel.size || !F.ratEven || !F.algEven || !F.chiEven) return F;
+    const key = [...st.sel].sort((a, b) => a - b).join(",") + "|" + st.N + "|" + st.m;
+    if (FC && FC.key === key) return Object.assign(F, FC.val);
+    let X = 1n; M.P.forEach((p, j) => { X *= BigInt(p) ** BigInt(s[1 + j] / 2); });
+    let Pr = 1n, Pa = M.R.one();
+    const sel = [...st.sel].sort((a, b) => a - b);
+    for (const i of sel) { const c = M.COLS[i]; Pr *= BigInt(c.R); const el = new Array(M.d).fill(0n); el[0] = BigInt(c.a); el[1] = BigInt(-c.b); Pa = M.R.mul(Pa, el); }
+    const g = sqrtAlg(M.R, M.f, Pa);
+    const val = { X, Pr, Pa, g };
+    if (g) { const Mb = BigInt(st.m); let gm = 0n; for (let i = g.length - 1; i >= 0; i--) gm = gm * Mb + g[i];
+      const x = modB(X, M.N), y = modB(gm, M.N);
+      Object.assign(val, { gm, x, y, cong: modB(x * x - y * y, M.N) === 0n, g1: gcdB(x - y, M.N), g2: gcdB(x + y, M.N) }); }
+    FC = { key, val }; return Object.assign(F, val);
+  }
+
+  // ---------------- drawing helpers ----------------
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  function sizeCv(cv) { const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1; cv.width = Math.max(1, r.width * dpr); cv.height = Math.max(1, r.height * dpr); const c = cv.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); return { c, w: r.width, h: r.height }; }
+  const NS = "http://www.w3.org/2000/svg";
+  function el(tag, at, txt) { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); if (txt != null) e.textContent = txt; return e; }
+  const fmtB = x => { const s = x.toString(); return s.length > 60 ? s.slice(0, 28) + "…" + s.slice(-28) + ` (${s.replace("-", "").length} digits)` : s; };
+
+  // ---- tab 2: scatter ----
+  function drawScat() {
+    const cv = $("scat"), { c, w, h } = sizeCv(cv); c.clearRect(0, 0, w, h);
+    $("scatH").textContent = `where the relations are: a − ${st.m}b smooth (green ring), a − bα smooth (blue dot), both: a relation (black, orange when chosen)`;
+    if (!M.ok) return;
+    const padL = 44, padB = 22, padT = 4, padR = 8, W = w - padL - padR, H = h - padB - padT;
+    const sx = a => padL + (a + st.A + 0.5) / (2 * st.A + 1) * W, sy = b => padT + (b - 0.5) / st.Bm * H;
+    const rr = Math.max(1.5, Math.min(W / (2 * st.A + 1), H / st.Bm) * 0.38);
+    c.font = "13px -apple-system, Helvetica, Arial"; c.fillStyle = css("--muted"); c.textAlign = "right";
+    for (let b = 1; b <= st.Bm; b++) if (st.Bm <= 16 || b % 2 === 1) c.fillText("b=" + b, padL - 6, sy(b) + 4);
+    c.textAlign = "center"; const step = st.A > 50 ? 20 : st.A > 20 ? 10 : 5;
+    for (let a = -Math.floor(st.A / step) * step; a <= st.A; a += step) c.fillText(a, sx(a), h - 5);
+    c.fillText("a", padL + W + 2, h - 5);
+    const ratC = css("--rat"), algC = css("--alg"), selC = css("--sel"), mut = css("--grid");
+    for (const p of M.pts) {
+      const x = sx(p.a), y = sy(p.b);
+      if (p.col != null) { const on = st.sel.has(p.col); c.fillStyle = on ? selC : css("--fg"); c.beginPath(); c.arc(x, y, rr * 1.35, 0, 7); c.fill();
+        if (on) { c.strokeStyle = selC; c.lineWidth = 2; c.beginPath(); c.arc(x, y, rr * 2.1, 0, 7); c.stroke(); }
+        c.strokeStyle = selC; c.lineWidth = 2; c.beginPath(); c.arc(x, y, rr * 1.35, 0, 7); c.stroke(); continue; }
+      if (p.alg) { c.fillStyle = algC; c.beginPath(); c.arc(x, y, rr, 0, 7); c.fill(); }
+      if (p.rat) { c.strokeStyle = ratC; c.lineWidth = 1.6; c.beginPath(); c.arc(x, y, rr * 1.15, 0, 7); c.stroke(); }
+      if (!p.alg && !p.rat && rr > 2.5) { c.fillStyle = mut; c.beginPath(); c.arc(x, y, 1.2, 0, 7); c.fill(); }
+    }
+    cv.onclick = e => { const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+      let best = null, bd = 1e9; for (const p of M.pts) if (p.col != null) { const dd = Math.hypot(sx(p.a) - x, sy(p.b) - y); if (dd < bd) { bd = dd; best = p; } }
+      if (best && bd < Math.max(10, rr * 3)) toggle(best.col); };
+  }
+  // ---- tab 2: matrix ----
+  function rowsList() {
+    const rows = [], used = j => !st.hideEmpty || M.COLS.some(c => vecOf(c)[j] !== 0), nr = 1 + M.P.length, na = M.ALG.length;
+    rows.push({ head: `a − ${st.m}b`, color: "var(--rat)" });
+    rows.push({ j: 0, lab: "−1", color: "var(--unit)" });
+    M.P.forEach((p, i) => { if (used(1 + i)) rows.push({ j: 1 + i, lab: String(p), color: "var(--rat)" }); });
+    rows.push({ gap: true });
+    rows.push({ head: "a − bα", color: "var(--alg)" });
+    M.ALG.forEach((I, i) => { if (used(nr + i)) rows.push({ j: nr + i, lab: `(${I.p}, ${I.r})`, sub: I.gen ? I.gen : "", color: "var(--alg)" }); });
+    rows.push({ gap: true });
+    rows.push({ head: "characters", color: "var(--chi)" });
+    M.CH.forEach((C, i) => rows.push({ j: nr + na + i, lab: `χ(${C.q}, ${C.r})`, color: "var(--chi)" }));
+    return rows;
+  }
+  function drawMat(F) {
+    const svg = $("mat"); svg.innerHTML = ""; if (!M.ok) return;
+    const rows = rowsList(), nc = M.COLS.length, cw = 24, rh = 21, labW = 190, headH = 62, sumGap = 20;
+    const W = labW + nc * cw + sumGap + cw + 6, H = headH + rows.length * rh + 6;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("preserveAspectRatio", "xMinYMin meet");
+    M.COLS.forEach((c, i) => {
+      const x = labW + i * cw, on = st.sel.has(i), g = el("g", { class: "colhit" });
+      g.appendChild(el("rect", { x, y: 0, width: cw, height: H, fill: on ? "var(--selbg)" : "transparent", stroke: on ? "var(--sel)" : "none", "stroke-width": 1.5, rx: 3 }));
+      const tx = x + cw / 2 + 4, ty = headH - 6;
+      g.appendChild(el("text", { x: tx, y: ty, "font-size": 11, fill: on ? "var(--sel)" : "var(--muted)", "font-weight": on ? 700 : 400, transform: `rotate(-90 ${tx} ${ty})` }, `(${c.a}, ${c.b})`));
+      g.addEventListener("click", () => toggle(i)); svg.appendChild(g);
+    });
+    svg.appendChild(el("text", { x: labW - 6, y: headH - 6, "font-size": 12, fill: "var(--muted)", "text-anchor": "end" }, "(a, b)"));
+    svg.appendChild(el("text", { x: labW + nc * cw + sumGap + cw / 2, y: headH - 6, "font-size": 12, fill: "var(--muted)", "text-anchor": "middle" }, "sum"));
+    rows.forEach((r, k) => {
+      const y = headH + k * rh; if (r.gap) return;
+      if (r.head) { svg.appendChild(el("text", { x: 4, y: y + rh * 0.75, "font-size": 14, "font-weight": 700, fill: r.color }, r.head)); return; }
+      svg.appendChild(el("text", { x: labW - 6, y: y + rh * 0.72, "font-size": 13, fill: r.color, "text-anchor": "end" }, r.lab));
+      if (r.sub) svg.appendChild(el("text", { x: 6, y: y + rh * 0.72, "font-size": 12, fill: "var(--muted)" }, r.sub));
+      svg.appendChild(el("line", { x1: labW, x2: labW + nc * cw, y1: y + rh, y2: y + rh, stroke: "var(--grid)", "stroke-width": 1 }));
+      M.COLS.forEach((c, i) => { const e = vecOf(c)[r.j]; if (!e) return; const x = labW + i * cw, odd = e % 2 === 1;
+        svg.appendChild(el("rect", { x: x + 3, y: y + 3, width: cw - 6, height: rh - 6, rx: 4, fill: odd ? r.color : "transparent", stroke: r.color, "stroke-width": 1.4, "pointer-events": "none" }));
+        svg.appendChild(el("text", { x: x + cw / 2, y: y + rh * 0.7, "font-size": 11, "text-anchor": "middle", fill: odd ? "var(--bg)" : r.color, "font-weight": 700, "pointer-events": "none" }, String(e))); });
+      if (st.sel.size) { const sv = F.s[r.j], sx = labW + nc * cw + sumGap, odd = sv % 2 === 1;
+        svg.appendChild(el("rect", { x: sx + 2, y: y + 2, width: cw - 4, height: rh - 4, rx: 4, fill: odd ? "var(--bad)" : (sv ? "var(--okbg)" : "transparent"), stroke: odd ? "var(--bad)" : "var(--border)" }));
+        svg.appendChild(el("text", { x: sx + cw / 2, y: y + rh * 0.7, "font-size": 11, "text-anchor": "middle", fill: odd ? "var(--bg)" : "var(--fg)", "font-weight": 700 }, String(sv))); }
+    });
+  }
+  // ---- tab 3: complex picture ----
+  function evalAt(u, z) { // u BigInt coeffs, z complex root -> complex (floats)
+    let re = 0, im = 0; for (let i = u.length - 1; i >= 0; i--) { const nr = re * z[0] - im * z[1] + Number(u[i]), ni = re * z[1] + im * z[0]; re = nr; im = ni; } return [re, im]; }
+  function drawCx(F) {
+    const cv = $("cx"), { c, w, h } = sizeCv(cv); c.clearRect(0, 0, w, h);
+    const rb = $("rootBtns"); rb.innerHTML = "";
+    if (!M.ok) return;
+    rb.appendChild(document.createTextNode("ρ = "));
+    M.roots.forEach((z, i) => { const b = document.createElement("button"); b.textContent = fz(z); b.className = i === st.root ? "on" : ""; b.onclick = () => { st.root = i; render(); }; rb.appendChild(b); });
+    const msg = $("msg3"); msg.textContent = "";
+    if (!st.sel.size) { msg.textContent = "Choose relations on tab 2 (or press find a combination)."; return; }
+    if (!(F.ratEven && F.algEven && F.chiEven)) { msg.textContent = "Not a square yet: some row sums are odd (see tab 2)."; return; }
+    if (!F.g) { msg.textContent = "Every row is even, but the product is not a square in ℤ[α]. Try another combination."; return; }
+    const z = M.roots[st.root], sel = [...st.sel].sort((a, b) => a - b);
+    const cx = w / 2, cy = h / 2 + 6, R = Math.min(w, h) * 0.36;
+    c.strokeStyle = css("--grid"); c.lineWidth = 1; c.beginPath(); c.moveTo(cx - R * 1.25, cy); c.lineTo(cx + R * 1.25, cy); c.moveTo(cx, cy - R * 1.25); c.lineTo(cx, cy + R * 1.25); c.stroke();
+    c.beginPath(); c.arc(cx, cy, R, 0, 7); c.stroke();
+    let sumAng = 0, logAbs = 0;
+    const mut = css("--muted");
+    sel.forEach(i => { const col = M.COLS[i]; const v = [col.a - col.b * z[0], -col.b * z[1]]; const ang = Math.atan2(v[1], v[0]); sumAng += ang; logAbs += Math.log10(Math.hypot(v[0], v[1]));
+      c.strokeStyle = css("--alg"); c.globalAlpha = 0.45; c.lineWidth = 1.5; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + R * 0.82 * Math.cos(ang), cy - R * 0.82 * Math.sin(ang)); c.stroke(); c.globalAlpha = 1; });
+    const pv = evalAt(F.Pa, z), pAng = Math.atan2(pv[1], pv[0]);
+    const gv = evalAt(F.g, z), gAng = Math.atan2(gv[1], gv[0]);
+    const ray = (ang, col, wd, len, dash, lab) => { c.strokeStyle = col; c.lineWidth = wd; c.setLineDash(dash || []); c.beginPath(); c.moveTo(cx, cy); const ex = cx + R * len * Math.cos(ang), ey = cy - R * len * Math.sin(ang); c.lineTo(ex, ey); c.stroke(); c.setLineDash([]);
+      c.fillStyle = col; c.beginPath(); c.arc(ex, ey, wd + 2, 0, 7); c.fill(); if (lab) { c.font = "bold 17px -apple-system, Helvetica, Arial"; c.textAlign = "center"; c.fillText(lab, cx + R * (len + 0.13) * Math.cos(ang), cy - R * (len + 0.13) * Math.sin(ang) + 6); } };
+    ray(pAng, css("--fg"), 4, 1.0, null, "∏");
+    ray(gAng, css("--gam"), 4, 0.68, null, "γ");
+    ray(gAng + Math.PI, css("--gam"), 2, 0.68, [6, 5], "−γ");
+    c.font = "16px -apple-system, Helvetica, Arial"; c.fillStyle = mut; c.textAlign = "left";
+    const deg = a => (((a * 180 / Math.PI) % 360) + 360) % 360;
+    const lines = [`${sel.length} factors a − bρ (thin blue rays, angles only)`,
+      `angles add: Σ = ${deg(sumAng).toFixed(1)}° = angle of ∏ (black)`,
+      `γ(ρ) at ${deg(gAng).toFixed(1)}°; twice that is ${deg(2 * gAng).toFixed(1)}°`,
+      `lengths multiply: |∏| = 10^${logAbs.toFixed(2)},  |γ(ρ)|² = 10^${(2 * Math.log10(Math.hypot(gv[0], gv[1]))).toFixed(2)}`];
+    lines.forEach((t, i) => c.fillText(t, 12, h - 12 - (lines.length - 1 - i) * 21));
+    $("cxH").textContent = `α ↦ ρ, a complex root of f: multiply as complex numbers`;
+  }
+  const fz = z => Math.abs(z[1]) < 1e-9 ? z[0].toFixed(3) : `${z[0].toFixed(3)} ${z[1] < 0 ? "−" : "+"} ${Math.abs(z[1]).toFixed(3)}i`;
+  // ---- tab 3: the plane (a, b) -> a - m b ----
+  function drawPlane(F) {
+    const cv = $("plane"), { c, w, h } = sizeCv(cv); c.clearRect(0, 0, w, h); if (!M.ok) return;
+    $("plH").textContent = `α ↦ ${st.m}: a − bα becomes a − ${st.m}b, a plane over the (a, b) grid`;
+    const A = st.A, Bm = st.Bm, zmax = A + st.m * Bm;
+    const cyw = Math.cos(st.yaw), syw = Math.sin(st.yaw), cp = Math.cos(st.pitch), sp = Math.sin(st.pitch);
+    const sc = Math.min(w, h) * 0.38;
+    const P = (a, b, z) => { const x = a / A, y = (b - Bm / 2) / (Bm / 2), zz = z / zmax; const X1 = x * cyw - y * syw, Y1 = x * syw + y * cyw;
+      return [w / 2 + sc * X1, h / 2 + 10 - sc * (zz * cp - Y1 * sp) * 0.95]; };
+    // floor grid and plane wireframe
+    const line = (p, q, col, wd) => { c.strokeStyle = col; c.lineWidth = wd; c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); c.stroke(); };
+    const grid = css("--grid"), rat = css("--rat");
+    for (let k = 0; k <= 4; k++) { const a = -A + 2 * A * k / 4; line(P(a, 0, 0), P(a, Bm, 0), grid, 1); const b = Bm * k / 4; line(P(-A, b, 0), P(A, b, 0), grid, 1); }
+    c.globalAlpha = 0.55;
+    for (let k = 0; k <= 6; k++) { const a = -A + 2 * A * k / 6; line(P(a, 0, a), P(a, Bm, a - st.m * Bm), rat, 1.2); const b = Bm * k / 6; line(P(-A, b, -A - st.m * b), P(A, b, A - st.m * b), rat, 1.2); }
+    c.globalAlpha = 1;
+    // z axis
+    line(P(-A, 0, 0), P(-A, 0, -zmax), css("--muted"), 1);
+    c.fillStyle = css("--muted"); c.font = "14px -apple-system, Helvetica, Arial";
+    const zt = P(-A, 0, -zmax); c.textAlign = "left"; c.fillText(`height a − ${st.m}b (down to −${zmax})`, Math.max(8, zt[0] + 6), Math.min(h - 30, Math.max(16, zt[1])));
+    const fl = P(A, 0, 0); c.fillText("a", fl[0] + 6, fl[1]); const fb = P(-A, Bm, 0); c.fillText("b", fb[0] - 14, fb[1]);
+    // relation points on the plane, chosen ones bigger with drop lines
+    const sel = st.sel, selC = css("--sel");
+    M.COLS.forEach((col, i) => { const p = P(col.a, col.b, col.R), on = sel.has(i);
+      if (on) line(P(col.a, col.b, 0), p, selC, 1.2);
+      c.fillStyle = on ? selC : css("--fg"); c.beginPath(); c.arc(p[0], p[1], on ? 5 : 2.6, 0, 7); c.fill(); });
+    c.fillStyle = css("--muted"); c.font = "15px -apple-system, Helvetica, Arial";
+    c.fillText("drag to turn", 10, h - 10);
+    cv.onpointerdown = e => { const x0 = e.clientX, y0 = e.clientY, yw = st.yaw, pt = st.pitch; cv.setPointerCapture(e.pointerId);
+      cv.onpointermove = ev => { st.yaw = yw + (ev.clientX - x0) * 0.01; st.pitch = Math.max(0.05, Math.min(1.5, pt + (ev.clientY - y0) * 0.01)); drawPlane(finish()); };
+      cv.onpointerup = () => { cv.onpointermove = null; }; };
+  }
+
+  // ---------------- side panel ----------------
+  function side(F) {
+    const S = $("side");
+    if (!M.ok) { S.innerHTML = `<h3>${st.N} in base ${st.m}</h3><div class="k">f = ${polyStr(M.f)} has degree ${M.d}${M.f[M.d] !== 1 ? ", not monic" : ""}. Tabs 2 and 3 handle monic f of degree 2 or 3: choose m with m² ≤ N < 2m² or m³ ≤ N < 2m³.</div>`; return; }
+    const n = st.sel.size, nr = 1 + M.P.length, na = M.ALG.length;
+    let h = `<div class="blk"><div class="big">N = ${st.N.toLocaleString("en-US")}, m = ${st.m}</div><div>f(x) = ${polyStr(M.f)}, f(${st.m}) = N</div>`
+      + `<div class="k">norm of a − bα = b${["", "", "²", "³"][M.d]} f(a/b) = ${M.d === 2 ? "a² + " + (M.f[1] ? M.f[1] + "ab + " : "") + M.f[0] + "b²" : "a³ + " + (M.f[2] ? M.f[2] + "a²b + " : "") + (M.f[1] ? M.f[1] + "ab² + " : "") + M.f[0] + "b³"}</div></div>`;
+    if (st.tab === 1) { h += `<div class="k">Tab 1 is the NFS Polynomial page for this N and m: the base-${st.m} digits, f, its roots in ℂ, and the lattice ℤ[α]${M.d === 3 ? " (3D lift: a cubic needs three directions)" : ""}.</div>`; S.innerHTML = h; return; }
+    const chosen = [...st.sel].sort((a, b) => a - b).map(i => `(${M.COLS[i].a}, ${M.COLS[i].b})`).join(" ");
+    h += `<h3>chosen: ${n}</h3><div class="k">${chosen || "click relations, or find a combination"}</div>`;
+    const chips = (lo, hi, labf) => { let t = ""; for (let j = lo; j < hi; j++) { const v = F.s[j]; if (!v) continue; t += `<span class="chip ${v % 2 ? "od" : "ev"}">${labf(j)}: ${v}</span>`; } return t || '<span class="k">nothing yet</span>'; };
+    if (n) {
+      h += `<div class="blk"><div style="color:var(--rat)"><b>a − ${st.m}b</b> &nbsp;${F.ratEven ? '<span class="ok">square in ℤ ✓</span>' : '<span class="bad">not a square</span>'}</div>${chips(0, nr, j => j === 0 ? "−1" : M.P[j - 1])}</div>`;
+      h += `<div class="blk"><div style="color:var(--alg)"><b>a − bα</b> &nbsp;${F.algEven ? '<span class="ok">every prime even ✓</span>' : '<span class="bad">odd primes</span>'} &nbsp;<span style="color:var(--chi)">${F.chiEven ? "characters ✓" : "characters odd"}</span></div>${chips(nr, nr + na, j => `(${M.ALG[j - nr].p}, ${M.ALG[j - nr].r})`)}</div>`;
+    }
+    if (F.X !== undefined) {
+      if (!F.g) h += `<div class="blk bad">Every row is even, but this product is not a square in ℤ[α].</div>`;
+      else h += `<div class="blk">`
+        + `<div class="eq">∏ (a − ${st.m}b) = X², &nbsp;<b>X = ${fmtB(F.X)}</b></div>`
+        + `<div class="eq">∏ (a − bα) = γ², &nbsp;<b style="color:var(--gam)">γ = ${elStr(F.g)}</b></div>`
+        + `<div class="eq">γ(${st.m}) = ${fmtB(F.gm)}</div>`
+        + `<div class="eq">x = X mod N = <b>${F.x}</b>, &nbsp;y = γ(${st.m}) mod N = <b>${F.y}</b></div>`
+        + `<div class="eq">x² ≡ y² (mod N) ${F.cong ? '<span class="ok">✓</span>' : '<span class="bad">✗</span>'}</div>`
+        + `<div class="eq">gcd(x − y, N) = <b class="${F.g1 > 1n && F.g1 < M.N ? "ok" : ""}">${F.g1}</b> &nbsp; gcd(x + y, N) = <b class="${F.g2 > 1n && F.g2 < M.N ? "ok" : ""}">${F.g2}</b></div></div>`;
+    }
+    h += `<div class="k" style="margin-top:10px">${M.pts.length} pairs · ${M.COLS.length} relations · ${1 + M.P.length} + ${na} + ${M.CH.length} rows · ${st.deps.length} combinations</div>`;
+    S.innerHTML = h;
+  }
+
+  // ---------------- controls ----------------
+  function polySrc() {
+    const p = location.pathname, inFolder = /\/index\.html$/.test(p) || /\/$/.test(p);
+    return (inFolder ? "../nfs-polynomial/index.html" : "nfs-polynomial.html") + `?v=${st.N}-${st.m}#N=${st.N}&m=${st.m}`;
+  }
+  let frameKey = "";
+  function render() {
+    document.querySelectorAll("#tabSeg button").forEach(b => b.classList.toggle("on", +b.dataset.tab === st.tab));
+    document.querySelectorAll("#exSeg button").forEach(b => b.classList.toggle("on", +b.dataset.ex === st.ex));
+    ["t1", "t2", "t3"].forEach((id, i) => $(id).classList.toggle("on", st.tab === i + 1));
+    ["bIn", "aIn", "bmIn", "findBtn", "clearBtn"].forEach(id => $(id).disabled = st.tab === 1 || !M.ok);
+    if (st.tab === 1) { const k = st.N + "-" + st.m; if (frameKey !== k) { frameKey = k; $("polyFrame").src = polySrc(); } }
+    const F = M.ok ? finish() : null;
+    if (st.tab === 2 && M.ok) { drawScat(); drawMat(F); }
+    if (st.tab === 3 && M.ok) { drawCx(F); drawPlane(F); }
+    side(F);
+  }
+  function toggle(i) { st.sel.has(i) ? st.sel.delete(i) : st.sel.add(i); render(); }
+  function setInputs() { $("nIn").value = st.N; $("mIn").value = st.m; $("bIn").value = st.B; $("aIn").value = st.A; $("bmIn").value = st.Bm; }
+  function setEx(k) { st.ex = k; Object.assign(st, { N: EX[k].N, m: EX[k].m, B: EX[k].B, A: EX[k].A, Bm: EX[k].Bm }); st.root = -1; setInputs(); build(); render(); }
+  function readInputs() {
+    const cl = (v, lo, hi, d) => { v = parseInt(v, 10); return isNaN(v) ? d : Math.max(lo, Math.min(hi, v)); };
+    st.N = cl($("nIn").value, 10, 1e12, st.N); st.m = cl($("mIn").value, 2, 1e6, st.m);
+    st.B = cl($("bIn").value, 10, 300, st.B); st.A = cl($("aIn").value, 5, 300, st.A); st.Bm = cl($("bmIn").value, 1, 30, st.Bm);
+    st.ex = EX.findIndex(e => e.N === st.N && e.m === st.m); setInputs();
+  }
+  document.querySelectorAll("#tabSeg button").forEach(b => b.onclick = () => { st.tab = +b.dataset.tab; render(); });
+  document.querySelectorAll("#exSeg button").forEach(b => b.onclick = () => setEx(+b.dataset.ex));
+  ["nIn", "mIn"].forEach(id => $(id).addEventListener("change", () => { readInputs(); st.root = -1; build(); render(); }));
+  ["bIn", "aIn", "bmIn"].forEach(id => $(id).addEventListener("change", () => { readInputs(); build(); render(); }));
+  $("findBtn").onclick = () => { if (!st.deps.length) { $("side").insertAdjacentHTML("afterbegin", '<div class="bad">No combination in this window: widen B, a or b.</div>'); return; }
+    st.depAt = (st.depAt + 1) % st.deps.length; st.sel = new Set(st.deps[st.depAt]); if (st.tab === 1) st.tab = 2; render(); };
+  $("clearBtn").onclick = () => { st.sel = new Set(); render(); };
+  function pop(btn, id) { $(btn).addEventListener("click", e => { e.stopPropagation(); $(id).classList.toggle("open"); ["viewPop", "helpPop"].forEach(p => { if (p !== id) $(p).classList.remove("open"); }); }); }
+  pop("viewBtn", "viewPop"); pop("helpBtn", "helpPop");
+  document.addEventListener("click", e => { if (!e.target.closest(".pop")) ["viewPop", "helpPop"].forEach(p => $(p).classList.remove("open")); });
+  $("theme").onchange = e => { const v = e.target.value; if (v) document.documentElement.setAttribute("data-theme", v); else document.documentElement.removeAttribute("data-theme"); render(); };
+  $("hideEmpty").onchange = e => { st.hideEmpty = e.target.checked; render(); };
+  addEventListener("resize", () => render());
+
+  // start: example and tab from the query string (?ex=1&tab=2&find=k), else x^2 + 1 on tab 1
+  const q = new URLSearchParams(location.search);
+  setEx(+(q.get("ex") || 0) === 1 ? 1 : 0);
+  if (q.get("tab")) st.tab = Math.max(1, Math.min(3, +q.get("tab")));
+  if (q.has("find")) { const k = +q.get("find"); st.sel = new Set(st.deps[k] || []); st.depAt = k; }
+  render();
+  if (q.has("selftest")) {
+    const out = [];
+    for (const k of [0, 1]) { setEx(k); const rep = st.deps.map(S => { st.sel = new Set(S); const F = finish(); return F.g ? (F.cong ? (F.g1 > 1n && F.g1 < M.N ? "S" : "t") : "X") : "n"; });
+      out.push(`ex${k}: N=${st.N} f=${polyStr(M.f)} pairs=${M.pts.length} rels=${M.COLS.length} alg=${M.ALG.length} gens=${M.ALG.filter(I => I.gen).length} deps=${st.deps.length} ${rep.join("")}`); }
+    const pre = document.createElement("pre"); pre.id = "selftest"; pre.style.display = "none"; pre.textContent = out.join(" | "); document.body.appendChild(pre);
+  }
+})();
+</script>
+</body>
+</html>
