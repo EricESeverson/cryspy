@@ -10,11 +10,14 @@ Shub) take ``bits_per_value``: that many output bits are packed into each
 returned integer, most significant bit first. With the default
 ``bits_per_value=1`` they return a list of 0s and 1s.
 
-This file is standalone: it does not import cryspy, and only uses the
-standard library (``hashlib`` for the hash-based generator).
+This file does not import the rest of cryspy, and only uses the
+standard library: ``hashlib`` for the hash-based generator, and ``os``
+only for the operating system's random seed (see ChaCha20Random at the end).
+The rest of cryspy takes all its random numbers from that last section.
 """
 
 import hashlib
+import os
 
 MASK32 = 0xFFFFFFFF
 
@@ -354,3 +357,120 @@ def chacha20(seed: int, n: int, nonce: int = 0) -> list[int]:
         counter += 1
     return values[:n]
 
+
+
+# ------------------------------------------------------------
+# cryspy's own random numbers (replaces Python's secrets and random)
+# ------------------------------------------------------------
+#
+# Everything in cryspy that needs randomness (secret exponents, padding
+# bits, Miller-Rabin bases, rho starting points) gets it from here.
+#
+# The seed is the only thing that comes from outside: 32 bytes from the
+# operating system (os.urandom), which collects unpredictable physical
+# events (interrupt timings and similar). That is also where Python's own
+# secrets module gets its bytes; we take only the seed from it and make
+# every number after that ourselves, with the ChaCha20 keystream above.
+
+class ChaCha20Random:
+    """A stream of random numbers from the ChaCha20 keystream.
+
+    The seed is the 256-bit key. Blocks 0, 1, 2, ... of the keystream are
+    used in order, one 32-bit word at a time, the same words that
+    chacha20(seed, n) returns.
+
+    Args:
+        seed: Any integer in range(2**256), for a repeatable stream. If
+            None, 32 bytes from the operating system.
+    """
+
+    def __init__(self, seed: int | None = None) -> None:
+        self.seed(seed)
+
+    def seed(self, seed: int | None = None) -> None:
+        """Start over from a new seed (None: fresh bytes from the OS)."""
+        if seed is None:
+            seed = int.from_bytes(os.urandom(32), "little")
+        if not 0 <= seed < 2**256:
+            raise ValueError("seed must satisfy 0 <= seed < 2**256")
+        self._key = seed.to_bytes(32, "little")
+        self._nonce = bytes(12)
+        self._counter = 0
+        self._words = []
+
+    def _next_word(self) -> int:
+        """The next 32-bit word of the keystream."""
+        if not self._words:
+            block = chacha20_block(self._key, self._counter, self._nonce)
+            self._counter += 1
+            # reversed, so pop() hands them out in order
+            self._words = block[::-1]
+        return self._words.pop()
+
+    def randbits(self, k: int) -> int:
+        """A random integer with k bits: 0 <= x < 2**k."""
+        if k < 0:
+            raise ValueError("k must be nonnegative")
+        x = 0
+        for _ in range((k + 31) // 32):
+            x = (x << 32) | self._next_word()
+        # drop the extra bits from the last word
+        return x >> (-k % 32)
+
+    def randbelow(self, n: int) -> int:
+        """A random integer 0 <= x < n, every value equally likely.
+
+        Draws as many bits as n has and tries again when the draw is n or
+        more. Reducing mod n instead would favour small values.
+        """
+        if n <= 0:
+            raise ValueError("n must be positive")
+        k = n.bit_length()
+        while True:
+            x = self.randbits(k)
+            if x < n:
+                return x
+
+    def randrange(self, start: int, stop: int | None = None) -> int:
+        """A random integer in range(start, stop), or range(start) alone."""
+        if stop is None:
+            start, stop = 0, start
+        if stop <= start:
+            raise ValueError("empty range")
+        return start + self.randbelow(stop - start)
+
+    def randint(self, a: int, b: int) -> int:
+        """A random integer a <= x <= b (both ends included)."""
+        return self.randrange(a, b + 1)
+
+
+# The one shared stream, seeded from the OS when cryspy is imported.
+_stream = ChaCha20Random()
+
+
+def seed(value: int | None = None) -> None:
+    """Restart cryspy's random numbers from a seed, to repeat a run.
+
+    seed(None) goes back to fresh bytes from the OS.
+    """
+    _stream.seed(value)
+
+
+def randbits(k: int) -> int:
+    """k random bits: 0 <= x < 2**k."""
+    return _stream.randbits(k)
+
+
+def randbelow(n: int) -> int:
+    """A random integer 0 <= x < n."""
+    return _stream.randbelow(n)
+
+
+def randrange(start: int, stop: int | None = None) -> int:
+    """A random integer in range(start, stop), or range(start) alone."""
+    return _stream.randrange(start, stop)
+
+
+def randint(a: int, b: int) -> int:
+    """A random integer a <= x <= b."""
+    return _stream.randint(a, b)

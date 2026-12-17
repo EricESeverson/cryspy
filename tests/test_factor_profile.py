@@ -1,7 +1,7 @@
 """The factoring profiler's answer checking, and one small run."""
 import io
 
-from cryspy.factor_profile import judge, test_factor, CASES, FAMILIES
+from cryspy.profiling.factor_profile import judge, test_factor, CASES, FAMILIES
 
 
 def test_judge_accepts_a_factor_or_a_factorization():

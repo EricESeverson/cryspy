@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Discrete Log</title>
+<script>try{if(localStorage.getItem('handout-motif')==='hd')document.documentElement.dataset.motif='hd';}catch(e){}</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/dreampulse/computer-modern-web-font@master/font/Serif/cmun-serif.css">
+<style>
+:root { --bg: #FFFFFF; --box: #EDEDF5; --box-rule: #B9B8D3; --ink: #1C1B2E; --dim: #55546E; --accent: #3B397B; --tint: #E3E3F0;
+  --serif: "Computer Modern Serif", "Latin Modern Roman", Georgia, serif; }
+:root[data-motif="hd"] { --bg: #17171F; --box: #212030; --box-rule: #44436A; --ink: #E9E8F3; --dim: #A7A6C0; --accent: #A6A3EE; --tint: #2C2B45; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: var(--serif); }
+body { display: flex; flex-direction: column; }
+nav { display: flex; gap: 4px; align-items: flex-end; padding: 6px 12px 0; background: var(--box); border-bottom: 1px solid var(--box-rule); flex-wrap: wrap; }
+nav a { font-size: 1.1rem; padding: 6px 16px; border: 1px solid transparent; border-bottom: none; border-radius: 7px 7px 0 0;
+  color: var(--dim); text-decoration: none; margin-bottom: -1px; }
+nav a:hover { color: var(--accent); background: var(--tint); }
+nav a.on { background: var(--bg); color: var(--ink); border-color: var(--box-rule); font-weight: 700; }
+nav a small { font-size: .7em; color: #b07d00; font-weight: 700; margin-left: 4px; }
+#frames { flex: 1; position: relative; min-height: 0; }
+iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: none; background: var(--bg); }
+iframe.on { display: block; }
+</style>
+</head>
+<body>
+<nav id="tabs">
+  <a href="#window" data-t="window">Window search</a>
+  <a href="#descent" data-t="descent">Descent <small>WIP</small></a>
+</nav>
+<div id="frames"></div>
+<script>
+(function () {
+  // one instance g^x = h at a time: the window search (baby-step giant-step, Powers Plot) and the
+  // descent through subgroups (Pohlig-Hellman, a copy of the CRT Box). Each tab is a standalone page.
+  const LOCAL = location.protocol === 'file:';
+  const SRC = LOCAL
+    ? { window: 'powers-plot.html', descent: 'dlog-descent.html' }
+    : { window: '../powers-plot/', descent: '../dlog-descent/' };
+  const NAME = { window: 'Window search', descent: 'Descent' };
+  const frames = {};
+  function show(t, sub) {
+    if (!SRC[t]) t = 'window';
+    if (!frames[t] || sub) {
+      if (!frames[t]) { frames[t] = document.createElement('iframe'); frames[t].title = t; document.getElementById('frames').appendChild(frames[t]); }
+      frames[t].src = SRC[t] + (sub ? '#' + sub : '');
+    }
+    for (const k in frames) frames[k].classList.toggle('on', k === t);
+    document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.t === t));
+    document.title = 'Discrete Log: ' + NAME[t];
+  }
+  // #descent, or #descent&n=400&h=67&desc=rec&dk=2 to open that tab at a given state
+  function route() {
+    const h = location.hash.slice(1), i = h.indexOf('&');
+    show(i < 0 ? h : h.slice(0, i), i < 0 ? '' : h.slice(i + 1));
+  }
+  window.addEventListener('hashchange', route);
+  route();
+})();
+</script>
+</body>
+</html>

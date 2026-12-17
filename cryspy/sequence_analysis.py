@@ -1,7 +1,24 @@
+import importlib
 import math
-import numpy as np
-import matplotlib.pyplot as plt
 from collections import Counter
+
+
+class _LoadWhenUsed:
+    """Stands in for a module and imports it the first time it is used.
+
+    numpy and matplotlib are only needed for the plots, so the counting
+    functions (entropy, find_period, bigrams, runs) work without them.
+    """
+
+    def __init__(self, name):
+        self._name = name
+
+    def __getattr__(self, attr):
+        return getattr(importlib.import_module(self._name), attr)
+
+
+np = _LoadWhenUsed("numpy")
+plt = _LoadWhenUsed("matplotlib.pyplot")
 
 
 def shannon_entropy(values):
