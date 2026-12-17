@@ -20,6 +20,7 @@ KaTeX or fonts from a CDN.
 | [log-stacks](https://eric-severson.netlify.app/cryptography/log-stacks/) | Log Stacks v7 | no card (tab or linked page) |
 | [lz77](https://eric-severson.netlify.app/cryptography/lz77/) | LZ77 Toy Demo | in misc |
 | [modexp](https://eric-severson.netlify.app/cryptography/modexp/) | Modular Exponentiation | in misc |
+| [nfs-polynomial](https://eric-severson.netlify.app/cryptography/nfs-polynomial/) | NFS Polynomial v3 | no card (tab or linked page) |
 | [number-theory](https://eric-severson.netlify.app/cryptography/number-theory/) | Number Theory | card |
 | [parity-lights](https://eric-severson.netlify.app/cryptography/parity-lights/) | Parity Lights v6 | no card (tab or linked page) |
 | [pascal-bars](https://eric-severson.netlify.app/cryptography/pascal-bars/) | Pascal bars v17 | no card (tab or linked page) |
@@ -51,5 +52,6 @@ Visualizers from the Unit 3 projects, also on the site in the
 | 3, elliptic curves | [elliptic-curves](elliptic-curves/index.html) | Elliptic Curves v6 |
 | 4, finite fields | [aes](aes/index.html) | AES Explorer v4 |
 | 5, pseudorandomness | [prng-explorer](prng-explorer/index.html) | PRNG Explorer v5 |
+| 6, number field sieve | [number-field-sieve](number-field-sieve/index.html) | Number Field Sieve v2 |
 
 The project 2 pages come from [crischai1/cryptography-widgets](https://github.com/crischai1/cryptography-widgets).
