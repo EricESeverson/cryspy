@@ -1,9 +1,9 @@
 from abc import ABC, abstractmethod
 import secrets
 
-from .groups import EllipticCurve, Group, ZpStar
+from .curves import SECP256K1, SECP256K1_G, SECP256K1_N, EllipticCurve
+from .groups import Group, ZpStar
 from .hashes import sha256
-from .signing import SECP256K1, SECP256K1_G, SECP256K1_N
 
 
 class CommitmentScheme(ABC):

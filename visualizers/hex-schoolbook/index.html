@@ -1,0 +1,730 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hex Schoolbook Multiplication</title>
+<script>try{if(localStorage.getItem('handout-motif')==='hd')document.documentElement.dataset.motif='hd';}catch(e){}</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/dreampulse/computer-modern-web-font@master/font/Serif/cmun-serif.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/dreampulse/computer-modern-web-font@master/font/Typewriter/cmun-typewriter.css">
+<style>
+:root {
+  --bg: #FFFFFF; --panel: #F3F3F8; --box: #EDEDF5; --box-line: #C7C6DC; --box-rule: #B9B8D3;
+  --line: #DCDBEA; --ink: #1C1B2E; --dim: #55546E; --faint: #8E8DA6; --accent: #3B397B;
+  --tint: #E3E3F0; --err: #A3322A;
+  --write: #1E7F4A; --write-soft: #E2F2E8; --carry: #B4441B; --carry-soft: #FBE9E1;
+  --serif: "Computer Modern Serif", "Latin Modern Roman", Georgia, serif;
+  --mono: "Computer Modern Typewriter", "Latin Modern Mono", ui-monospace, Menlo, monospace;
+}
+:root[data-motif="hd"] {
+  --bg: #17171F; --panel: #121219; --box: #212030; --box-line: #3A3956; --box-rule: #44436A;
+  --line: #33324A; --ink: #E9E8F3; --dim: #A7A6C0; --faint: #75748F; --accent: #A6A3EE;
+  --tint: #2C2B45; --err: #FF8F80;
+  --write: #5FD08E; --write-soft: #1C3527; --carry: #FF9A73; --carry-soft: #3A2419;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--panel); color: var(--ink); font: 17px/1.45 var(--serif); }
+main { max-width: 1400px; margin: 0 auto; padding: 18px 16px 40px; }
+header { position: relative; margin-bottom: 14px; }
+h1 { font-size: 2.2rem; font-weight: 700; margin: 0; }
+.mode { position: absolute; top: -.2rem; right: 0; display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
+  font: 15px var(--serif); color: var(--ink); background: none; padding: 4px 9px; border: 1px solid transparent; border-radius: 4px; }
+.mode:hover { background: var(--tint); border-color: var(--box-rule); color: var(--accent); }
+@media (max-width: 560px) { .mode { position: static; margin: 0 0 1rem auto; display: flex; width: max-content; } }
+
+.win { background: var(--bg); border: 1px solid var(--box-line); border-left: 4px solid var(--box-rule); border-radius: 6px;
+  margin-bottom: 14px; min-width: 0; max-width: 100%; }
+.win:hover, .win:focus-within { border-left-color: var(--accent); }
+.win > h2 { margin: 0; padding: 6px 12px; background: var(--box); border-bottom: 1px solid var(--box-rule);
+  font-size: 1.05rem; font-weight: 700; border-radius: 0 6px 0 0; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
+.win > .body { padding: 10px 12px; }
+.prob { font-weight: 400; }
+.scroll { overflow-x: auto; }
+.pair { display: flex; flex-wrap: wrap; gap: 0 14px; align-items: flex-start; }
+.pair > .win { flex: 0 1 auto; }
+@media (max-width: 760px) { .pair { display: block; } }
+
+.controls { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: end; }
+.controls label { display: flex; flex-direction: column; font-size: .9rem; color: var(--dim); }
+input[type=text] { font: 1.1rem var(--mono); width: 16ch; padding: 4px 7px; border: 1px solid var(--box-line);
+  border-radius: 4px; background: var(--bg); color: var(--ink); }
+input[type=text]:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+input[type=range], input[type=checkbox] { accent-color: var(--accent); }
+.checks { display: flex; gap: 6px 16px; flex-wrap: wrap; font-size: .95rem; }
+.checks label { flex-direction: row; gap: 5px; align-items: center; color: var(--ink); }
+.presets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+button.pre, button.nav { font: .95rem var(--serif); padding: 3px 10px; border-radius: 4px; cursor: pointer;
+  border: 1px solid var(--box-line); background: var(--bg); color: var(--ink); }
+button.pre:hover, button.nav:hover { background: var(--tint); color: var(--accent); }
+button.nav { font-size: 1.05rem; min-width: 2.6em; }
+.err { color: var(--err); margin-top: 8px; }
+
+/* binary / hex nibbles */
+table { border-collapse: collapse; }
+table.bin { font: var(--fs, 20px) var(--mono); }
+table.bin th { font: 700 .8em var(--serif); color: var(--dim); text-align: left; padding: 0 12px 0 0; vertical-align: top; white-space: nowrap; }
+table.bin td { text-align: right; vertical-align: top; white-space: nowrap; padding: 0; }
+table.bin.grouped td.nib { padding: 2px 6px; border-left: 1px solid var(--line); }
+table.bin.grouped td.nib.empty, table.bin.grouped td.nib.empty + td.nib { border-left: none; }
+table.bin tr.hidden td, table.bin.grouped tr.hidden td.nib { visibility: hidden; border-color: transparent; }
+table.bin td.nib .hx { text-align: center; font-weight: 700; color: var(--accent); font-size: 1.15em; }
+table.bin:not(.grouped) .pad { display: none; }
+table.bin .pad { color: var(--faint); }
+table.bin td.hl { background: var(--tint); outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 3px; }
+table.bin td.dec { padding-left: 16px; color: var(--dim); font-family: var(--serif); font-size: .85em; vertical-align: top; text-align: left; }
+table.bin tr + tr td, table.bin tr + tr th { padding-top: 8px; }
+table.bin tr.prod td.nib { color: var(--accent); }
+
+/* step line */
+.say { font: 1.35rem var(--serif); min-height: 2.2em; overflow-wrap: anywhere; }
+.say .m { font-family: var(--mono); }
+.say .dec { display: block; font-size: .95rem; color: var(--faint); }
+.wr { color: var(--write); font-weight: 700; }
+.cy { color: var(--carry); font-weight: 700; }
+.faint { color: var(--faint); }
+.nav-row { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 4px 0 12px; }
+.nav-row input[type=range] { flex: 1 1 160px; max-width: 360px; }
+.nav-row .pos { color: var(--dim); font-size: .95rem; white-space: nowrap; }
+
+/* schoolbook grid */
+table.sb { font: calc(var(--fs, 20px) * 1.25) var(--mono); }
+table.sb td { width: 1.5ch; min-width: 1.5ch; text-align: center; padding: 1px 5px; white-space: nowrap; }
+table.sb td.op { color: var(--dim); text-align: right; padding-right: 10px; }
+table.sb tr.cr td { font-size: .55em; color: var(--carry); font-weight: 700; height: 1.4em; vertical-align: bottom; }
+table.sb tr.rule td { border-bottom: 2px solid var(--ink); }
+table.sb td.hl { background: var(--tint); outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 3px; }
+table.sb td.col { background: var(--tint); }
+table.sb td.new { color: var(--write); font-weight: 700; background: var(--write-soft); }
+table.sb tr.cr td.new { color: var(--carry); background: var(--carry-soft); }
+table.sb tr.ans td { color: var(--accent); font-weight: 700; }
+.done { margin-top: 10px; font-size: 1.15rem; }
+.done .m { font-family: var(--mono); color: var(--accent); font-weight: 700; }
+
+/* times table */
+table.tt { font: calc(var(--fs, 20px) * .8) var(--mono); }
+table.tt th, table.tt td { padding: 2px 5px; text-align: center; border: 1px solid var(--line); }
+table.tt th { color: var(--dim); background: var(--box); font-weight: 700; }
+table.tt th.hl { background: var(--accent); color: var(--bg); }
+table.tt td.cross { background: var(--tint); }
+table.tt td.on { background: var(--accent); color: var(--bg); font-weight: 700; outline: 2px solid var(--accent); }
+table.tt td.on .faint { color: var(--bg); opacity: .6; }
+table.tt.idle { opacity: .45; }
+table.tt .corner { background: var(--box); }
+
+/* counts */
+table.ct { font-size: 1rem; }
+table.ct th, table.ct td { padding: 3px 12px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+table.ct th:first-child, table.ct td:first-child { text-align: left; color: var(--dim); font-weight: 400; }
+table.ct th { font-weight: 700; }
+table.ct tr.tot td { font-weight: 700; }
+table.ct td.cur, table.ct th.cur { background: var(--tint); }
+
+/* karatsuba */
+:root { --hi: #2B5FB0; --lo: #A0388A; }
+:root[data-motif="hd"] { --hi: #86B4FF; --lo: #F08AD8; }
+.win.active { border-left-color: var(--accent); }
+.kctl { display: flex; flex-wrap: wrap; gap: 6px 22px; align-items: center; margin-bottom: 10px; font-size: .95rem; }
+.kctl label { display: flex; gap: 6px; align-items: center; }
+.kgrid { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); gap: 12px 26px; align-items: start; }
+@media (max-width: 860px) { .kgrid { grid-template-columns: minmax(0, 1fr); } }
+.ktree { font: calc(var(--fs, 20px) * .85) var(--mono); max-height: 70vh; overflow: auto; padding-right: 14px; border-right: 1px solid var(--line); }
+@media (max-width: 860px) { .ktree { border-right: none; border-bottom: 1px solid var(--line); padding-bottom: 8px; max-height: 40vh; } }
+.ktree h3, .kdet h3 { font: 700 .95rem var(--serif); color: var(--dim); margin: 0 0 6px; }
+.ktree .nd { white-space: nowrap; padding: 1px 6px; border-radius: 3px; cursor: pointer; }
+.ktree .nd:hover { background: var(--tint); }
+.ktree .nd.cur { background: var(--tint); outline: 2px solid var(--accent); outline-offset: -2px; }
+.ktree .nd.pend { color: var(--faint); }
+.ktree .nd.pend .tag { opacity: .6; }
+.ktree .nd.path { font-weight: 700; }
+.ktree .eq { color: var(--accent); font-weight: 700; }
+.ktree .meta { font: .78em var(--serif); color: var(--faint); margin-left: .6em; }
+.tag { display: inline-block; min-width: 2.4em; font: italic .85em var(--serif); }
+.tag.hi, .kf .hi { color: var(--hi); }
+.tag.lo, .kf .lo { color: var(--lo); }
+.tag.mid { color: var(--accent); }
+.kdet { min-width: 0; overflow-x: auto; }
+.kf { font: calc(var(--fs, 20px) * 1.05) var(--mono); border-collapse: separate; border-spacing: 0 3px; }
+.kf td { padding: 3px 8px; white-space: nowrap; vertical-align: top; }
+.kf td:first-child { border-radius: 4px 0 0 4px; } .kf td:last-child { border-radius: 0 4px 4px 0; }
+.kf .hi, .kf .lo { font-weight: 700; }
+.kf tr.now td { background: var(--tint); }
+.kf tr.title td { font-weight: 700; padding-bottom: 6px; }
+.kf td.res { color: var(--accent); font-weight: 700; }
+.kf .q { color: var(--faint); }
+.kf .note { font: .76em var(--serif); color: var(--dim); }
+.kf .sub, .kbase .sub { display: block; font: .7em var(--serif); color: var(--faint); }
+.kf .bar { color: var(--faint); padding: 0 .1em; }
+.kf pre { font: inherit; margin: 0; }
+.kf .z { color: var(--faint); }
+.kbase { margin-top: 12px; padding: 8px 12px; border: 1px dashed var(--box-rule); border-radius: 6px; }
+.kbase .say { min-height: 0; font-size: 1.15rem; margin-bottom: 4px; }
+.kidle { color: var(--dim); font-size: 1.05rem; }
+.kcounts { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 14px 30px; }
+.kcounts h3 { font: 700 .95rem var(--serif); color: var(--dim); margin: 0 0 4px; }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Hex Schoolbook Multiplication</h1>
+  <button class="mode" id="mode" type="button"></button>
+</header>
+
+<section class="win">
+  <h2>Input</h2>
+  <div class="body">
+    <div class="controls">
+      <label>a <input id="a" type="text" value="183" inputmode="numeric"></label>
+      <label>b <input id="b" type="text" value="229" inputmode="numeric"></label>
+      <label>size <input id="fs" type="range" min="12" max="34" value="20"></label>
+      <div class="checks">
+        <label title="Group bits in fours and show each hex digit"><input id="grouped" type="checkbox" checked> hex</label>
+        <label><input id="showTable" type="checkbox" checked> times table</label>
+        <label title="Decimal translation under each step"><input id="showDec" type="checkbox" checked> decimal</label>
+        <label><input id="showCounts" type="checkbox" checked> word sizes</label>
+        <label><input id="showKar" type="checkbox" checked> Karatsuba</label>
+      </div>
+    </div>
+    <div class="presets" id="presets"></div>
+    <div class="err" id="err"></div>
+  </div>
+</section>
+
+<section class="win">
+  <h2>Binary <span class="prob" id="binProb"></span></h2>
+  <div class="body scroll" id="bin"></div>
+</section>
+
+<div class="pair">
+  <section class="win">
+    <h2>Schoolbook <span class="prob" id="sbProb"></span></h2>
+    <div class="body">
+      <div class="nav-row">
+        <button class="nav" id="first" type="button" title="Start (Home)">&#x23EE;</button>
+        <button class="nav" id="prev" type="button" title="Back (left arrow)">&#x25C0;</button>
+        <button class="nav" id="next" type="button" title="Step (right arrow or space)">&#x25B6;</button>
+        <button class="nav" id="last" type="button" title="Finish (End)">&#x23ED;</button>
+        <input id="pos" type="range" min="0" max="0" value="0">
+        <span class="pos" id="posText"></span>
+      </div>
+      <div class="say" id="say"></div>
+      <div class="scroll"><table class="sb" id="grid"></table></div>
+      <div class="done" id="done"></div>
+    </div>
+  </section>
+  <section class="win" id="ttPanel">
+    <h2>Hex times table</h2>
+    <div class="body scroll"><table class="tt" id="tt"></table></div>
+  </section>
+</div>
+
+<section class="win" id="countPanel">
+  <h2>Digit multiplications by word size</h2>
+  <div class="body scroll" id="counts"></div>
+</section>
+
+<section class="win" id="karPanel">
+  <h2>Karatsuba <span class="prob" id="kProb"></span></h2>
+  <div class="body">
+    <div class="nav-row">
+      <button class="nav" id="kFirst" type="button" title="Start (Home)">&#x23EE;</button>
+      <button class="nav" id="kPrev" type="button" title="Back (left arrow)">&#x25C0;</button>
+      <button class="nav" id="kNext" type="button" title="Step (right arrow or space)">&#x25B6;</button>
+      <button class="nav" id="kLast" type="button" title="Finish (End)">&#x23ED;</button>
+      <input id="kpos" type="range" min="0" max="0" value="0">
+      <span class="pos" id="kPosText"></span>
+    </div>
+    <div class="kctl">
+      <label title="Calls with at most this many digits are done by schoolbook">schoolbook base case at &le; <input id="kcut" type="range" min="1" max="8" value="1"> <span><b id="kcutText"></b> digit<span id="kcutS"></span></span></label>
+      <label title="Split in hex digits (as above) or in decimal digits"><input id="kdec" type="checkbox"> split decimal digits</label>
+    </div>
+    <div class="kgrid">
+      <div class="ktree"><h3>Calls</h3><div id="ktree"></div></div>
+      <div class="kdet"><h3 id="kdetTitle"></h3><div id="kdet"></div></div>
+    </div>
+    <div class="kcounts scroll" id="kcounts"></div>
+  </div>
+</section>
+</main>
+
+<script>(function(){var r=document.documentElement,b=document.getElementById('mode'),
+MOON='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10z"/></svg>',
+SUN='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>';
+function paint(){var d=r.dataset.motif==='hd';b.innerHTML=(d?SUN:MOON)+'<span>'+(d?'Light':'Dark')+'</span>';b.title=d?'Switch to light mode':'Switch to dark mode';}
+b.onclick=function(){var d=r.dataset.motif!=='hd';if(d)r.dataset.motif='hd';else delete r.dataset.motif;try{localStorage.setItem('handout-motif',d?'hd':'h');}catch(e){}paint();};
+paint();})();</script>
+
+<script>
+const $ = id => document.getElementById(id);
+const H = n => n.toString(16).toUpperCase();
+const MAX_HEX = 40;
+const PRESETS = [ [183n, 229n], [255n, 255n], [2989n, 49374n], [43981n, 61453n], [123456789n, 987654321n] ];
+
+// ---- core: hex digits (least significant first) and the list of steps ----
+function digs(x, base = 16) { if (x === 0n) return [0]; const d = [], R = BigInt(base); while (x > 0n) { d.push(Number(x % R)); x /= R; } return d; }
+
+function build(a, b, base = 16) {
+  const A = digs(a, base), B = digs(b, base), steps = [];
+  for (let j = 0; j < B.length; j++) {
+    let c = 0;
+    for (let i = 0; i < A.length; i++) {
+      const t = A[i] * B[j], v = t + c, w = v % base, nc = Math.floor(v / base);
+      steps.push({ ph: "m", i, j, t, cin: c, v, w, c: nc, last: i === A.length - 1 });
+      c = nc;
+    }
+  }
+  const P = B.map(() => ({}));
+  for (const s of steps) { P[s.j][s.i + s.j] = s.w; if (s.last && s.c) P[s.j][s.i + s.j + 1] = s.c; }
+  let result;
+  if (B.length > 1) {
+    const maxCol = Math.max(...P.flatMap(r => Object.keys(r).map(Number)));
+    const sum = {};
+    let c = 0;
+    for (let k = 0; k <= maxCol || c > 0; k++) {
+      const terms = [];
+      P.forEach((r, j) => { if (r[k] !== undefined) terms.push({ j, d: r[k] }); });
+      const v = terms.reduce((s, t) => s + t.d, 0) + c, w = v % base, nc = Math.floor(v / base);
+      steps.push({ ph: "a", k, terms, cin: c, v, w, c: nc });
+      sum[k] = w; c = nc;
+    }
+    result = sum;
+  } else result = P[0];
+  // strip leading zero digits (a top column can sum to 0 only when a or b is 0)
+  let top = Math.max(...Object.keys(result).map(Number));
+  let val = 0n;
+  for (let k = top; k >= 0; k--) val = val * BigInt(base) + BigInt(result[k] || 0);
+  return { a, b, A, B, steps, P, result, val, base };
+}
+
+// ---- state ----
+let S = null, pos = 0;
+
+function parse(s) {
+  s = s.trim().replace(/[\s,_]/g, "");
+  if (!/^(\d+|0x[0-9a-fA-F]+)$/.test(s)) return null;
+  return BigInt(s);
+}
+
+function load() {
+  const a = parse($("a").value), b = parse($("b").value);
+  if (a === null || b === null) { $("err").textContent = "Enter two whole numbers (decimal, or hex starting 0x)."; return false; }
+  if (digs(a).length > MAX_HEX || digs(b).length > MAX_HEX) { $("err").textContent = `Each number is limited to ${MAX_HEX} hex digits here.`; return false; }
+  $("err").textContent = "";
+  S = build(a, b);
+  pos = 0; kpos = 0;
+  $("pos").max = S.steps.length;
+  kLoad();
+  return true;
+}
+
+function setPos(p) { pos = Math.max(0, Math.min(S.steps.length, p)); render(); }
+
+// ---- rendering ----
+function hx2(t) { return `<span class="faint">${t < 16 ? "0" : ""}</span>${H(t)}`; }
+
+function stateAt(R, s) {
+  const P = R.B.map(() => ({})), sum = {}, rowCarry = {}, addCarry = {};
+  const cur = s > 0 ? R.steps[s - 1] : null;
+  for (let q = 0; q < s; q++) {
+    const st = R.steps[q];
+    if (st.ph === "m") {
+      P[st.j][st.i + st.j] = st.w;
+      if (st.last && st.c) P[st.j][st.i + st.j + 1] = st.c;
+      if (!st.last && st.c && cur && cur.ph === "m" && cur.j === st.j) rowCarry[st.i + 1] = st.c;
+    } else {
+      sum[st.k] = st.w;
+      if (st.c) addCarry[st.k + 1] = st.c;
+    }
+  }
+  return { P, sum, rowCarry, addCarry, cur };
+}
+
+function renderBinary() {
+  const grouped = $("grouped").checked, done = pos === S.steps.length;
+  const cur = pos > 0 ? S.steps[pos - 1] : null;
+  const prod = S.a * S.b, PD = digs(prod);
+  const ncols = Math.max(S.A.length, S.B.length, PD.length);
+  const row = (label, x, D, hl, cls, show) => {
+    let h = `<tr class="${cls}"><th>${label}</th>`;
+    for (let col = ncols - 1; col >= 0; col--) {
+      if (col >= D.length) { h += `<td class="nib empty"></td>`; continue; }
+      const bits = D[col].toString(2).padStart(4, "0");
+      let bh = bits;
+      if (col === D.length - 1) { const sig = D.length === 1 && D[0] === 0 ? 1 : D[col].toString(2).length; bh = `<span class="pad">${bits.slice(0, 4 - sig)}</span>${bits.slice(4 - sig)}`; }
+      h += `<td class="nib${col === hl ? " hl" : ""}"><div>${bh}</div>${grouped ? `<div class="hx">${H(D[col])}</div>` : ""}</td>`;
+    }
+    return h.replace(`<tr class="${cls}">`, `<tr class="${cls}${show ? "" : " hidden"}">`) + `<td class="dec">${x.toString()}</td></tr>`;
+  };
+  const m = cur && cur.ph === "m";
+  $("bin").innerHTML = `<table class="bin${grouped ? " grouped" : ""}">` +
+    row("a", S.a, S.A, m ? cur.i : -1, "", true) +
+    row("b", S.b, S.B, m ? cur.j : -1, "", true) +
+    row("a·b", prod, PD, -1, "prod", done) + `</table>`;
+  const bits = x => x === 0n ? 1 : x.toString(2).length;
+  $("binProb").textContent = `${bits(S.a)} bits × ${bits(S.b)} bits`;
+}
+
+function gridHtml(R, p, still) {
+  const st = stateAt(R, p), cur = still ? null : st.cur, N = R.steps.length, done = p === N;
+  const nA = R.A.length, nB = R.B.length, W = nA + nB;
+  const H = R.base === 16 ? x => x.toString(16).toUpperCase() : x => String(x);
+  const multi = nB > 1;
+  const m = cur && cur.ph === "m", ad = cur && cur.ph === "a";
+  const rowsHtml = [];
+  const tr = (cls, op, f) => {
+    let h = `<tr class="${cls}"><td class="op">${op}</td>`;
+    for (let col = W - 1; col >= 0; col--) { const [txt, c] = f(col); h += `<td class="${c || ""}">${txt}</td>`; }
+    return h + "</tr>";
+  };
+  // carries for the current row of products
+  rowsHtml.push(tr("cr", "", col => {
+    if (!m || st.rowCarry[col] === undefined) return ["", ""];
+    return [H(st.rowCarry[col]), (!cur.last && cur.c && col === cur.i + 1) ? "new" : ""];
+  }));
+  rowsHtml.push(tr("", "", col => col < nA ? [H(R.A[col]), m && col === cur.i ? "hl" : ""] : ["", ""]));
+  rowsHtml.push(tr("rule", "×", col => col < nB ? [H(R.B[col]), m && col === cur.j ? "hl" : ""] : ["", ""]));
+  for (let j = 0; j < nB; j++) {
+    const cls = (multi ? (j === nB - 1 ? "rule" : "") : (done ? "ans" : ""));
+    rowsHtml.push(tr(cls, multi && j === nB - 1 ? "+" : "", col => {
+      const d = st.P[j][col];
+      let c = "";
+      if (m && cur.j === j && (col === cur.i + j || (cur.last && cur.c && col === cur.i + j + 1))) c = "new";
+      else if (ad && col === cur.k && d !== undefined) c = "col";
+      return [d === undefined ? "" : H(d), c];
+    }));
+  }
+  if (multi) {
+    rowsHtml.push(tr("cr", "", col => {
+      if (!(ad || done) || st.addCarry[col] === undefined) return ["", ""];
+      return [H(st.addCarry[col]), ad && cur.c && col === cur.k + 1 ? "new" : ""];
+    }));
+    rowsHtml.push(tr(done ? "ans" : "", "", col => {
+      const d = st.sum[col];
+      return [d === undefined ? "" : H(d), ad && col === cur.k ? "new" : ""];
+    }));
+  }
+  return rowsHtml.join("");
+}
+
+function renderGrid() { $("grid").innerHTML = gridHtml(S, pos); }
+
+function renderSay() {
+  const cur = pos > 0 ? S.steps[pos - 1] : null, dec = $("showDec").checked;
+  const hexA = S.A.slice().reverse().map(H).join(""), hexB = S.B.slice().reverse().map(H).join("");
+  let h, d = "";
+  if (!cur) { h = `<span class="m">${hexA} × ${hexB}</span>`; d = `${S.a} × ${S.b}`; }
+  else if (cur.ph === "m") {
+    h = `<span class="m">${H(S.A[cur.i])} × ${H(S.B[cur.j])} = ${hx2(cur.t)}`;
+    d = `${S.A[cur.i]} × ${S.B[cur.j]} = ${cur.t}`;
+    if (cur.cin) { h += ` &nbsp; ${hx2(cur.t)} + <span class="cy">${H(cur.cin)}</span> = ${hx2(cur.v)}`; d += ` + ${cur.cin} = ${cur.v}`; }
+    d += ` = ${cur.c}·16 + ${cur.w}`;
+    h += `</span> &nbsp;→&nbsp; `;
+    if (cur.last) h += `write <span class="wr m">${cur.c ? H(cur.c) : ""}${H(cur.w)}</span>`;
+    else h += `write <span class="wr m">${H(cur.w)}</span>, carry <span class="cy m">${H(cur.c)}</span>`;
+  } else {
+    const parts = cur.terms.map(t => H(t.d));
+    if (cur.cin) parts.push(`<span class="cy">${H(cur.cin)}</span>`);
+    const dp = cur.terms.map(t => t.d); if (cur.cin) dp.push(cur.cin);
+    if (parts.length === 1 && cur.v < 16) {
+      h = `bring down <span class="wr m">${H(cur.w)}</span>`;
+      d = "";
+    } else {
+      h = `<span class="m">${parts.join(" + ")} = ${H(cur.v)}</span> &nbsp;→&nbsp; write <span class="wr m">${H(cur.w)}</span>`;
+      const last = cur === S.steps[S.steps.length - 1];
+      if (!last || cur.c) h += `, carry <span class="cy m">${H(cur.c)}</span>`;
+      d = `${dp.join(" + ")} = ${cur.v} = ${cur.c}·16 + ${cur.w}`;
+    }
+  }
+  $("say").innerHTML = h + (dec ? `<span class="dec">${d}</span>` : "");
+  const N = S.steps.length, nM = S.A.length * S.B.length;
+  $("posText").textContent = `step ${pos} of ${N}`;
+  $("sbProb").textContent = `${nM} digit multiplication${nM === 1 ? "" : "s"}` + (N > nM ? `, ${N - nM} column additions` : "");
+  if (pos === N) {
+    const p = S.a * S.b;
+    $("done").innerHTML = `<span class="m">${hexA} × ${hexB} = ${H(p)}</span>` + (dec ? ` &nbsp; <span class="faint">${S.a} × ${S.b} = ${p}</span>` : "");
+  } else $("done").innerHTML = "";
+}
+
+function renderTable() {
+  const cur = pos > 0 ? S.steps[pos - 1] : null, m = cur && cur.ph === "m";
+  const ai = m ? S.A[cur.i] : -1, bj = m ? S.B[cur.j] : -1;
+  let h = `<tr><th class="corner">×</th>`;
+  for (let c = 0; c < 16; c++) h += `<th class="${c === bj ? "hl" : ""}">${H(c)}</th>`;
+  h += "</tr>";
+  for (let r = 0; r < 16; r++) {
+    h += `<tr><th class="${r === ai ? "hl" : ""}">${H(r)}</th>`;
+    for (let c = 0; c < 16; c++) {
+      const cls = r === ai && c === bj ? "on" : (r === ai || c === bj ? "cross" : "");
+      h += `<td class="${cls}">${hx2(r * c)}</td>`;
+    }
+    h += "</tr>";
+  }
+  $("tt").innerHTML = h;
+  $("tt").classList.toggle("idle", !!cur && !m);
+}
+
+function renderCounts() {
+  const bits = x => x === 0n ? 1 : x.toString(2).length;
+  const la = bits(S.a), lb = bits(S.b);
+  const ks = [1, 4, 8, 30, 64];
+  const name = { 1: "binary", 4: "hex", 8: "bytes", 30: "CPython", 64: "GMP" };
+  const cd = (l, k) => Math.ceil(l / k);
+  let h = `<table class="ct"><tr><th>bits per digit</th>${ks.map(k => `<th class="${k === 4 ? "cur" : ""}">${k}<br><span class="faint" style="font-weight:400">${name[k]}</span></th>`).join("")}</tr>`;
+  h += `<tr><td>digits of a</td>${ks.map(k => `<td class="${k === 4 ? "cur" : ""}">${cd(la, k)}</td>`).join("")}</tr>`;
+  h += `<tr><td>digits of b</td>${ks.map(k => `<td class="${k === 4 ? "cur" : ""}">${cd(lb, k)}</td>`).join("")}</tr>`;
+  h += `<tr class="tot"><td>digit multiplications</td>${ks.map(k => `<td class="${k === 4 ? "cur" : ""}">${cd(la, k) * cd(lb, k)}</td>`).join("")}</tr></table>`;
+  $("counts").innerHTML = h;
+}
+
+// ---- karatsuba: full recursion, schoolbook below a cutoff ----
+// Each call x × y with n = max(digits) > cut splits at m = ceil(n/2):
+//   x = x1·B^m + x0, y = y1·B^m + y0, three calls hi = x1·y1, lo = x0·y0,
+//   mid = (x1 + x0)(y1 + y0), then cross = mid − hi − lo and
+//   x·y = hi·B^2m + cross·B^m + lo.  Events: enter (split), base, combine.
+let K = null, kpos = 0, active = "sb";
+const kBase = () => $("kdec").checked ? 10 : 16;
+const kCut = () => +$("kcut").value;
+const nlen = (v, base) => v === 0n ? 1 : v.toString(base).length;
+
+function kTree(x, y, base, cut) {
+  const nodes = [], events = [], R = BigInt(base);
+  function go(x, y, depth, parent, role) {
+    const N = { id: nodes.length, x, y, depth, parent, role, nx: nlen(x, base), ny: nlen(y, base) };
+    N.n = Math.max(N.nx, N.ny);
+    nodes.push(N);
+    if (N.n <= cut) {
+      N.base = true; N.p = x * y; N.mults = N.nx * N.ny;
+      N.enter = N.done = events.length; events.push({ t: "base", id: N.id });
+      return N;
+    }
+    N.m = Math.ceil(N.n / 2); const Bm = R ** BigInt(N.m);
+    N.x1 = x / Bm; N.x0 = x % Bm; N.y1 = y / Bm; N.y0 = y % Bm;
+    N.sx = N.x1 + N.x0; N.sy = N.y1 + N.y0;
+    N.enter = events.length; events.push({ t: "enter", id: N.id });
+    const kids = [go(N.x1, N.y1, depth + 1, N.id, "hi"), go(N.x0, N.y0, depth + 1, N.id, "lo"), go(N.sx, N.sy, depth + 1, N.id, "mid")];
+    N.kids = kids.map(k => k.id);
+    N.cross = kids[2].p - kids[0].p - kids[1].p;
+    N.p = kids[0].p * Bm * Bm + N.cross * Bm + kids[1].p;
+    N.mults = kids[0].mults + kids[1].mults + kids[2].mults;
+    N.done = events.length; events.push({ t: "combine", id: N.id });
+    return N;
+  }
+  go(x, y, 0, -1, "");
+  return { nodes, events, base, cut };
+}
+// digit multiplications only, for the count tables
+function kCount(x, y, base, cut) {
+  const nx = nlen(x, base), ny = nlen(y, base), n = Math.max(nx, ny);
+  if (n <= cut) return nx * ny;
+  const Bm = BigInt(base) ** BigInt(Math.ceil(n / 2)), x1 = x / Bm, x0 = x % Bm, y1 = y / Bm, y0 = y % Bm;
+  return kCount(x1, y1, base, cut) + kCount(x0, y0, base, cut) + kCount(x1 + x0, y1 + y0, base, cut);
+}
+function kIdeal(n, cut) { return n <= cut ? n * n : 3 * kIdeal(Math.ceil(n / 2), cut); }
+
+function kLoad() {
+  K = kTree(S.a, S.b, kBase(), kCut());
+  $("kpos").max = K.events.length;
+  kpos = Math.min(kpos, K.events.length);
+}
+
+function renderKar() {
+  const base = K.base, hex = base === 16, dec = hex && $("showDec").checked, E = K.events.length;
+  const f = v => hex ? H(v) : v.toString();
+  const padm = (v, m) => f(v).padStart(m, "0");
+  const ev = kpos > 0 ? K.events[kpos - 1] : null;
+  const curId = ev ? ev.id : -1;
+  const onPath = new Set();
+  for (let id = curId; id >= 0; id = K.nodes[id].parent) onPath.add(id);
+  const isDone = N => N.done < kpos, started = N => N.enter < kpos;
+  const mm = c => `${c} digit multiplication${c === 1 ? "" : "s"}`;
+
+  // call tree: root, plus the three calls of every split node on the current path
+  let t = "";
+  for (const N of K.nodes) {
+    const show = N.parent < 0 || (onPath.has(N.parent) && started(K.nodes[N.parent]));
+    if (!show) continue;
+    const cls = ["nd", N.id === curId ? "cur" : "", onPath.has(N.id) ? "path" : "", started(N) ? "" : "pend"].join(" ");
+    const how = N.base ? "schoolbook" : "split";
+    t += `<div class="${cls}" data-id="${N.id}" style="padding-left:${6 + 18 * N.depth}px">` +
+      `<span class="tag ${N.role}">${N.role}</span>${f(N.x)} × ${f(N.y)}` +
+      (isDone(N) ? ` = <span class="eq">${f(N.p)}</span>` : "") +
+      `<span class="meta">${N.n} digit${N.n === 1 ? "" : "s"}, ${how}${isDone(N) ? `, ${N.mults} mult${N.mults === 1 ? "" : "s"}` : ""}</span></div>`;
+  }
+  $("ktree").innerHTML = t;
+  const curEl = $("ktree").querySelector(".cur");
+  if (curEl) { const box = $("ktree").parentElement, r = curEl.getBoundingClientRect(), b = box.getBoundingClientRect();
+    if (r.top < b.top + 24 || r.bottom > b.bottom - 4) box.scrollTop += r.top - b.top - box.clientHeight / 3; }
+
+  // detail: the frame of the split call being worked on
+  const root = K.nodes[0];
+  let frame = null, leaf = null;
+  if (ev) {
+    const N = K.nodes[ev.id];
+    if (ev.t === "base") { leaf = N; frame = N.parent >= 0 ? K.nodes[N.parent] : null; } else frame = N;
+  }
+  let d = "";
+  if (!ev) {
+    d = `<div class="kidle"><span class="m" style="font-family:var(--mono)">${f(root.x)} × ${f(root.y)}</span>: ${root.n} digit${root.n === 1 ? "" : "s"}. ` +
+      (root.base ? `At most ${K.cut}, so the whole product is a schoolbook base case.` : `More than ${K.cut}, so split in half.`) + `</div>`;
+  }
+  if (frame) {
+    const F = frame, m = F.m, kid = F.kids.map(i => K.nodes[i]);
+    const X1 = `<span class="hi">${f(F.x1)}</span>`, X0 = `<span class="lo">${padm(F.x0, m)}</span>`;
+    const Y1 = `<span class="hi">${f(F.y1)}</span>`, Y0 = `<span class="lo">${padm(F.y0, m)}</span>`;
+    const pw = e => `${base}<sup>${e}</sup>`;
+    const nowKid = kid.findIndex(k => onPath.has(k.id) && k.id !== F.id);
+    const comb = ev.t === "combine" && ev.id === F.id;
+    const res = k => isDone(k) ? f(k.p) : `<span class="q">?</span>`;
+    const knote = (k, i) => isDone(k) ? `${k.base ? "schoolbook" : "Karatsuba"}, ${mm(k.mults)}` :
+      (i === nowKid ? (k.base ? "schoolbook now" : "recursing now") : "");
+    const sub = (s, ...vs) => dec && (vs.length === 0 || vs.some(v => v >= 10n)) ? `<span class="sub">${s}</span>` : "";
+    let r = `<tr class="title"><td colspan="4">${f(F.x)} × ${f(F.y)} <span class="note">${F.n} digits, split at ${m}</span></td></tr>`;
+    r += `<tr><td></td><td colspan="3">${f(F.x)} = ${X1}<span class="bar">|</span>${X0} &nbsp; ${f(F.y)} = ${Y1}<span class="bar">|</span>${Y0}` +
+      `<span class="sub">${f(F.x)}·${f(F.y)} = hi·${pw(2 * m)} + (${X1}·${Y0} + ${X0}·${Y1})·${pw(m)} + lo</span>` +
+      sub(`${F.x} = ${F.x1}·16<sup>${m}</sup> + ${F.x0}, &nbsp;${F.y} = ${F.y1}·16<sup>${m}</sup> + ${F.y0}`) + `</td></tr>`;
+    const rows = [
+      [`${X1} × ${Y1}`, `${F.x1} × ${F.y1}`],
+      [`${X0} × ${Y0}`, `${F.x0} × ${F.y0}`],
+      [`(${X1} + ${X0}) × (${Y1} + ${Y0}) = ${f(F.sx)} × ${f(F.sy)}`, `(${F.x1} + ${F.x0}) × (${F.y1} + ${F.y0}) = ${F.sx} × ${F.sy}`],
+    ];
+    rows.forEach(([e, de], i) => {
+      const k = kid[i];
+      r += `<tr class="${i === nowKid && !comb ? "now" : ""}"><td><span class="tag ${k.role}">${k.role}</span></td><td>${e}${sub(de + (isDone(k) ? ` = ${k.p}` : ""), k.x, k.y, ...(i === 2 ? [F.x1, F.x0, F.y1, F.y0] : []), ...(isDone(k) ? [k.p] : []))}</td>` +
+        `<td class="res">= ${res(k)}</td><td class="note">${knote(k, i)}</td></tr>`;
+    });
+    if (isDone(F)) {
+      r += `<tr class="${comb ? "now" : ""}"><td><span class="tag">cross</span></td><td>mid − hi − lo = ${f(kid[2].p)} − ${f(kid[0].p)} − ${f(kid[1].p)}` +
+        `<span class="sub">= ${X1}·${Y0} + ${X0}·${Y1} = ${f(F.x1 * F.y0)} + ${f(F.x0 * F.y1)}, not computed this way</span>${sub(`${kid[2].p} − ${kid[0].p} − ${kid[1].p} = ${F.cross}`)}</td>` +
+        `<td class="res">= ${f(F.cross)}</td><td class="note">subtract, no multiplication</td></tr>`;
+      const add = [[kid[0].p, 2 * m, "hi"], [F.cross, m, "cross"], [kid[1].p, 0, "lo"]];
+      const tot = f(F.p), w = Math.max(tot.length, ...add.map(([v, s]) => f(v).length + s));
+      let pre = add.map(([v, s], i) => (i === 2 ? "+ " : "  ") + " ".repeat(w - f(v).length - s) + f(v) + `<span class="z">${"0".repeat(s)}</span>`).join("\n");
+      pre += "\n  " + "─".repeat(w) + "\n  " + " ".repeat(w - tot.length) + `<span style="color:var(--accent);font-weight:700">${tot}</span>`;
+      r += `<tr class="${comb ? "now" : ""}"><td><span class="tag">sum</span></td><td colspan="2"><pre>${pre}</pre></td>` +
+        `<td class="note">shift and add:<br>hi·${pw(2 * m)} + cross·${pw(m)} + lo` +
+        (F.parent < 0 ? `<br><b>= a·b${F.p === S.a * S.b ? "" : " (MISMATCH)"}</b>, ${mm(F.mults)}` : `<br>returns to its caller`) + `</td></tr>`;
+    }
+    d += `<table class="kf">${r}</table>`;
+  }
+  if (leaf) {
+    const R = build(leaf.x, leaf.y, base);
+    const one = leaf.nx === 1 && leaf.ny === 1;
+    d += `<div class="kbase"><div class="say"><span class="tag ${leaf.role}">${leaf.role}</span> ` +
+      `<span style="font-family:var(--mono)">${f(leaf.x)} × ${f(leaf.y)} = <b style="color:var(--accent)">${f(leaf.p)}</b></span> ` +
+      `<span class="faint" style="font-size:.85em">base case (≤ ${K.cut} digit${K.cut === 1 ? "" : "s"}): ${one ? (hex ? "one times-table lookup" : "one digit multiplication") : "schoolbook, " + mm(leaf.mults)}</span>` +
+      (dec ? `<span class="sub">${leaf.x} × ${leaf.y} = ${leaf.p}</span>` : "") + `</div>` +
+      (one ? "" : `<div class="scroll"><table class="sb">${gridHtml(R, R.steps.length, true)}</table></div>`) + `</div>`;
+  }
+  $("kdet").innerHTML = d;
+  $("kdetTitle").textContent = !ev ? "Start" : ev.t === "enter" ? "Split" : ev.t === "base" ? "Base case" : "Combine";
+
+  // header and counts
+  const sbm = digs(S.a, base).length * digs(S.b, base).length;
+  const leavesDone = K.nodes.filter(N => N.base && isDone(N)).reduce((s, N) => s + N.mults, 0);
+  $("kProb").textContent = `${mm(root.mults)} (schoolbook: ${sbm})`;
+  $("kPosText").textContent = `step ${kpos} of ${E} · ${leavesDone} of ${root.mults} digit multiplications done`;
+  $("kpos").value = kpos;
+  $("kcutText").textContent = K.cut; $("kcutS").textContent = K.cut === 1 ? "" : "s";
+  const cuts = [1, 2, 3, 4, 5, 6, 7, 8];
+  let c = `<div><h3>These numbers, by base case size</h3><table class="ct"><tr><th>schoolbook at ≤</th>${cuts.map(k => `<th class="${k === K.cut ? "cur" : ""}">${k}</th>`).join("")}</tr>` +
+    `<tr><td>digit multiplications</td>${cuts.map(k => `<td class="${k === K.cut ? "cur" : ""}">${kCount(S.a, S.b, base, k)}</td>`).join("")}</tr>` +
+    `<tr><td>plain schoolbook</td><td colspan="${cuts.length}" style="text-align:center">${sbm}</td></tr></table></div>`;
+  const ns = [4, 8, 16, 32, 64, 128, 256, 1024];
+  c += `<div><h3>n-digit numbers, schoolbook at ≤ ${K.cut} (halves rounded up, sum carries ignored)</h3><table class="ct"><tr><th>n</th>${ns.map(n => `<th>${n}</th>`).join("")}</tr>` +
+    `<tr><td>schoolbook n<sup>2</sup></td>${ns.map(n => `<td>${n * n}</td>`).join("")}</tr>` +
+    `<tr><td>Karatsuba</td>${ns.map(n => `<td>${kIdeal(n, K.cut)}</td>`).join("")}</tr></table></div>`;
+  $("kcounts").innerHTML = c;
+}
+function setK(p) { kpos = Math.max(0, Math.min(K.events.length, p)); render(); }
+
+function render() {
+  if (!S) return;
+  document.documentElement.style.setProperty("--fs", $("fs").value + "px");
+  $("pos").value = pos;
+  renderBinary(); renderGrid(); renderSay(); renderTable(); renderCounts(); renderKar();
+  $("ttPanel").style.display = $("showTable").checked ? "" : "none";
+  $("countPanel").style.display = $("showCounts").checked ? "" : "none";
+  $("karPanel").style.display = $("showKar").checked ? "" : "none";
+}
+
+// ---- wiring ----
+PRESETS.forEach(([a, b]) => {
+  const btn = document.createElement("button");
+  btn.className = "pre"; btn.type = "button";
+  btn.textContent = `${H(a)} × ${H(b)}`;
+  btn.title = `${a} × ${b}`;
+  btn.onclick = () => { $("a").value = a; $("b").value = b; if (load()) render(); };
+  $("presets").appendChild(btn);
+});
+["a", "b"].forEach(id => $(id).addEventListener("input", () => { if (load()) render(); }));
+["fs", "grouped", "showTable", "showDec", "showCounts", "showKar"].forEach(id => $(id).addEventListener("input", render));
+["kcut", "kdec"].forEach(id => $(id).addEventListener("input", () => { kpos = 0; kLoad(); render(); }));
+$("kFirst").onclick = () => setK(0);
+$("kPrev").onclick = () => setK(kpos - 1);
+$("kNext").onclick = () => setK(kpos + 1);
+$("kLast").onclick = () => setK(K.events.length);
+$("kpos").addEventListener("input", () => setK(+$("kpos").value));
+$("ktree").addEventListener("click", e => { const el = e.target.closest(".nd"); if (el) setK(K.nodes[+el.dataset.id].enter + 1); });
+// arrow keys drive whichever stepper was last touched
+const sbPanel = $("grid").closest(".win");
+function setActive(w) { active = w; sbPanel.classList.toggle("active", w === "sb"); $("karPanel").classList.toggle("active", w === "k"); }
+sbPanel.addEventListener("pointerdown", () => setActive("sb"));
+$("karPanel").addEventListener("pointerdown", () => setActive("k"));
+$("pos").addEventListener("input", () => setPos(+$("pos").value));
+$("first").onclick = () => setPos(0);
+$("prev").onclick = () => setPos(pos - 1);
+$("next").onclick = () => setPos(pos + 1);
+$("last").onclick = () => setPos(S.steps.length);
+document.addEventListener("keydown", e => {
+  if (e.target.matches && e.target.matches("input[type=text]")) return;
+  const k = active === "k", go = k ? setK : setPos, cur = k ? kpos : pos, end = k ? K.events.length : S.steps.length;
+  if (e.key === "ArrowRight" || e.key === " ") { go(cur + 1); e.preventDefault(); }
+  else if (e.key === "ArrowLeft") { go(cur - 1); e.preventDefault(); }
+  else if (e.key === "Home") go(0);
+  else if (e.key === "End") go(end);
+});
+
+// ---- self-test: open with ?test ----
+if (location.search.includes("test")) {
+  let bad = 0, n = 0;
+  const rnd = k => { let x = 0n; for (let i = 0; i < k; i++) x = x * 16n + BigInt(Math.floor(Math.random() * 16)); return x; };
+  const cases = [[0n, 0n], [0n, 5n], [5n, 0n], [1n, 1n], [15n, 15n], [255n, 255n], [16n, 16n], [183n, 229n]];
+  for (let t = 0; t < 3000; t++) cases.push([rnd(1 + t % 12), rnd(1 + (t * 7) % 23)]);
+  // many rows of F's: column sums exceed 255, carries exceed one hex digit
+  cases.push([(1n << 160n) - 1n, (1n << 160n) - 1n]);
+  for (const [a, b] of cases) {
+    n++; const R = build(a, b);
+    if (R.val !== a * b) { bad++; if (bad < 5) console.log("FAIL", a, b, R.val); }
+    for (let p = 0; p <= R.steps.length; p += Math.max(1, Math.floor(R.steps.length / 7))) { S = R; pos = p; stateAt(R, p); }
+    if (n % 10 === 0) for (const base of [10, 16]) for (const cut of [1, 2, 3, 5]) {
+      n++; const T = kTree(a, b, base, cut);
+      const ok = T.nodes.every(N => N.p === N.x * N.y) && T.nodes[0].mults === kCount(a, b, base, cut) &&
+        T.events.length === T.nodes.filter(N => N.base).length + 2 * T.nodes.filter(N => !N.base).length;
+      const B2 = build(a, b, base); n++; if (B2.val !== a * b) bad++;
+      if (!ok) { bad++; if (bad < 5) console.log("KFAIL", base, cut, a, b); }
+    }
+  }
+  // Day 13 board: 1234 × 5678 in decimal, schoolbook at ≤ 3 digits
+  const T = kTree(1234n, 5678n, 10, 3), r = T.nodes[0], kid = r.kids.map(i => T.nodes[i]);
+  n++; if (!(kid[0].p === 672n && kid[1].p === 2652n && kid[2].x === 46n && kid[2].y === 134n && kid[2].p === 6164n && r.cross === 2840n && r.p === 7006652n && T.nodes.length === 4)) bad++;
+  // render every step of a mid-sized case without throwing
+  $("a").value = "123456789"; $("b").value = "987654321"; load();
+  for (let p = 0; p <= K.events.length; p++) { kpos = p; renderKar(); }
+  n++;
+  document.title = `SELFTEST ${n - bad}/${n} ok`;
+}
+
+// optional start state from the URL, e.g. #a=183&b=229&step=5
+const hp = new URLSearchParams(location.hash.slice(1));
+if (hp.get("a")) $("a").value = hp.get("a");
+if (hp.get("b")) $("b").value = hp.get("b");
+if (hp.get("kdec") === "1") $("kdec").checked = true;
+if (hp.get("kcut")) $("kcut").value = hp.get("kcut");
+if (load()) { pos = Math.min(S.steps.length, +(hp.get("step") || 0)); kpos = Math.min(K.events.length, +(hp.get("kstep") || 0)); }
+if (hp.get("kstep")) setActive("k");
+render();
+if (location.search.includes("width")) document.title = `WIDTH ${document.documentElement.scrollWidth} of ${innerWidth}`;
+</script>
+</body>
+</html>

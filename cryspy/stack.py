@@ -1,3 +1,4 @@
+"""Blocks and the crypto stack: encode, cut into blocks, encrypt each block, and back."""
 import base64
 import secrets
 
@@ -164,60 +165,99 @@ def from_text(text: str, text_format: str) -> bytes:
 
 
 class CryptoStack:
-    """Encode, block, cipher OR decipher, deblock, decode.
+    """Encode, block, embed, encrypt; or the same steps backwards.
+
+        message --encoder--> bytes --Blocker--> block numbers < 2**block_size
+                --message_space.embed--> messages --cipher.encrypt--> ciphertexts
+                --ciphertext_space.to_bytes--> bytes --> hex or base64 text
+
+    The stack knows nothing about any particular cipher. Everything it needs
+    comes from the cipher's two spaces (see spaces.py): how many bits a
+    message can carry, how a block number becomes a message, and how a
+    ciphertext is written as bytes. So the same stack runs the addition
+    cipher, RSA, ElGamal in any group, or a cipher on bytes.
+
+    Make one as CryptoStack(encoder, cipher), or, as before v0.8.0,
+    CryptoStack(encoder, block_size, cipher).
 
     Args:
-        encoder: turns a message into bytes and back.
-        block_size: the number of bits in a block.
-        cipher: encrypts one block at a time; it must have at least
-            2**block_size messages.
+        encoder: turns a message into bytes and back (TextEncoder,
+            TextCompressionEncoder, ...).
+        block_size: the number of bits in a block. None means as many as
+            the cipher's message space can carry.
+        cipher: encrypts one block at a time.
         text_format: "hex" or "base64", the text that send returns.
         random_bits: the number of random bits at the top of each block
             (see Blocker).
     """
 
-    def __init__(self, encoder: Encoder, block_size: int, cipher: Cipher,
+    def __init__(self, encoder: Encoder, block_size=None, cipher: Cipher | None = None,
                  text_format: str = "hex", random_bits: int = 0) -> None:
+        # CryptoStack(encoder, cipher): the cipher came second
+        if isinstance(block_size, Cipher):
+            if cipher is not None:
+                raise TypeError("give the cipher once")
+            block_size, cipher = None, block_size
+        if cipher is None:
+            raise TypeError("CryptoStack needs a cipher")
         self.encoder = encoder
-        self.blocker = Blocker(block_size, random_bits)
-        # len() fails on a range this big, but `in` is instant
-        if 2 ** block_size - 1 not in cipher.messages:
-            raise ValueError("cipher has fewer than 2^block_size messages")
         self.cipher = cipher
+        self.message_space = cipher.message_space
+        self.ciphertext_space = cipher.ciphertext_space
+        if block_size is None:
+            block_size = self.message_space.bits
+        # every block number below 2**block_size must fit in one message
+        if block_size > self.message_space.bits:
+            raise ValueError(f"cipher has fewer than 2^{block_size} messages: "
+                             f"{self.message_space!r} carries {self.message_space.bits} bits")
+        self.block_size = block_size
+        self.blocker = Blocker(block_size, random_bits)
         self.text_format = text_format
-        # every ciphertext int is less than mod, so it fits in this many bytes
-        self.bytes_per_block = ((cipher.mod - 1).bit_length() + 7) // 8
+        # every ciphertext is sent as exactly this many bytes, so receive
+        # can cut the text back into ciphertexts
+        self.bytes_per_block = self.ciphertext_space.nbytes
 
-    def encrypt(self, message: str, key) -> list[int]:
-        """Encodes and blocks message, then encrypts every block.
+    def encrypt(self, message, key) -> list:
+        """Encodes and blocks message, then embeds and encrypts every block.
 
         Returns:
-            The padding count (not encrypted), then the encrypted blocks.
+            The padding count (not encrypted), then the ciphertexts.
         """
         padding_len, *blocks = self.blocker.block(self.encoder.encode(message))
+        if not self.message_space.embeds_as_itself:
+            embed = self.message_space.embed
+            blocks = [embed(num) for num in blocks]
         # the padding count goes out unencrypted: it is one of only
         # block_size values, so encrypting it gives away a plaintext block
-        return [padding_len] + [self.cipher.encrypt(num, key) for num in blocks]
+        return [padding_len] + [self.cipher.encrypt(m, key) for m in blocks]
 
-    def decrypt(self, ints: list[int], key) -> str:
-        """Decrypts every block, then deblocks and decodes. Inverse of encrypt."""
-        padding_len, *blocks = ints
-        decrypted = [self.cipher.decrypt(num, key) for num in blocks]
+    def decrypt(self, ciphertexts: list, key):
+        """Decrypts and unembeds every ciphertext, then deblocks and decodes.
+        Undoes encrypt."""
+        padding_len, *blocks = ciphertexts
+        decrypted = [self.cipher.decrypt(c, key) for c in blocks]
+        if not self.message_space.embeds_as_itself:
+            unembed = self.message_space.unembed
+            decrypted = [unembed(m) for m in decrypted]
         return self.encoder.decode(self.blocker.deblock([padding_len] + decrypted))
 
-    def send(self, message: str, key) -> str:
-        """Encrypts message and writes the blocks as text (hex or base64).
+    def send(self, message, key) -> str:
+        """Encrypts message and writes it as text (hex or base64).
 
-        Every block takes the same number of bytes, so receive can cut the
-        text back into blocks.
+        The padding count and every ciphertext take the same number of
+        bytes, bytes_per_block, so receive can cut the text back apart.
         """
-        ints = self.encrypt(message, key)
-        data = b"".join(num.to_bytes(self.bytes_per_block, "big") for num in ints)
+        padding_len, *ciphertexts = self.encrypt(message, key)
+        to_bytes = self.ciphertext_space.to_bytes
+        data = padding_len.to_bytes(self.bytes_per_block, "big")
+        data += b"".join(to_bytes(c) for c in ciphertexts)
         return to_text(data, self.text_format)
 
-    def receive(self, text: str, key) -> str:
-        """Reads text made by send and decrypts it. Inverse of send."""
+    def receive(self, text: str, key):
+        """Reads text made by send and decrypts it. Undoes send."""
         data = from_text(text, self.text_format)
         n = self.bytes_per_block
-        ints = [int.from_bytes(data[k:k + n], "big") for k in range(0, len(data), n)]
-        return self.decrypt(ints, key)
+        padding_len = int.from_bytes(data[:n], "big")
+        from_bytes = self.ciphertext_space.from_bytes
+        ciphertexts = [from_bytes(data[k:k + n]) for k in range(n, len(data), n)]
+        return self.decrypt([padding_len] + ciphertexts, key)

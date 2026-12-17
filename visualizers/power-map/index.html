@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Power Map</title>
+<script>try{if(localStorage.getItem('handout-motif')==='hd')document.documentElement.dataset.motif='hd';}catch(e){}</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/dreampulse/computer-modern-web-font@master/font/Serif/cmun-serif.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/dreampulse/computer-modern-web-font@master/font/Typewriter/cmun-typewriter.css">
+<style>
+:root {
+  --bg: #FFFFFF; --panel: #F3F3F8; --box: #EDEDF5; --box-line: #C7C6DC; --box-rule: #B9B8D3;
+  --line: #DCDBEA; --ink: #1C1B2E; --dim: #55546E; --faint: #8E8DA6; --accent: #3B397B;
+  --tint: #E3E3F0; --err: #A3322A; --errbg: #FBE3E0; --hi: #F2C14E;
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100;
+  --s5: #e87ba4; --s6: #008300; --s7: #6250d6; --s8: #e34948;
+  --serif: "Computer Modern Serif", "Latin Modern Roman", Georgia, serif;
+  --mono: "Computer Modern Typewriter", "Latin Modern Mono", ui-monospace, Menlo, monospace;
+  --ts: 1.15;
+}
+:root[data-motif="hd"] {
+  --bg: #17171F; --panel: #121219; --box: #212030; --box-line: #3A3956; --box-rule: #44436A;
+  --line: #33324A; --ink: #E9E8F3; --dim: #A7A6C0; --faint: #75748F; --accent: #A6A3EE;
+  --tint: #2C2B45; --err: #FF8F80; --errbg: #4A2320; --hi: #8A6A12;
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
+  --s5: #d55181; --s6: #008300; --s7: #9085e9; --s8: #e66767;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--panel); color: var(--ink); font: calc(17px * var(--ts))/1.45 var(--serif); }
+
+/* one toolbar across the window */
+#bar { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center;
+  padding: 8px 14px; background: var(--box); border-bottom: 1px solid var(--box-rule); }
+#bar .title { font-size: 1.3em; font-weight: 700; white-space: nowrap; }
+.grp { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+.sep { width: 1px; align-self: stretch; background: var(--box-rule); }
+button { font: .9em var(--serif); padding: 3px 10px; border-radius: 5px; cursor: pointer;
+  border: 1px solid var(--box-line); background: var(--bg); color: var(--ink); white-space: nowrap; }
+button:hover { background: var(--tint); color: var(--accent); }
+button.on { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+button:disabled { opacity: .4; cursor: default; }
+input[type=text] { font: 1.05em var(--mono); width: 4.5ch; padding: 2px 6px; border: 1px solid var(--box-line);
+  border-radius: 4px; background: var(--bg); color: var(--ink); text-align: center; }
+input[type=text]:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+input[type=range] { accent-color: var(--accent); width: 150px; }
+.var { font-style: italic; font-size: 1.1em; }
+.small { font-size: .85em; color: var(--dim); white-space: nowrap; }
+#sum { flex-basis: 100%; font-size: 1em; }
+#sum .bad { color: var(--err); }
+#err { color: var(--err); }
+.right { margin-left: auto; }
+
+main { padding: 14px 14px 40px; }
+.win { background: var(--bg); border: 1px solid var(--box-line); border-left: 4px solid var(--box-rule); border-radius: 6px;
+  margin: 0 auto 14px; min-width: 0; max-width: 860px; }
+.win > h2 { margin: 0; padding: 5px 12px; background: var(--box); border-bottom: 1px solid var(--box-rule);
+  font-size: 1.05em; font-weight: 700; border-radius: 0 6px 0 0; }
+.win > .body { padding: 10px 12px; }
+.sub { font-weight: 400; color: var(--dim); }
+.dots circle { fill: var(--accent); transition: cy .6s ease-in-out; }
+.dots.still circle { transition: none; }
+.dots circle.hit { fill: var(--s2); }
+.dots circle.pick { stroke: var(--ink); stroke-width: 1.5px; }
+.chain { font: .85em var(--mono); color: var(--dim); font-weight: 400; margin-top: 2px; overflow-wrap: anywhere; }
+.chain b { color: var(--accent); }
+.chain .ex { cursor: pointer; padding: 0 3px; border-radius: 3px; }
+.chain .ex:hover { background: var(--tint); color: var(--accent); }
+.chain .ex.cur { background: var(--accent); color: var(--bg); }
+.chain .lab { color: var(--faint); }
+.quiet:not(.on) { color: var(--faint); border-style: dashed; }
+.pair { display: inline-flex; margin-left: 6px; }
+.pair button { font: 1em var(--mono); padding: 3px 9px; }
+.pair button:first-child { border-radius: 5px 0 0 5px; border-right: none; }
+.pair button:last-child { border-radius: 0 5px 5px 0; }
+#aMulB { border-radius: 5px 0 0 5px; border-right: none; }
+.fig svg { touch-action: none; cursor: grab; } 
+.fig svg { display: block; width: 100%; height: auto; max-height: 82vh; user-select: none; margin: 0 auto; }
+svg text { font-family: var(--mono); }
+/* log paper window: mod n beside the reals, its own controls */
+.win.wide { max-width: 1500px; }
+.ctl { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 6px 12px; background: var(--panel); border-bottom: 1px solid var(--line); }
+#phase { min-width: 18ch; }
+#panes { display: grid; grid-template-columns: 1fr 1fr; }
+@media (max-width: 900px) { #panes { grid-template-columns: 1fr; } }
+.pane { position: relative; height: min(640px, 78vh); min-width: 0; border-left: 1px solid var(--line); overflow: hidden; }
+.pane:first-child { border-left: none; }
+.pane h3 { position: absolute; left: 12px; top: 8px; margin: 0; font-size: 1em; z-index: 2; background: var(--bg); opacity: .92; padding: 2px 8px; border-radius: 4px; }
+.pane canvas { display: block; }
+.key { position: absolute; left: 12px; bottom: 8px; font-size: .85em; background: var(--bg); opacity: .92; padding: 3px 8px; border-radius: 4px; }
+.key .v { color: var(--s1); font-weight: 700; } .key .e { color: var(--s2); font-weight: 700; }
+#none { text-align: center; color: var(--dim); padding: 30px 0; }
+</style>
+</head>
+<body>
+<div id="bar">
+  <span class="title">x &rarr; x<sup>a</sup> mod n</span>
+  <div class="grp">
+    <span class="var">n</span>
+    <button id="nPrev" type="button" title="n &minus; 1">&#9664;</button>
+    <input type="text" id="nIn" value="61" inputmode="numeric" autocomplete="off">
+    <button id="nNext" type="button" title="n + 1">&#9654;</button>
+  </div>
+  <div class="sep"></div>
+  <div class="grp">
+    <span class="var">a</span>
+    <button id="aPrev" type="button" title="a &minus; 1">&#9664;</button>
+    <input type="text" id="aIn" value="6" inputmode="numeric" autocomplete="off">
+    <button id="aNext" type="button" title="a + 1 (multiply every value by x)">&#9654;</button>
+    <span class="pair"><button id="aHalf" type="button" title="a / 2 (needs a even): a square root of every value">&divide;2</button><button id="aSq" type="button" title="2a: square every value">&times;2</button></span>
+    <span class="pair"><button id="aMulB" type="button" title="ab: apply x^b to every value">&times;b</button><input type="text" id="bMul" value="3" inputmode="numeric" autocomplete="off" title="b" style="width:4ch;border-radius:0 5px 5px 0"></span>
+  </div>
+  <div class="grp right"><button id="pathsOn" type="button" class="quiet" title="show the repeated-squaring path to n - 1 (clickable)">squaring path</button><button id="rowsOn" type="button" title="shade the rows y = 1 and y = n - 1">&plusmn;1 rows</button><button id="barsOn" type="button" class="on" title="how many x land on each value">counts</button></div>
+</div>
+<main>
+  <section class="win"><h2 id="plotTitle"></h2><div class="body fig" id="plot"></div></section>
+  <section class="win wide" id="logWin"><h2 id="logTitle">Log paper</h2>
+    <div class="ctl" id="logCtl">
+      <div class="grp"><span class="var">g</span>
+        <button id="gPrev" type="button" title="previous generator">&#9664;</button>
+        <input type="text" id="gIn" value="2" inputmode="numeric" autocomplete="off">
+        <button id="gNext" type="button" title="next generator">&#9654;</button></div>
+      <div class="sep"></div>
+      <div class="grp"><button id="fPow" type="button" class="on">x<sup>a</sup></button><button id="fId" type="button">x</button></div>
+      <div class="sep"></div>
+      <div class="grp"><button id="swX" type="button">switch x-axis</button><button id="swY" type="button">switch y-axis</button>
+        <button id="oneStep" type="button" title="each click runs one of the four steps">one step per click</button></div>
+      <span class="small" id="phase"></span>
+    </div>
+    <div id="none" hidden></div>
+    <div id="panes">
+      <div class="pane" id="paneP"><h3 id="tP"></h3><div class="key" id="kP"></div></div>
+      <div class="pane" id="paneR"><h3 id="tR"></h3><div class="key" id="kR"></div></div>
+    </div>
+  </section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function () {
+const $ = id => document.getElementById(id);
+const NMAX = 4000, AMAX = 1000000;
+const st = { n: 61, a: 6, view: null, bars: true, rows: false, paths: false, target: null, sel: null };   // sel: {x} follows a point, {v} a value
+const fx = v => Math.round(v * 100) / 100;
+function pw(x, a, n) { let v = 1 % n, b = x % n; for (let e = a; e > 0; e = Math.floor(e / 2), b = b * b % n) if (e % 2) v = v * b % n; return v; }
+const W = 580, H = 460, ml = 46, mr = 96, mt = 14, mb = 40, iw = W - ml - mr, ih = H - mt - mb;
+const NS = 'http://www.w3.org/2000/svg';
+let R = null;   // svg parts for the current n
+const mk = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+function fullView(n) { const m = n - 1 || 1, p = Math.max(0.6, m * 0.035); return { x0: -p, x1: m + p, y0: -p, y1: m + p }; }
+const X = v => ml + (v - st.view.x0) / (st.view.x1 - st.view.x0) * iw;
+const Y = v => mt + ih - (v - st.view.y0) / (st.view.y1 - st.view.y0) * ih;
+function niceStep(range) { const raw = range / 6, p = 10 ** Math.floor(Math.log10(Math.max(raw, 1e-9))); for (const k of [1, 2, 5, 10]) if (k * p >= raw) return Math.max(1, k * p); return 10 * p; }
+function zoomLevel() { const m = st.n - 1 || 1, v = st.view; return Math.sqrt(m * m / ((v.x1 - v.x0) * (v.y1 - v.y0))); }
+function radius() { const n = st.n, base = n <= 61 ? 4.5 : n <= 1000 ? 2.6 : 1.6; return Math.min(7, base * Math.sqrt(zoomLevel())); }
+
+function build() {   // new n: fresh svg, one circle per x
+  const n = st.n;
+  st.view = fullView(n);
+  const svg = mk('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img' });
+  const defs = mk('defs', {}, svg), cp = mk('clipPath', { id: 'pmclip' }, defs);
+  mk('rect', { x: ml, y: mt, width: iw, height: ih }, cp);
+  const grid = mk('g', {}, svg), band = mk('g', { 'clip-path': 'url(#pmclip)' }, svg), selg = mk('g', {}, svg), bars = mk('g', {}, svg), dots = mk('g', { 'clip-path': 'url(#pmclip)', class: 'dots' }, svg);
+  mk('rect', { x: ml, y: mt, width: iw, height: ih, fill: 'none', style: 'stroke:var(--box-rule)' }, svg);
+  const xl = mk('text', { x: ml + iw / 2, y: H - 6, 'text-anchor': 'middle', 'font-size': 14, style: 'fill:var(--ink);font-family:var(--serif)' }, svg); xl.textContent = 'x';
+  const yl = mk('text', { transform: `translate(13 ${mt + ih / 2}) rotate(-90)`, 'text-anchor': 'middle', 'font-size': 14, style: 'fill:var(--ink);font-family:var(--serif)' }, svg);
+  const circles = [];
+  for (let x = 0; x < n; x++) { const c = mk('circle', { r: 2 }, dots); mk('title', {}, c); circles.push(c); }
+  $('plot').innerHTML = ''; $('plot').appendChild(svg);
+  R = { svg, grid, band, selg, bars, dots, yl, circles, vals: null };
+  wireZoom(svg);
+}
+function drawGrid() {
+  const v = st.view, sx = niceStep(v.x1 - v.x0), sy = niceStep(v.y1 - v.y0);
+  let s = '';
+  for (let x = Math.ceil(v.x0 / sx) * sx; x <= v.x1 + 1e-9; x += sx) {
+    s += `<line x1="${fx(X(x))}" y1="${mt}" x2="${fx(X(x))}" y2="${mt + ih}" style="stroke:var(--line)"/>`;
+    s += `<text x="${fx(X(x))}" y="${mt + ih + 15}" text-anchor="middle" font-size="12" style="fill:var(--dim)">${x}</text>`;
+  }
+  for (let y = Math.ceil(v.y0 / sy) * sy; y <= v.y1 + 1e-9; y += sy) {
+    s += `<line x1="${ml}" y1="${fx(Y(y))}" x2="${ml + iw}" y2="${fx(Y(y))}" style="stroke:var(--line)"/>`;
+    s += `<text x="${ml - 6}" y="${fx(Y(y))}" text-anchor="end" dominant-baseline="central" font-size="12" style="fill:var(--dim)">${y}</text>`;
+  }
+  R.grid.innerHTML = s;
+}
+function drawRows() {
+  if (!st.rows) { R.band.innerHTML = ''; return; }
+  const h = Math.max(6, radius() * 3); let s = '';
+  for (const v of [1, st.n - 1]) s += `<rect x="${ml}" y="${fx(Y(v) - h / 2)}" width="${iw}" height="${fx(h)}" style="fill:var(--hi);opacity:.3"/>`;
+  R.band.innerHTML = s;
+}
+function selValues() {   // the set of values the selection sits on: one point, one value row, or a tracked set of x's
+  const t = st.sel; if (!t || !R || !R.vals) return new Set();
+  if (t.x !== undefined) return new Set([R.vals[t.x]]);
+  if (t.xs) return new Set(t.xs.map(x => R.vals[x]));
+  return new Set([t.v]);
+}
+function drawSel(prog = 1) {
+  const vs = selValues(), xsSet = st.sel && st.sel.xs ? new Set(st.sel.xs) : null;
+  R.circles.forEach((c, x) => c.classList.toggle('hit', xsSet ? xsSet.has(x) : vs.has(R.vals[x])));
+  R.circles.forEach((c, x) => c.classList.toggle('pick', !!st.sel && st.sel.x === x));
+  if (!vs.size) { R.selg.innerHTML = ''; return; }
+  const tag = (cx, cy, txt, attrs = '') => { const w = 10 + 7.2 * String(txt).length;
+    return `<g ${attrs}><rect x="${fx(cx - w / 2)}" y="${fx(cy - 9)}" width="${fx(w)}" height="18" rx="4" style="fill:var(--s2)"/>` +
+      `<text x="${fx(cx)}" y="${fx(cy)}" text-anchor="middle" dominant-baseline="central" font-size="12" style="fill:#fff;pointer-events:none">${txt}</text></g>`; };
+  let h = '';
+  // during an animation draw one line per (old row -> new row) pair, so rows split (/2) and merge (x2) smoothly
+  const t = st.sel, group = t.x !== undefined ? [t.x] : t.xs ? t.xs : null;
+  const e = prog < .5 ? 2 * prog * prog : 1 - 2 * (1 - prog) * (1 - prog);
+  const pairs = new Map();
+  if (group && R.prev && prog < 1) group.forEach(x => pairs.set(R.prev[x] + ':' + R.vals[x], [R.prev[x], R.vals[x]]));
+  else [...vs].forEach(v => pairs.set(v + ':' + v, [v, v]));
+  [...pairs.values()].slice(0, 48).forEach(([v0, v]) => {
+    const y = Y(v0) + (Y(v) - Y(v0)) * e;
+    if (y < mt - 1 || y > mt + ih + 1) return;
+    const w = 10 + 7.2 * String(v).length;
+    h += `<line x1="${ml}" y1="${fx(y)}" x2="${ml + iw}" y2="${fx(y)}" style="stroke:var(--s2);stroke-width:1.5;stroke-dasharray:6 4"/>` + tag(ml - 3 - w / 2, y, v);
+  });
+  if (st.sel.x !== undefined) {
+    const x = X(st.sel.x);
+    if (x >= ml - 1 && x <= ml + iw + 1) h += tag(x, mt + ih + 13, st.sel.x, 'data-xtag="1" style="cursor:ew-resize"');
+  }
+  R.selg.innerHTML = h;
+}
+function drawBars() {   // how many x land on each value: bars in the right margin
+  if (!st.bars) { R.bars.innerHTML = ''; return; }
+  const cnt = new Map(); R.vals.forEach(v => cnt.set(v, (cnt.get(v) || 0) + 1));
+  const maxc = Math.max(...cnt.values()), few = cnt.size <= 40, x0 = ml + iw + 3, len = mr - 30;
+  let s = '';
+  const sv = selValues(), rows = [...cnt].map(([v, c]) => ({ v, c, y: Y(v) })).filter(r => r.y >= mt - 1 && r.y <= mt + ih + 1).sort((p, q) => p.y - q.y);
+  const thick = Math.max(1, Math.min(3, rows.length > 1 ? Math.min(...rows.slice(1).map((r, i) => r.y - rows[i].y)) - 1 : 3));
+  const blen = mr - 40, gap = 12, showLab = rows.length * gap <= ih + 20;
+  // label positions: keep order, push apart, then pull back inside the plot height
+  const ly = rows.map(r => r.y);
+  for (let i = 1; i < ly.length; i++) ly[i] = Math.max(ly[i], ly[i - 1] + gap);
+  const lo = mt + 4, hi = mt + ih + 4;
+  if (ly.length && ly[ly.length - 1] > hi) { ly[ly.length - 1] = hi; for (let i = ly.length - 2; i >= 0; i--) ly[i] = Math.min(ly[i], ly[i + 1] - gap); }
+  if (ly.length && ly[0] < lo) { ly[0] = lo; for (let i = 1; i < ly.length; i++) ly[i] = Math.max(ly[i], ly[i - 1] + gap); }
+  const lx = x0 + blen + 14;
+  rows.forEach((r, i) => {
+    const on = sv.has(r.v), x1 = x0 + Math.max(2, r.c / maxc * blen);
+    s += `<line x1="${x0}" y1="${fx(r.y)}" x2="${fx(x1)}" y2="${fx(r.y)}" style="stroke:var(${on ? '--s2' : '--accent'});stroke-width:${on ? Math.max(thick, 2) : thick};stroke-linecap:round"/>`;
+    if (!showLab) return;
+    if (Math.abs(ly[i] - r.y) > 1.5) s += `<polyline points="${fx(x1 + 2)},${fx(r.y)} ${fx(lx - 8)},${fx(r.y)} ${fx(lx - 3)},${fx(ly[i])}" fill="none" style="stroke:var(--faint);stroke-width:.7"/>`;
+    s += `<text x="${fx(lx)}" y="${fx(ly[i])}" dominant-baseline="central" font-size="11" style="fill:var(${on ? '--ink' : '--dim'});font-weight:${on ? 700 : 400}">${r.c}</text>`;
+  });
+  R.bars.innerHTML = s;
+}
+function place(animate) {   // put every circle at (x, x^a); animate when only a changed
+  const { n, a } = st, r = radius();
+  R.dots.classList.toggle('still', !animate);
+  R.circles.forEach((c, x) => {
+    const v = R.vals[x];
+    c.style.cx = fx(X(x)) + 'px'; c.style.cy = fx(Y(v)) + 'px'; c.setAttribute('r', r);
+    c.firstChild.textContent = `x = ${x}: ${x}^${a} = ${v}`;
+  });
+  if (!animate) { void R.dots.getBoundingClientRect(); requestAnimationFrame(() => R.dots.classList.remove('still')); }
+}
+function chain(b) {   // left-to-right repeated squaring: the exponents passed through on the way to b
+  const out = [1]; let e = 1;
+  for (const bit of b.toString(2).slice(1)) { e *= 2; out.push(e); if (bit === '1') { e += 1; out.push(e); } }
+  return out;
+}
+function draw(animate = false) {
+  const { n, a } = st;
+  if (!R || R.circles.length !== n) { build(); animate = false; }
+  R.prev = R.vals; R.vals = R.circles.map((_, x) => pw(x, a, n));
+  R.yl.textContent = `x^${a} mod ${n}`;
+  drawGrid(); drawRows(); place(animate); drawBars();
+  const hit = new Set(R.vals).size;
+  let t = `Power map <span class="sub">&nbsp; (x, x<sup>${a}</sup> mod ${n}) &nbsp;&middot;&nbsp; ${hit} value${hit === 1 ? '' : 's'} hit</span>`;
+  const b = st.target;
+  const B = b || n - 1, showPaths = st.paths, chip = e => `<span class="ex${e === a ? ' cur' : ''}" data-a="${e}">${e}</span>`;
+  const halves = []; for (let e = B; e >= 1; e /= 2) { halves.push(e); if (e % 2) break; }
+  if (showPaths) {
+    t += `<div class="chain"><span class="lab">squaring up to ${B}:</span> ` + chain(B).map(chip).join(' ') + '</div>';
+  }
+  $('plotTitle').innerHTML = t;
+  $('nIn').value = n; $('aIn').value = a;
+  $('plotTitle').querySelectorAll('.ex').forEach(el => el.onclick = () => setA(Number(el.dataset.a)));
+  $('aHalf').disabled = a % 2 !== 0;
+  cancelAnimationFrame(R.raf); clearTimeout(R.fin);
+  if (animate && st.sel && R.prev) {
+    const t0 = performance.now(), D = 600;
+    const tick = now => { const p = Math.min(1, (now - t0) / D); drawSel(p); if (p < 1) R.raf = requestAnimationFrame(tick); };
+    drawSel(0); R.raf = requestAnimationFrame(tick);
+    clearTimeout(R.fin); R.fin = setTimeout(() => { cancelAnimationFrame(R.raf); drawSel(1); }, D + 40);   // land exactly even if frames are throttled
+  } else drawSel();
+  if (window.__logPaper) window.__logPaper.reset();
+  writeHash();
+}
+let hashLive = !!location.hash;   // a blank visit keeps a clean URL until the user changes something
+['pointerdown', 'keydown', 'wheel'].forEach(e => addEventListener(e, () => { hashLive = true; }, { capture: true, once: true }));
+function writeHash() { if (!hashLive) return; const L = window.__logPaper; history.replaceState(null, '', `#n=${st.n}&a=${st.a}` + (st.target ? `&b=${st.target}` : '') + (L ? L.hash() : '')); }
+window.__pm = { st, writeHash };
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+function setN(v) { v = Number(v); if (Number.isInteger(v)) { st.n = clamp(v, 2, NMAX); } st.sel = null; draw(false); }
+function setA(v, track = false) {
+  v = Number(v); if (!Number.isInteger(v)) return;
+  // x2 and /2 apply one function to the values (square, or take a root), so a selected row's x's are tracked;
+  // other changes of a do not act on values alone, so a tracked set is dropped (a single point still follows)
+  if (st.sel) {
+    if (track && st.sel.v !== undefined) st.sel = { xs: R.vals.map((w, x) => w === st.sel.v ? x : -1).filter(x => x >= 0) };
+    else if (!track && st.sel.xs) st.sel = null;
+  }
+  st.a = clamp(v, 0, AMAX); draw(true);
+}
+$('nPrev').onclick = () => setN(st.n - 1); $('nNext').onclick = () => setN(st.n + 1);
+$('aPrev').onclick = () => setA(st.a - 1); $('aNext').onclick = () => setA(st.a + 1);
+$('aSq').onclick = () => setA(st.a * 2, true);
+$('aMulB').onclick = () => { const b = Number($('bMul').value); if (Number.isInteger(b) && b >= 0) setA(st.a * b, true); };
+$('bMul').addEventListener('keydown', e => { if (e.key === 'Enter') $('aMulB').click(); });
+$('aHalf').onclick = () => { if (st.a % 2 === 0) setA(st.a / 2, true); };
+$('rowsOn').onclick = () => { st.rows = !st.rows; $('rowsOn').classList.toggle('on', st.rows); drawRows(); };
+$('pathsOn').onclick = () => { st.paths = !st.paths; $('pathsOn').classList.toggle('on', st.paths); draw(false); };
+$('barsOn').onclick = () => { st.bars = !st.bars; $('barsOn').classList.toggle('on', st.bars); drawBars(); };
+for (const [id, f] of [['nIn', setN], ['aIn', setA]]) {
+  $(id).addEventListener('keydown', e => { if (e.key === 'Enter') f($(id).value.trim()); });
+  $(id).addEventListener('change', () => f($(id).value.trim()));
+}
+// zoom: wheel or pinch at the cursor, drag to pan, double-click for the whole picture
+function wireZoom(svg) {
+  const toSvg = e => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); };
+  const redraw = () => { drawGrid(); drawRows(); place(false); drawBars(); drawSel(); };
+  const clampView = () => {
+    const m = st.n - 1 || 1, v = st.view, pad = m * 0.03, w = v.x1 - v.x0, h = v.y1 - v.y0;
+    if (v.x0 < -pad) { v.x0 = -pad; v.x1 = v.x0 + w; } if (v.x1 > m + pad) { v.x1 = m + pad; v.x0 = v.x1 - w; }
+    if (v.y0 < -pad) { v.y0 = -pad; v.y1 = v.y0 + h; } if (v.y1 > m + pad) { v.y1 = m + pad; v.y0 = v.y1 - h; }
+  };
+  svg.addEventListener('wheel', e => {
+    e.preventDefault();
+    const p = toSvg(e), v = st.view, m = st.n - 1 || 1, f = Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0015));
+    const cx = v.x0 + (p.x - ml) / iw * (v.x1 - v.x0), cy = v.y0 + (mt + ih - p.y) / ih * (v.y1 - v.y0);
+    const w = clamp((v.x1 - v.x0) * f, 3, m * 1.06), h = clamp((v.y1 - v.y0) * f, 3, m * 1.06);
+    const ax = (cx - v.x0) / (v.x1 - v.x0), ay = (cy - v.y0) / (v.y1 - v.y0);
+    v.x0 = cx - ax * w; v.x1 = v.x0 + w; v.y0 = cy - ay * h; v.y1 = v.y0 + h;
+    clampView(); redraw();
+  }, { passive: false });
+  let drag = null;
+  let xdrag = false;
+  svg.addEventListener('pointerdown', e => {
+    svg.setPointerCapture(e.pointerId);
+    if (e.target.closest && e.target.closest('[data-xtag]')) { xdrag = true; return; }
+    drag = { p: toSvg(e), v: { ...st.view }, moved: false };
+  });
+  svg.addEventListener('pointermove', e => {
+    if (xdrag) {
+      const p = toSvg(e), v = st.view, x = Math.round(v.x0 + (p.x - ml) / iw * (v.x1 - v.x0));
+      const nx = clamp(x, 0, st.n - 1);
+      if (nx !== st.sel.x) { st.sel = { x: nx }; drawBars(); drawSel(); }
+      return;
+    }
+    if (!drag) return;
+    const p = toSvg(e), v = st.view, d = drag.v, w = d.x1 - d.x0, h = d.y1 - d.y0;
+    if (!drag.moved && Math.hypot(p.x - drag.p.x, p.y - drag.p.y) < 3) return;
+    drag.moved = true;
+    v.x0 = d.x0 - (p.x - drag.p.x) / iw * w; v.x1 = v.x0 + w; v.y0 = d.y0 + (p.y - drag.p.y) / ih * h; v.y1 = v.y0 + h;
+    clampView(); redraw();
+  });
+  svg.addEventListener('pointerup', e => {
+    if (xdrag) { xdrag = false; return; }
+    const was = drag; drag = null;
+    if (!was || was.moved) return;
+    const p = toSvg(e);
+    let pick = null;
+    if (p.x > ml + iw) {   // the counts margin: nearest bar picks a value
+      let bd = 8; new Set(R.vals).forEach(v => { const d = Math.abs(Y(v) - p.y); if (d < bd) { bd = d; pick = { v }; } });
+    } else {               // the plot: nearest dot picks that x (the line follows it as a changes)
+      let bd = 10; R.vals.forEach((v, x) => { const d = Math.hypot(X(x) - p.x, Y(v) - p.y); if (d < bd) { bd = d; pick = { x }; } });
+    }
+    const same = pick && st.sel && ((pick.x !== undefined && pick.x === st.sel.x) || (pick.v !== undefined && pick.v === st.sel.v));
+    st.sel = same ? null : pick;
+    drawBars(); drawSel();
+  });
+  svg.addEventListener('dblclick', () => { st.view = fullView(st.n); redraw(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { st.sel = null; drawBars(); drawSel(); } });
+}
+const q = k => { const m = new RegExp('[#&]' + k + '=(\\d+)').exec(location.hash); return m ? Number(m[1]) : undefined; };
+if (q('n') !== undefined) st.n = clamp(q('n'), 2, NMAX);
+if (q('a') !== undefined) st.a = clamp(q('a'), 0, AMAX);
+if (q('b') !== undefined) { st.target = q('b'); st.paths = true; $('pathsOn').classList.add('on'); }
+draw(false);
+})();
+</script>
+<script>
+// ---- log paper: the same map with an axis switched to log_g, mod n beside the reals ----
+(function () {
+const $ = id => document.getElementById(id);
+const PM = window.__pm, NLIM = 200;
+const gcd = (a, b) => { while (b) [a, b] = [b, a % b]; return a; };
+function pw(x, a, n) { let v = 1 % n, b = x % n; for (let e = a; e > 0; e >>= 1, b = b * b % n) if (e & 1) v = v * b % n; return v; }
+function gens(n) {
+  const U = []; for (let x = 1; x < n; x++) if (gcd(x, n) === 1) U.push(x);
+  const N = U.length, ord = x => { let v = x % n, k = 1; while (v !== 1 % n) { v = v * x % n; k++; } return k; };
+  const g0 = U.find(x => ord(x) === N);
+  if (g0 === undefined) return { U, N, list: [] };
+  const list = []; for (let j = 1; j <= N; j++) if (gcd(j, N) === 1) list.push(pw(g0, j, n));
+  return { U, N, list: list.sort((u, v) => u - v) };
+}
+const css = k => getComputedStyle(document.documentElement).getPropertyValue(k).trim();
+const col = k => new THREE.Color(css(k));
+const PALK = ['--s1', '--s2', '--s3', '--s4', '--s5', '--s6', '--s7', '--s8'];
+const SZ = 10, D = 2.2, LIFT = 1.4;   // paper size, strip width, lift height
+// mode per axis: 0 = ordinary (values), 1 = log (exponents). ax: axis switching, phase u in [0, 4]
+const st = { g: 2, fn: 'pow', mx: 0, my: 0, ax: null, u: 0, one: false, G: null };
+
+function modData() {
+  const n = PM.st.n, { U, N } = st.G, g = st.g, L = new Array(n), R = new Array(n);
+  U.forEach((v, i) => R[v] = i);
+  let v = 1; for (let k = 0; k < N; k++) { L[v] = k; v = v * g % n; }
+  const f = st.fn === 'pow' ? (x => pw(x, PM.st.a, n)) : (x => x);
+  const tk = v => ({ lin: (R[v] + .5) / N, log: (L[v] + .5) / N, vl: String(v), el: String(L[v]) });
+  const ticks = U.map(tk), pal = PALK.map(css);
+  const pts = U.map(x => ({ x: tk(x), y: tk(f(x)), color: pal[(st.fn === 'pow' ? Math.floor(PM.st.a * L[x] / N) : 0) % pal.length], r: Math.min(.2, 5 / N) }));
+  return { ticks, ticksY: ticks, pts, grid: true, N };
+}
+function realData() {
+  const a = st.fn === 'pow' ? Math.min(PM.st.a, 60) : 1, X = 4, Y = a > 0 ? Math.pow(X, a) : 2;
+  const tkx = v => ({ lin: v / X, log: Math.log2(v) / Math.log2(X), vl: fmt(v), el: fmt(Math.log2(v)) });
+  const tky = v => ({ lin: v / Y, log: Math.log2(v) / Math.log2(Y), vl: fmt(v), el: fmt(Math.log2(v)) });
+  const ticks = [], ticksY = [];
+  for (let i = 0; i <= 12; i++) ticks.push(tkx(1 + i * .25));
+  for (let i = 0; i <= 12; i++) ticksY.push(tky(Math.pow(Y, i / 12)));
+  const pts = []; for (let i = 0; i <= 120; i++) { const x = 1 + 3 * i / 120; pts.push({ x: tkx(x), y: tky(Math.pow(x, a)), color: css('--s1'), r: .07 }); }
+  return { ticks, ticksY, pts, grid: false };
+}
+function fmt(v) { const r = Math.round(v * 100) / 100; return Math.abs(r) >= 1000 ? r.toExponential(1).replace('e+', 'e') : String(r); }
+
+function makePane(el) {
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(window.devicePixelRatio); renderer.setClearColor(col('--bg'));
+  el.appendChild(renderer.domElement);
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, .1, 400);
+  camera.position.set(-3.4, 21.5, 17.5);
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.target.set(-1.1, 0, 1.1); controls.update();
+  const P = { el, renderer, scene, camera, controls, group: null, data: null };
+  controls.addEventListener('change', () => renderer.render(scene, camera));
+  return P;
+}
+function sprite(text, size, color) {
+  const c = document.createElement('canvas'), ctx = c.getContext('2d'), fs = 56;
+  ctx.font = `${fs}px "Computer Modern Serif", Georgia, serif`;
+  const w = Math.ceil(ctx.measureText(text).width) + 12; c.width = w; c.height = fs + 14;
+  ctx.font = `${fs}px "Computer Modern Serif", Georgia, serif`; ctx.fillStyle = color; ctx.textBaseline = 'middle'; ctx.textAlign = 'center'; ctx.fillText(text, w / 2, c.height / 2);
+  const tex = new THREE.CanvasTexture(c); tex.minFilter = THREE.LinearFilter;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, transparent: true }));
+  sp.scale.set(size * w / c.height, size, 1); return sp;
+}
+function lineObj(n, color, opacity) {
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(n * 6), 3));
+  const ls = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color, transparent: true, opacity })); ls.frustumCulled = false; return ls;
+}
+function dispose(G) { G.traverse(o => { if (o.geometry && o.geometry.type !== 'SphereGeometry') o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); }
+const SPHERE = new THREE.SphereGeometry(1, 12, 8);
+function build(P, data) {
+  if (P.group) { P.scene.remove(P.group); dispose(P.group); }
+  P.renderer.setClearColor(col('--bg'));
+  const G = new THREE.Group(); P.scene.add(G); P.group = G; P.data = data;
+  const VALc = css('--s1'), EXPc = css('--s2');
+  P.box = lineObj(4, col('--accent'), 1); G.add(P.box);
+  const nT = data.ticks.length, nTY = data.ticksY.length, ls = data.N ? Math.min(.42, 10 / data.N) : .38;
+  P.gridX = lineObj(nT, col('--box-line'), data.grid ? .45 : .6); P.gridY = lineObj(nTY, col('--box-line'), data.grid ? .45 : .6); G.add(P.gridX); G.add(P.gridY);
+  P.stripX = lineObj(nT, col('--faint'), .75); P.stripY = lineObj(nTY, col('--faint'), .75); G.add(P.stripX); G.add(P.stripY);
+  P.arrows = lineObj(data.pts.length, col('--ink'), .8); G.add(P.arrows);
+  P.lx = data.ticks.map(t => ({ v: sprite(t.vl, ls, VALc), e: sprite(t.el, ls, EXPc) }));
+  P.ly = data.ticksY.map(t => ({ v: sprite(t.vl, ls, VALc), e: sprite(t.el, ls, EXPc) }));
+  if (!data.N) { // reals: label only some ticks
+    P.lx.forEach((l, i) => { if (i % 4) l.v.visible = false; if (i % 4 && i !== 4) l.e.visible = false; });
+    P.ly.forEach((l, i) => { if (i % 3) { l.v.visible = false; l.e.visible = false; } });
+  }
+  for (const l of [...P.lx, ...P.ly]) { G.add(l.v); G.add(l.e); }
+  P.dots = data.pts.map(pt => { const m = new THREE.Mesh(SPHERE, new THREE.MeshBasicMaterial({ color: new THREE.Color(pt.color) })); m.scale.setScalar(pt.r); G.add(m); return m; });
+  place(P);
+}
+const wx = s => -SZ / 2 + s * SZ, wz = s => SZ / 2 - s * SZ;
+const ease = u => u <= 0 ? 0 : u >= 1 ? 1 : (u < .5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2);
+function setSeg(obj, i, a, b) { const arr = obj.geometry.attributes.position.array; arr.set(a, i * 6); arr.set(b, i * 6 + 3); }
+function axisState(isX) {
+  const m = isX ? st.mx : st.my, active = st.ax === (isX ? 'x' : 'y'), u = active ? st.u : 0;
+  return { m, active, u1: ease(u), u2: ease(u - 1), u3: ease(u - 2), u4: ease(u - 3) };
+}
+function place(P) {
+  const d = P.data, A = { x: axisState(true), y: axisState(false) };
+  const cur = (t, s) => s.m ? t.log : t.lin, nxt = (t, s) => s.m ? t.lin : t.log;
+  const pos = (t, s) => s.active ? cur(t, s) + (nxt(t, s) - cur(t, s)) * s.u3 : cur(t, s);
+  const act = A.x.active ? A.x : A.y.active ? A.y : null;
+  const lift = act ? LIFT * (act.u3 - act.u4) : 0;   // plane rises with the points, then folds back down
+  const c = [[-SZ/2, lift, SZ/2], [SZ/2, lift, SZ/2], [SZ/2, lift, -SZ/2], [-SZ/2, lift, -SZ/2]];
+  for (let i = 0; i < 4; i++) setSeg(P.box, i, c[i], c[(i + 1) % 4]);
+  P.box.geometry.attributes.position.needsUpdate = true;
+  d.ticks.forEach((t, i) => { const X = wx(pos(t, A.x)); setSeg(P.gridX, i, [X, lift, SZ / 2], [X, lift, -SZ / 2]); });
+  d.ticksY.forEach((t, i) => { const Z = wz(pos(t, A.y)); setSeg(P.gridY, i, [-SZ / 2, lift, Z], [SZ / 2, lift, Z]); });
+  P.gridX.geometry.attributes.position.needsUpdate = P.gridY.geometry.attributes.position.needsUpdate = true;
+  // strips: inner row on the axis at cur, outer row at nxt, D outside the paper.
+  // step 1 tilts the outer row up over the axis; step 3 carries the inner end along; step 4 folds the old row back out.
+  function strip(isX, ticks, s, obj, labs) {
+    ticks.forEach((t, i) => {
+      let inner, outer;
+      const a = cur(t, s), b = nxt(t, s);
+      if (!s.active) { inner = [a, 0, 0]; outer = [b, D, 0]; }
+      else if (st.u < 2) { inner = [a, 0, 0]; outer = [b, D * (1 - s.u1), LIFT * s.u1]; }
+      else if (st.u < 3) { inner = [a, 0, 0]; outer = [b, 0, LIFT]; }
+      else { inner = [b, 0, LIFT * (1 - s.u4)]; outer = [a, D * s.u4, 0]; }
+      const W = q => isX ? [wx(q[0]), q[2], SZ / 2 + .25 + q[1]] : [-SZ / 2 - .25 - q[1], q[2], wz(q[0])];
+      setSeg(obj, i, W(inner), W(outer));
+      const innerIsVal = (s.active && st.u >= 3) ? !!s.m : !s.m;
+      const li = innerIsVal ? labs[i].v : labs[i].e, lo = innerIsVal ? labs[i].e : labs[i].v;
+      const off = .38, Wi = W(inner), Wo = W(outer);
+      if (isX) { li.position.set(Wi[0], Wi[1], Wi[2]); lo.position.set(Wo[0], Wo[1], Wo[2] + off); if (s.active && st.u >= 1 && st.u < 3) li.position.z += off; li.position.z = Math.max(li.position.z, SZ / 2 + .25); }
+      else { li.position.set(Wi[0], Wi[1], Wi[2]); lo.position.set(Wo[0] - off * 1.4, Wo[1], Wo[2]); }
+    });
+    obj.geometry.attributes.position.needsUpdate = true;
+  }
+  strip(true, d.ticks, A.x, P.stripX, P.lx);
+  strip(false, d.ticksY, A.y, P.stripY, P.ly);
+  d.pts.forEach((pt, i) => {
+    P.dots[i].position.set(wx(pos(pt.x, A.x)), lift, wz(pos(pt.y, A.y)));
+    if (act && st.u >= 1 && st.u < 3) {
+      // step 2: arrows slide in from the strip to their point; step 3: the point rides its arrow
+      const isX = act === A.x, s = act, t = isX ? pt.x : pt.y;
+      const a = cur(t, s), b = nxt(t, s), other = isX ? wz(pos(pt.y, A.y)) : wx(pos(pt.x, A.x));
+      const edge = isX ? SZ / 2 + .25 : -SZ / 2 - .25, o = edge + (other - edge) * s.u2;
+      setSeg(P.arrows, i, isX ? [wx(a), 0, o] : [o, 0, wz(a)], isX ? [wx(b), LIFT, o] : [o, LIFT, wz(b)]);
+    } else setSeg(P.arrows, i, [0, -99, 0], [0, -99, 0]);
+  });
+  P.arrows.geometry.attributes.position.needsUpdate = true;
+  P.arrows.material.opacity = act && st.u >= 1 && st.u < 3 ? (d.N ? .8 : .25) : 0;
+  P.renderer.render(P.scene, P.camera);
+}
+const panes = [makePane($('paneP')), makePane($('paneR'))];
+function resize() {
+  for (const P of panes) { const w = P.el.clientWidth, h = P.el.clientHeight; if (!w || !h) continue;
+    P.renderer.setSize(w, h); P.camera.aspect = w / h; P.camera.updateProjectionMatrix(); P.renderer.render(P.scene, P.camera); }
+}
+new ResizeObserver(resize).observe($('panes'));
+const STEPS = ['tilt the bijection up', 'slide its arrows onto the points', 'points ride their arrows', 'fold the axis back down'];
+const ok = () => st.G && st.G.list.length > 0 && PM.st.n <= NLIM;
+function titles() {
+  const nm = m => m ? 'log' : 'ordinary', fn = st.fn === 'pow' ? `x^${PM.st.a}` : 'x', n = PM.st.n;
+  $('logTitle').innerHTML = ok() ? `Log paper <span class="sub">&nbsp; base g = ${st.g}</span>` : 'Log paper';
+  $('tP').textContent = `${fn} mod ${n}:  x ${nm(st.mx)}, y ${nm(st.my)}`;
+  $('tR').textContent = `${fn} over the reals:  x ${nm(st.mx)}, y ${nm(st.my)}`;
+  if (st.G) $('kP').innerHTML = `<span class="v">values in &#8484;<sub>${n}</sub>*</span> &nbsp; <span class="e">exponents in &#8484;<sub>${st.G.N}</sub></span> &nbsp; (value = ${st.g}<sup>exponent</sup>)`;
+  $('kR').innerHTML = `<span class="v">values x</span> &nbsp; <span class="e">exponents log<sub>2</sub> x</span>`;
+  $('phase').textContent = st.ax ? `${st.ax}-axis, step ${Math.min(4, Math.floor(st.u) + 1)} of 4: ${STEPS[Math.min(3, Math.floor(st.u))]}` : '';
+}
+let anim = null;
+function stop() { if (anim) cancelAnimationFrame(anim); anim = null; st.ax = null; st.u = 0; }
+function all() {
+  const n = PM.st.n;
+  st.G = n >= 3 && n <= NLIM ? gens(n) : null;
+  const good = ok();
+  $('panes').hidden = !good; $('none').hidden = good;
+  for (const el of $('logCtl').querySelectorAll('button, input')) el.disabled = !good;
+  if (!good) {
+    $('none').innerHTML = n > NLIM ? `drawn for n &le; ${NLIM}` : `&#8484;<sub>${n}</sub><sup>*</sup> has no generator g`;
+    titles(); return;
+  }
+  if (!st.G.list.includes(st.g)) st.g = st.G.list[0];
+  $('gIn').value = st.g;
+  resize();
+  build(panes[0], modData()); build(panes[1], realData()); titles();
+}
+function redraw() { panes.forEach(place); titles(); }
+function run(to, done) {
+  if (anim) cancelAnimationFrame(anim);
+  const from = st.u, t0 = performance.now();
+  const tick = now => { st.u = Math.min(to, from + (now - t0) / 1100); redraw(); if (st.u < to) anim = requestAnimationFrame(tick); else { anim = null; done && done(); } };
+  anim = requestAnimationFrame(tick);
+}
+function finish() { if (st.ax === 'x') st.mx ^= 1; else st.my ^= 1; st.ax = null; st.u = 0; redraw(); PM.writeHash(); }
+function sw(axis) {
+  if (anim) return;
+  if (st.ax && st.ax !== axis) return;
+  if (!st.ax) { st.ax = axis; st.u = 0; }
+  if (st.one) { const to = Math.floor(st.u) + 1; run(to, () => { if (st.u >= 4) finish(); }); }
+  else run(4, finish);
+}
+function stepG(d) { const L = st.G && st.G.list; if (!L || !L.length) return; const i = L.indexOf(st.g); st.g = L[(i + d + L.length) % L.length]; stop(); all(); PM.writeHash(); }
+$('swX').onclick = () => sw('x'); $('swY').onclick = () => sw('y');
+$('oneStep').onclick = () => { st.one = !st.one; $('oneStep').classList.toggle('on', st.one); };
+$('gPrev').onclick = () => stepG(-1); $('gNext').onclick = () => stepG(1);
+const setG = () => { const v = Number($('gIn').value.trim()); if (Number.isInteger(v)) st.g = v; stop(); all(); PM.writeHash(); };
+$('gIn').addEventListener('change', setG); $('gIn').addEventListener('keydown', e => { if (e.key === 'Enter') setG(); });
+const setF = f => { st.fn = f; $('fPow').classList.toggle('on', f === 'pow'); $('fId').classList.toggle('on', f === 'id'); stop(); all(); PM.writeHash(); };
+$('fPow').onclick = () => setF('pow'); $('fId').onclick = () => setF('id');
+const q = k => { const m = new RegExp('[#&]' + k + '=(\\d+)').exec(location.hash); return m ? Number(m[1]) : undefined; };
+if (q('g') !== undefined) st.g = q('g');
+if (q('lx') !== undefined) st.mx = q('lx') ? 1 : 0;
+if (q('ly') !== undefined) st.my = q('ly') ? 1 : 0;
+if (q('fx') === 1) { st.fn = 'id'; $('fPow').classList.remove('on'); $('fId').classList.add('on'); }
+window.__logPaper = {
+  reset() { stop(); all(); },
+  hash() { return ok() ? `&g=${st.g}&lx=${st.mx}&ly=${st.my}` + (st.fn === 'id' ? '&fx=1' : '') : ''; }
+};
+all(); PM.writeHash();
+})();
+</script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-"""Signatures and commitments, built on the groups in groups.py.
+"""Signatures and commitments, built on the groups in groups.py and curves.py.
 
 Run from the repo folder with:  python3 -m pytest tests/test_signing_commitment.py
 """
@@ -12,7 +12,8 @@ import pytest
 
 from cryspy.commitment import (ECPedersenCommitment, HashCommitment,
                                PedersenCommitment, hash_to_point)
-from cryspy.groups import EllipticCurve, ZpStar
+from cryspy.curves import EllipticCurve
+from cryspy.groups import ZpStar
 from cryspy.signing import (SECP256K1, SECP256K1_G, SECP256K1_N,
                             DSASignatureStack, ECDSASignatureStack,
                             ElGamalSignatureStack, RSASignatureStack,
