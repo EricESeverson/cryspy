@@ -20,6 +20,7 @@ KaTeX or fonts from a CDN.
 | [log-stacks](https://eric-severson.netlify.app/cryptography/log-stacks/) | Log Stacks v7 | no card (tab or linked page) |
 | [lz77](https://eric-severson.netlify.app/cryptography/lz77/) | LZ77 Toy Demo | in misc |
 | [modexp](https://eric-severson.netlify.app/cryptography/modexp/) | Modular Exponentiation | in misc |
+| [nfs-polynomial](https://eric-severson.netlify.app/cryptography/nfs-polynomial/) | NFS Polynomial v3 | no card (tab or linked page) |
 | [number-theory](https://eric-severson.netlify.app/cryptography/number-theory/) | Number Theory | card |
 | [parity-lights](https://eric-severson.netlify.app/cryptography/parity-lights/) | Parity Lights v6 | no card (tab or linked page) |
 | [pascal-bars](https://eric-severson.netlify.app/cryptography/pascal-bars/) | Pascal bars v17 | no card (tab or linked page) |
@@ -37,15 +38,20 @@ KaTeX or fonts from a CDN.
 | [times-a-cycles](https://eric-severson.netlify.app/cryptography/times-a-cycles/) | Times-a Cycles | no card (tab or linked page) |
 | [year-wall](https://eric-severson.netlify.app/cryptography/year-wall/) | Year Wall 1–2100 | in misc |
 
-## From the projects
+## Student projects
 
-These pages are not on the course site. Each is one self-contained file
-(its CSS and scripts inlined) that runs from disk with no network.
+Visualizers from the Unit 3 projects, also on the site in the
+[Student Projects](https://eric-severson.netlify.app/cryptography/projects/) collection.
 
-| Page | Title | By | Live |
-|---|---|---|---|
-| [sha256](sha256/index.html) | SHA-256 Flow | Cris, project 2 | [crypto.labs.crischai.com/sha256](https://crypto.labs.crischai.com/sha256/) |
-| [zk-coloring](zk-coloring/index.html) | Zero Knowledge: 3-Coloring | Cris, project 2 | [crypto.labs.crischai.com/zk-coloring](https://crypto.labs.crischai.com/zk-coloring/) |
-| [zk-sudoku](zk-sudoku/index.html) | Zero Knowledge: Sudoku | Cris, project 2 | [crypto.labs.crischai.com/zk-sudoku](https://crypto.labs.crischai.com/zk-sudoku/) |
+| Project | Page | Title |
+|---|---|---|
+| 1, quantum computing | [shor](shor/index.html) | Shor's algorithm v3 |
+| 2, signatures and zero knowledge | [sha256](sha256/index.html) | SHA-256 Flow |
+| 2, signatures and zero knowledge | [zk-coloring](zk-coloring/index.html) | Zero Knowledge: 3-Coloring |
+| 2, signatures and zero knowledge | [zk-sudoku](zk-sudoku/index.html) | Zero Knowledge: Sudoku |
+| 3, elliptic curves | [elliptic-curves](elliptic-curves/index.html) | Elliptic Curves v6 |
+| 4, finite fields | [aes](aes/index.html) | AES Explorer v4 |
+| 5, pseudorandomness | [prng-explorer](prng-explorer/index.html) | PRNG Explorer v5 |
+| 6, number field sieve | [number-field-sieve](number-field-sieve/index.html) | Number Field Sieve v2 |
 
-Source: [crischai1/cryptography-widgets](https://github.com/crischai1/cryptography-widgets) (commit `fc5b1da`). Live site: <https://crypto.labs.crischai.com/>
+The project 2 pages come from [crischai1/cryptography-widgets](https://github.com/crischai1/cryptography-widgets).
