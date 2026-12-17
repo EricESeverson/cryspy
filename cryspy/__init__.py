@@ -20,6 +20,7 @@ from .number_theory import (crt, factor, factor_diff_squares, factor_rho, factor
                             vgcd_recursive)
 from .factoring import (L, factor_dixon, factor_dixon_near_sqrt, factor_lehmer_sieve,
                         factor_p_minus_1, factor_quadratic_sieve, is_smooth)
+from .shor import factor_shor
 from .discrete_log import (dlog, dlog_index_calculus, dlog_pohlig_hellman_iterative,
                            dlog_pohlig_hellman_recursive, dlog_rho, dlog_slow,
                            dlog_slowest, dlog_split, dlog_window, index_calculus_descent,
