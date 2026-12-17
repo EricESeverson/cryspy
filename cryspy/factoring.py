@@ -20,8 +20,8 @@ cryspy.factor(n) picks a method for you (see its docstring). Every method is
 also cryspy.<name>, for example cp.factor_quadratic_sieve(n).
 """
 import math
-import random
 
+from . import prng
 from .number_theory import (factor_trial, factor_diff_squares, factor_rho, gcd,
                             is_prime, isqrt, primes_under)
 
@@ -242,7 +242,7 @@ def factor_dixon(n: int, B: int | None = None) -> int | None:
 
     def candidates():
         while True:
-            x = random.randrange(2, n)
+            x = prng.randrange(2, n)
             yield x, x * x % n
 
     return factor_with_relations(n, primes, candidates())

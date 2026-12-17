@@ -1,6 +1,6 @@
 """Blocks and the crypto stack: encode, cut into blocks, encrypt each block, and back."""
 import base64
-import secrets
+from . import prng
 
 from .ciphers import Cipher
 from .encoders import Encoder
@@ -49,7 +49,7 @@ def bits_to_bytes(bits: str) -> bytes:
 
 def random_bit_string(n: int) -> str:
     """n random bits, as a string of 0s and 1s."""
-    return f"{secrets.randbits(n):0{n}b}" if n else ""
+    return f"{prng.randbits(n):0{n}b}" if n else ""
 
 
 class Blocker:
@@ -88,7 +88,7 @@ class Blocker:
         bits += random_bit_string(padding_len)
         blocks = bits_to_blocks(bits, self.message_bits)
         # random bits go on top: encode adds them
-        blocks = [(secrets.randbits(self.random_bits) << self.message_bits) | num
+        blocks = [(prng.randbits(self.random_bits) << self.message_bits) | num
                   for num in blocks]
         return [padding_len] + blocks
 

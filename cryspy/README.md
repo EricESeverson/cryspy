@@ -14,6 +14,8 @@
 | [`finite_field/`](finite_field/) | `Polynomial` over F_p, `FiniteField(p, f)` (F_(p^n) from an irreducible f, with Rabin's irreducibility test), `FieldStar(F)`, its nonzero elements as a group, and field discrete logs |
 | [`aes.py`](aes.py) | AES-128/192/256 and Simplified AES (16 bits, by hand), both built on `FiniteField`; `derive_key` turns a Diffie-Hellman secret into an AES key |
 | [`group_protocols.py`](group_protocols.py) | Diffie-Hellman and ElGamal in any group |
+| [`prng.py`](prng.py) | pseudorandom generators: LCG, LFSR, Mersenne twister, Blum Blum Shub, hash-based, ChaCha20; and `ChaCha20Random`, where every random number in cryspy comes from (seeded once from the operating system; `cp.prng.seed(n)` repeats a run) |
+| [`sequence_analysis.py`](sequence_analysis.py) | is a sequence random-looking? entropy, period, bigrams, runs, autocorrelation, and plots of each (`from cryspy.sequence_analysis import ...`; the plots need matplotlib) |
 | [`factoring.py`](factoring.py) | finding a factor: Pollard p - 1, Dixon, Lehmer's sieve, the quadratic sieve |
 | [`discrete_log.py`](discrete_log.py) | discrete logs mod p: brute force, window, rho, Pohlig-Hellman, index calculus, and the front door `dlog` |
 | [`group_dlog.py`](group_dlog.py) | the same discrete log algorithms for any group |

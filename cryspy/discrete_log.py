@@ -17,8 +17,8 @@ groups other than ZpStar use the methods written once for every group
 (group_dlog.py). Every method here is also cryspy.<name>, for example
 cp.dlog_window(g, h, p).
 """
-import random
 
+from . import prng
 from .factoring import L, is_smooth
 from .group_dlog import dlog_pohlig_hellman as dlog_pohlig_hellman_group
 from .group_dlog import dlog_rho as dlog_rho_group
@@ -265,7 +265,7 @@ def dlog_rho(g: int, h: int, p: int) -> int:
         return y * h % p, a, (b + 1) % n
 
     while True:
-        a, b = random.randrange(n), random.randrange(n)
+        a, b = prng.randrange(n), prng.randrange(n)
         start = (pow(g, a, p) * pow(h, b, p) % p, a, b)
         tortoise, hare = step(*start), step(*step(*start))
         while tortoise[0] != hare[0]:
@@ -361,7 +361,7 @@ def index_calculus_table(g: int, p: int, B: int | None = None) -> dict[int, int]
     primes = [q for q in primes_under(max(B, 10)) if q < p]
     systems = [EquationsMod(len(primes), q, e) for q, e in factorize(p - 1).items()]
     while not all(s.solved() for s in systems):
-        y = random.randrange(p - 1)
+        y = prng.randrange(p - 1)
         e = is_smooth(pow(g, y, p), primes)
         if e is not None:
             for s in systems:
@@ -385,7 +385,7 @@ def index_calculus_descent(g: int, h: int, p: int, table: dict[int, int]) -> int
     """
     primes = sorted(table)
     while True:
-        j = random.randrange(p - 1)
+        j = prng.randrange(p - 1)
         e = is_smooth(h * pow(g, -j, p) % p, primes)
         if e is not None:
             return (sum(a * table[q] for a, q in zip(e, primes)) + j) % (p - 1)

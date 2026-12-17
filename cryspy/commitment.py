@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
-import secrets
 
+from . import prng
 from .elliptic import SECP256K1, SECP256K1_G, SECP256K1_N, EllipticCurve, EllipticPoint
 from .groups import Group, ZpStar
 from .hashes import sha256
@@ -48,7 +48,7 @@ class GroupPedersenCommitment(CommitmentScheme):
 
     def generate_salt(self) -> str:
         """A random r in [0, n-1], as hex."""
-        return f"{secrets.randbelow(self.n):x}"
+        return f"{prng.randbelow(self.n):x}"
 
     def commit(self, message: str, salt: str) -> str:
         """Returns g^m * h^r as hex."""
@@ -140,7 +140,7 @@ class HashCommitment(CommitmentScheme):
 
     def generate_salt(self) -> str:
         """salt_bytes random bytes, as hex."""
-        return secrets.token_hex(self.salt_bytes)
+        return prng.token_hex(self.salt_bytes)
 
     def commit(self, message: str, salt: str) -> str:
         """Returns sha256(salt + message) as 64 hex digits."""

@@ -34,13 +34,13 @@ import itertools
 import json
 import math
 import os
-import random
 import sqlite3
 import tempfile
 import time
 from collections import deque
 from contextlib import closing, nullcontext
 
+from . import prng
 from .factoring import L, MIN_B, is_smooth
 from .number_theory import (crt, factor, factorize, gcd, is_gen,
                             is_prime, isqrt, mult_inverse, primes_under)
@@ -513,7 +513,7 @@ def _ic_batch(args, settings=None):
     number, seed, tries = args
     if settings["mode"] == "sieve":
         return _ic_sieve_batch(number, settings)
-    rng = random.Random(seed + number)
+    rng = prng.ChaCha20Random(seed + number)
     g, p, primes, product = (settings[key] for key in ("g", "p", "primes", "product"))
     step, halves, root = settings["step"], settings["mode"] == "halves", settings["root"]
     y = rng.randrange(p - 1)
@@ -611,7 +611,7 @@ def _ic_normalization(g, p, primes, seed, deadline):
         return 1, exponents
     # For a generator outside the factor base, use a known power whose
     # smooth fraction gives a unit right-hand side modulo p - 1.
-    rng = random.Random(seed)
+    rng = prng.ChaCha20Random(seed)
     for _ in range(4096):
         if time.monotonic() >= deadline:
             break
@@ -828,7 +828,7 @@ def index_calculus_table_fast(g: int, p: int, B: int | None = None, c: float = 0
         width = None
     g %= p
     config = {"version": 1, "g": g, "p": p, "B": B, "mode": relations, "sieve_size": width}
-    seed = random.randrange(1 << 60)
+    seed = prng.randrange(1 << 60)
     order = factorize(p - 1)
     if metrics is not None:
         metrics.update(B=B, sieve_size=width)
@@ -861,7 +861,7 @@ def index_calculus_descent_fast(g: int, h: int, p: int, table: dict[int, int], *
         e = is_smooth_fast(h * pow(g, -j, p) % p, primes, product)
         if e is not None:
             return (sum(a * table[q] for a, q in zip(e, primes)) + j) % (p - 1)
-        j = random.randrange(p - 1)
+        j = prng.randrange(p - 1)
     return None
 
 
