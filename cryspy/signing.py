@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
-import secrets
 
+from . import prng
 from .elliptic import (SECP256K1, SECP256K1_A, SECP256K1_B, SECP256K1_G,
                        SECP256K1_N, SECP256K1_P, EllipticCurve, EllipticPoint)
 from .groups import Group, ZpStar
@@ -60,7 +60,7 @@ def sign_ElGamal(message, secret_key: int, p: int, g: int) -> tuple[int, int]:
     """
     h = sha256(message) % (p - 1)
     while True:
-        k = secrets.randbelow(p - 3) + 2   # k in [2, p-2]
+        k = prng.randbelow(p - 3) + 2   # k in [2, p-2]
         if gcd(k, p - 1) != 1:
             continue
         r = pow(g, k, p)
@@ -118,7 +118,7 @@ def sign_DSA_group(message, secret_key: int, G: Group, g, n: int,
     """
     h = sha256(message) % n
     while True:
-        k = secrets.randbelow(n - 1) + 1   # k in [1, n-1]
+        k = prng.randbelow(n - 1) + 1   # k in [1, n-1]
         r = to_int(G.power(g, k)) % n
         if r == 0:
             continue
@@ -234,7 +234,7 @@ def random_prime(bits: int) -> int:
     """A random prime with exactly this many bits (Miller-Rabin, 40 rounds)."""
     while True:
         # top bit set so it has the full length, bottom bit set so it is odd
-        n = secrets.randbits(bits) | (1 << (bits - 1)) | 1
+        n = prng.randbits(bits) | (1 << (bits - 1)) | 1
         if is_prime_miller_rabin(n, 40):
             return n
 
@@ -351,7 +351,7 @@ class ElGamalSignatureStack(SignatureStack):
 
     def generate_keys(self) -> tuple[int, int]:
         """Makes a new key pair (a, A = g^a mod p): (secret, public)."""
-        a = secrets.randbelow(self.p - 3) + 2   # a in [2, p-2]
+        a = prng.randbelow(self.p - 3) + 2   # a in [2, p-2]
         return a, pow(self.g, a, self.p)
 
     def sign_ints(self, message, key: int) -> tuple[int, int]:
@@ -382,7 +382,7 @@ class DSASignatureStack(SignatureStack):
         q = random_prime(q_bits)
         while True:
             # p = k*q + 1 with p_bits bits
-            k = secrets.randbits(p_bits - q_bits) | (1 << (p_bits - q_bits - 1))
+            k = prng.randbits(p_bits - q_bits) | (1 << (p_bits - q_bits - 1))
             k += k % 2   # k even, so p is odd
             p = k * q + 1
             if p.bit_length() == p_bits and is_prime_miller_rabin(p, 40):
@@ -396,7 +396,7 @@ class DSASignatureStack(SignatureStack):
 
     def generate_keys(self) -> tuple[int, int]:
         """Makes a new key pair (x, y = g^x mod p): (secret, public)."""
-        x = secrets.randbelow(self.q - 1) + 1   # x in [1, q-1]
+        x = prng.randbelow(self.q - 1) + 1   # x in [1, q-1]
         return x, pow(self.g, x, self.p)
 
     def sign_ints(self, message, key: int) -> tuple[int, int]:
@@ -424,7 +424,7 @@ class ECDSASignatureStack(SignatureStack):
 
     def generate_keys(self) -> tuple[int, EllipticPoint]:
         """Makes a new key pair (d, Q = dG): (secret, public)."""
-        d = secrets.randbelow(self.n - 1) + 1   # d in [1, n-1]
+        d = prng.randbelow(self.n - 1) + 1   # d in [1, n-1]
         return d, self.E.power(self.G, d)
 
     def sign_ints(self, message, key: int) -> tuple[int, int]:

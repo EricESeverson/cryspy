@@ -96,3 +96,11 @@ def test_keys_and_padding_use_the_stream():
     prng.seed()
     assert 1 <= a1 < G.order()
     assert (a1, blocks1) == (a2, blocks2)
+
+
+def test_token_hex():
+    prng.seed(8)
+    t = prng.token_hex(16)
+    prng.seed()
+    assert len(t) == 32 and int(t, 16) < 2**128
+    assert prng.token_hex(0) == ""

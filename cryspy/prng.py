@@ -474,3 +474,8 @@ def randrange(start: int, stop: int | None = None) -> int:
 def randint(a: int, b: int) -> int:
     """A random integer a <= x <= b."""
     return _stream.randint(a, b)
+
+
+def token_hex(nbytes: int) -> str:
+    """nbytes random bytes, written as 2 * nbytes hex digits (like secrets.token_hex)."""
+    return f"{_stream.randbits(8 * nbytes):0{2 * nbytes}x}" if nbytes else ""
