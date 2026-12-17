@@ -1,0 +1,1473 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PRNG Explorer v4</title>
+<style>
+:root {
+  --bg: #fafaf7; --panel: #ffffff; --ink: #1d1d1f; --muted: #6b6b70; --line: #d9d9de;
+  --new: #c0392b; --dot: 30, 90, 160; --dotB: 200, 110, 20; --good: #1e8449; --bad: #c0392b;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 18px; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+#toolbar { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+#toolbar .title { font-weight: 700; margin-right: 8px; }
+#toolbar .ver { color: var(--muted); font-weight: 400; font-size: 14px; }
+button { font: inherit; font-size: 16px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px;
+  background: #fff; cursor: pointer; }
+button:hover { background: #f0f0f3; }
+button.on { background: #1d1d1f; color: #fff; border-color: #1d1d1f; }
+.seg { display: inline-flex; }
+.seg button { border-radius: 0; margin-left: -1px; }
+.seg button:first-child { border-radius: 8px 0 0 8px; margin-left: 0; }
+.seg button:last-child { border-radius: 0 8px 8px 0; }
+.sep { width: 1px; height: 28px; background: var(--line); margin: 0 4px; }
+.spacer { flex: 1; }
+#toolbar input[type=number] { width: 100px; font: inherit; font-size: 16px; padding: 5px; border: 1px solid var(--line); border-radius: 6px; }
+#toolbar label { font-size: 15px; color: var(--muted); }
+.pop { position: relative; }
+.pop > .panel { display: none; position: absolute; right: 0; top: 42px; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 10px; padding: 14px 18px; box-shadow: 0 8px 24px rgba(0,0,0,.12); width: 520px; max-width: 92vw;
+  font-size: 16px; line-height: 1.45; }
+.pop.open > .panel { display: block; }
+main { padding: 16px; max-width: 1500px; margin: 0 auto; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+.card h3 { margin: 0 0 8px; font-size: 19px; }
+.row { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.gencard { width: 330px; flex: 0 0 330px; }
+.gencard select { font: inherit; font-size: 17px; padding: 5px; width: 100%; border: 1px solid var(--line); border-radius: 6px; }
+.gencard label { display: block; margin: 10px 0 3px; color: var(--muted); font-size: 14px; }
+.gencard input { width: 100%; font-family: ui-monospace, Menlo, monospace; font-size: 15px; padding: 6px;
+  border: 1px solid var(--line); border-radius: 6px; }
+.gencard .blurb { color: var(--muted); font-size: 15px; line-height: 1.4; margin-top: 10px; }
+.gencard .phelp { color: var(--muted); font-size: 13px; margin-top: 2px; }
+.gencard .presets { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.gencard .presets button { font-size: 14px; padding: 3px 8px; }
+.err { color: var(--bad); font-size: 15px; min-height: 1em; margin-top: 8px; }
+.view { flex: 1 1 520px; min-width: 0; }
+.viewbox { position: relative; }
+canvas.plot { display: block; background: #fff; border: 1px solid var(--line); border-radius: 10px; touch-action: none; }
+.hint { color: var(--muted); font-size: 13px; margin-top: 4px; }
+.seqbox { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px; overflow-y: auto;
+  font-family: ui-monospace, Menlo, monospace; font-size: 15px; line-height: 1.7; }
+.seqbox span { display: inline-block; padding: 0 5px; margin: 0 2px 2px 0; border-radius: 4px; background: #f3f3f5; }
+.seqbox.bits span { padding: 0 1px; margin: 0; background: none; }
+.seqbox span.newest { background: var(--new); color: #fff; }
+.seqbox .more { color: var(--muted); font-family: inherit; background: none; }
+.status { font-size: 17px; margin: 0 0 8px; }
+.status b { font-variant-numeric: tabular-nums; }
+.stats { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px; }
+.stats .card { flex: 1 1 300px; min-width: 280px; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 16px; }
+.kv .k { color: var(--muted); }
+.kv .v { font-variant-numeric: tabular-nums; }
+.small { font-size: 13px; color: var(--muted); line-height: 1.4; margin-top: 8px; }
+canvas.chart { display: block; width: 100%; height: 180px; }
+#compare .side { flex: 1 1 600px; min-width: 0; }
+#compare .side .row { flex-wrap: nowrap; }
+#compare .gencard { width: 260px; flex: 0 0 260px; }
+table.cmp { border-collapse: collapse; font-size: 16px; width: 100%; }
+table.cmp th, table.cmp td { border-bottom: 1px solid var(--line); padding: 6px 10px; text-align: left; }
+table.cmp td { font-variant-numeric: tabular-nums; }
+table.cmp th { color: var(--muted); font-weight: 600; }
+.tagA { color: rgb(var(--dot)); font-weight: 700; } .tagB { color: rgb(var(--dotB)); font-weight: 700; }
+.hidden { display: none !important; }
+button:disabled { opacity: .35; cursor: default; }
+button:disabled:hover { background: #fff; } button.on:disabled:hover { background: #1d1d1f; }
+
+/* Squaring map tab (Blum Blum Shub) */
+#squaring .sqbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 6px; }
+#squaring .sqbar label { display: flex; align-items: center; gap: 6px; font-size: 16px; color: var(--ink); }
+#squaring .sqbar input[type=text] { font: inherit; font-size: 16px; width: 5.5em; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; }
+#squaring .sqbar select { font: inherit; font-size: 16px; padding: 3px 6px; }
+#squaring .fact { color: var(--muted); min-width: 7em; }
+#squaring .note { color: var(--muted); font-size: 15px; margin: 2px 0 6px; min-height: 1.2em; }
+#squaring .sqstatus { font-size: 21px; margin: 2px 0 8px; min-height: 1.5em; font-variant-numeric: tabular-nums; }
+#squaring .sqstatus b { color: var(--new); }
+#squaring .pics { height: calc(100vh - 330px); min-height: 380px; display: grid; gap: 10px;
+  grid-template-columns: minmax(0,1fr) minmax(0,2fr); grid-template-rows: minmax(0,1fr) minmax(0,1fr); }
+#squaring .pics.one { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr); }
+#squaring .pic { border: 1px solid var(--line); border-radius: 12px; padding: 6px 8px; background: var(--panel);
+  display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+#squaring .pic.big { grid-column: 2; grid-row: 1 / span 2; }
+#squaring .pics.one .pic.big { grid-column: 1; grid-row: 1; }
+#squaring .pic h3 { margin: 0 4px; font-size: 18px; }
+#squaring .pic .sub { margin: 0 4px 2px; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+#squaring svg { flex: 1; min-height: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+#squaring svg.drag { cursor: grabbing; }
+#squaring .bits { margin-top: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel);
+  padding: 6px 10px; overflow-x: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#squaring .bits .lab { display: inline-block; vertical-align: top; color: var(--muted); font-size: 14px; line-height: 1.6; margin-right: 10px; }
+#squaring .bits .col { display: inline-block; text-align: center; margin-right: 6px; font-size: 14px; line-height: 1.6; vertical-align: top; }
+#squaring .bits .col .b { font-size: 19px; font-weight: 700; }
+#squaring .bits .col.cur { color: var(--new); }
+#squaring .bits .col.x0 { color: var(--muted); }
+#squaring circle.n { stroke: rgb(30,90,160); stroke-width: 1.2; cursor: pointer; }
+#squaring circle.n.cyc { fill: rgb(30,90,160); }
+#squaring circle.n.tail { fill: #fff; }
+#squaring.bitcolor circle.n.even { fill: rgb(30,90,160); stroke: rgb(30,90,160); }
+#squaring.bitcolor circle.n.odd { fill: rgb(230,160,40); stroke: rgb(230,160,40); }
+#squaring circle.n.on { stroke: var(--new); stroke-width: 3; }
+#squaring circle.n.cur { stroke: var(--new); stroke-width: 5; }
+#squaring line.e { stroke: #c4c4cc; stroke-width: 1; }
+#squaring circle.ring { fill: none; stroke: #c4c4cc; stroke-width: 1.2; }
+#squaring path.loop { fill: none; stroke: #c4c4cc; stroke-width: 1.2; }
+#squaring path.walk { fill: none; stroke: var(--new); stroke-width: 3; stroke-linejoin: round; opacity: .85; }
+#squaring text.lbl { font-size: 11px; text-anchor: middle; dominant-baseline: central; pointer-events: none; fill: var(--ink); }
+#squaring text.lbl.oncyc { fill: #fff; }
+#squaring.bitcolor text.lbl { fill: #1d1d1f; }
+.gotomap { margin-top: 12px; }
+/* Inside tab */
+#insideA { font-size: 17px; }
+#insideA .cap { color: var(--muted); font-size: 15px; margin: 4px 0 10px; line-height: 1.4; }
+#insideA .now { font-size: 18px; margin: 8px 0; min-height: 1.5em; }
+#insideA canvas { display: block; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.igrid { display: grid; grid-template-columns: repeat(4, 118px); gap: 6px; margin: 6px 0; }
+.icell { border: 2px solid var(--line); border-radius: 8px; padding: 6px 4px; text-align: center;
+  font-family: ui-monospace, Menlo, monospace; font-size: 17px; background: #fff; position: relative; }
+.icell .ix { position: absolute; left: 4px; top: 0; font-size: 10px; color: var(--muted); }
+.icell.c { background: #f6e7c8; } .icell.k { background: #d9e8f7; } .icell.t { background: #dcefdc; } .icell.n { background: #efdcef; }
+.icell.qr { border-color: #c0392b; box-shadow: 0 0 0 2px #c0392b; }
+.icell.used { color: #b5b5bb; }
+.icell.out { border-color: #1e8449; box-shadow: 0 0 0 3px #1e8449; }
+.legend span { display: inline-block; padding: 1px 8px; border-radius: 5px; margin-right: 6px; font-size: 14px; }
+.reg { display: flex; flex-wrap: wrap; gap: 2px; margin: 8px 0; }
+.reg b { display: inline-block; width: 22px; height: 30px; line-height: 30px; text-align: center; border: 1px solid var(--line);
+  border-radius: 4px; font-family: ui-monospace, Menlo, monospace; font-weight: 400; background: #fff; }
+.reg b.tap { background: #fde3cf; border-color: #c86e14; }
+.reg b.outbit { border-color: #c0392b; border-width: 2px; }
+.reg b.inbit { background: #d9e8f7; }
+.reg b.cur { background: #c0392b; color: #fff; }
+.reg b.used { background: #ededf0; color: #9a9aa0; }
+.reg b.empty { color: transparent; }
+table.ops { border-collapse: collapse; font-family: ui-monospace, Menlo, monospace; font-size: 15px; }
+table.ops td { padding: 3px 10px 3px 0; white-space: nowrap; }
+table.ops td.lbl { font-family: -apple-system, sans-serif; color: var(--muted); }
+table.ops .chg { color: #c0392b; font-weight: 700; }
+.bar { position: relative; height: 26px; border: 1px solid var(--line); border-radius: 6px; background: #fff; margin: 8px 0 22px; }
+.bar .mk { position: absolute; top: -4px; width: 3px; height: 32px; background: #c0392b; }
+.bar .lo, .bar .hi { position: absolute; top: 28px; font-size: 13px; color: var(--muted); }
+.bar .hi { right: 0; }
+</style>
+</head>
+<body>
+
+<div id="toolbar">
+  <span class="title">PRNG Explorer <span class="ver" id="ver">v4</span></span>
+  <span class="seg"><button id="tabInside" class="on">Algorithm Walkthrough</button><button id="tabExplore">Explore</button><button id="tabCompare">Compare</button><button id="tabSquare" title="Blum Blum Shub only: every number mod p·q and where squaring sends it">Squaring map</button></span>
+  <span class="sep"></span>
+  <button id="bNext">Next</button>
+  <button id="bNext10">Next 10</button>
+  <button id="bAll">Whole sequence</button>
+  <button id="bReset">Reset</button>
+  <label for="len">Length</label><input type="number" id="len" value="1000" min="1" max="200000" step="1">
+  <span class="sep"></span>
+  <span class="seg"><button data-view="seq" class="on">Sequence</button><button data-view="2d">2D</button><button data-view="3d">3D</button></span>
+  <span class="spacer"></span>
+  <span class="pop" id="aboutPop"><button id="aboutBtn">About</button>
+    <div class="panel">
+      <p style="margin-top:0"><b>What this runs.</b> Each generator is a line-for-line JavaScript port of the
+      matching function in <span class="mono">cryspy/prng.py</span> on this branch: same parameters, same seeding,
+      same bit packing, so the same inputs give the same list of numbers (checked against the Python for every
+      default setting). Nothing here is simulated.</p>
+      <p><b>Natural format vs. plots.</b> The Sequence view shows each generator's own output (integers mod m,
+      32-bit words, or packed bits). The 2D and 3D plots and the histogram divide every output by its range
+      (m for the LCG, 2<sup>32</sup> for Mersenne Twister and ChaCha20, 2<sup>bits per value</sup> for the
+      others), so every generator lands in the unit square or cube.</p>
+      <p><b>Statistics</b> follow <span class="mono">cryspy/sequence_analysis.py</span>: empirical Shannon
+      entropy of the raw outputs, <span class="mono">find_period</span> (looks only at outputs), and
+      autocorrelation of the centered outputs. The dashed band on the autocorrelation chart is
+      &plusmn;2/&radic;n, roughly where an ideal random sequence's values would fall.</p>
+      <p style="margin-bottom:0"><b>Plots:</b> scroll to zoom, drag to pan (2D) or rotate (3D), double-click to reset.</p>
+    </div>
+  </span>
+</div>
+
+<main>
+  <!-- Explore -->
+  <section id="explore">
+    <div class="row">
+      <div class="card gencard" id="genA"></div>
+      <div class="view">
+        <div class="status" id="statusA"></div>
+        <div class="viewbox" id="viewA"></div>
+        <div id="insideA" class="hidden"></div>
+      </div>
+    </div>
+    <div class="stats" id="statsA"></div>
+  </section>
+
+  <!-- Compare -->
+  <section id="compare" class="hidden">
+    <div class="row">
+      <div class="side">
+        <div class="row"><div class="card gencard" id="genC1"></div>
+          <div class="view"><div class="status" id="statusC1"></div><div class="viewbox" id="viewC1"></div></div></div>
+      </div>
+      <div class="side">
+        <div class="row"><div class="card gencard" id="genC2"></div>
+          <div class="view"><div class="status" id="statusC2"></div><div class="viewbox" id="viewC2"></div></div></div>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="card" style="flex: 1 1 520px"><h3>Side by side</h3><table class="cmp" id="cmpTable"></table>
+        <div class="small">Both sequences always have the same number of outputs. Entropy depends on the range:
+        compare each one to its own maximum.</div></div>
+      <div class="card"><h3>Frequency distribution</h3><canvas class="chart" id="cmpHist"></canvas>
+        <div class="small">Outputs divided by their range, in 32 bins (or one bin per value for small ranges).</div></div>
+      <div class="card"><h3>Autocorrelation, lags 1 to 50</h3><canvas class="chart" id="cmpAuto"></canvas>
+        <div class="small">Dashed band: &plusmn;2/&radic;n.</div></div>
+    </div>
+  </section>
+  <!-- Squaring map (Blum Blum Shub) -->
+  <section id="squaring" class="hidden">
+    <div class="sqbar">
+      <label>N = p · q <input id="sqN" type="text" value="2033"></label>
+      <span class="fact" id="sqFact"></span>
+      <label>examples <select id="sqEx">
+        <option value="">choose</option>
+        <option value="2033">2033 = 19 · 107</option>
+        <option value="1081">1081 = 23 · 47</option>
+        <option value="209">209 = 11 · 19</option>
+        <option value="77">77 = 7 · 11</option>
+        <option value="21">21 = 3 · 7</option>
+        <option value="2047">2047 = 23 · 89 (89 is 1 mod 4)</option>
+        <option value="107">107 (a prime alone)</option>
+        <option value="499">499 (a prime alone)</option>
+      </select></label>
+      <label>start x₀ <input id="sqX0" type="text" value="4" style="width:4.5em"></label>
+      <button id="sqStep">Step</button>
+      <button id="sqRun">Run</button>
+      <button id="sqReset">Reset</button>
+      <label><input type="checkbox" id="sqBits"> colour by last bit</label>
+    </div>
+    <div class="note" id="sqNote"></div>
+    <div class="sqstatus" id="sqStatus"></div>
+    <div class="pics" id="sqPics">
+      <div class="pic" id="sqPic-p"><h3 id="sqH-p"></h3><div class="sub" id="sqS-p"></div><svg id="sqSvg-p"></svg></div>
+      <div class="pic" id="sqPic-q"><h3 id="sqH-q"></h3><div class="sub" id="sqS-q"></div><svg id="sqSvg-q"></svg></div>
+      <div class="pic big" id="sqPic-N"><h3 id="sqH-N"></h3><div class="sub" id="sqS-N"></div><svg id="sqSvg-N"></svg></div>
+    </div>
+    <div class="bits" id="sqBitsStrip"></div>
+    <div class="small" style="margin-top:6px">Every number from 0 to N − 1 is a dot with an arrow to x² mod N: each piece is a cycle (filled dots on a ring, turning clockwise) with the numbers that lead into it. By CRT, x mod N is the pair (x mod p, x mod q), and squaring squares both. Click a dot to walk from it. Drag to move, scroll to zoom, double-click to fit.</div>
+  </section>
+</main>
+
+<!-- ============================================================
+     Core: generators and statistics. No DOM; tested outside the browser.
+     ============================================================ -->
+<script id="core">
+"use strict";
+const MASK32 = 0xFFFFFFFFn;
+
+function parseBig(text, name) {
+  const t = String(text).trim().replace(/_/g, "");
+  if (!/^-?(0x[0-9a-fA-F]+|0b[01]+|\d+)$/.test(t)) throw new Error(name + " must be an integer");
+  return t.startsWith("-") ? -BigInt(t.slice(1)) : BigInt(t);
+}
+function parseSmall(text, name, lo, hi) {
+  const v = parseBig(text, name);
+  if (v < BigInt(lo) || v > BigInt(hi)) throw new Error(name + " must be between " + lo + " and " + hi);
+  return Number(v);
+}
+
+/* Bit-at-a-time generators pack bits_per_value bits per output, most significant first (prng._pack_bits). */
+function packer(nextBit, bpv) {
+  return () => { let v = 0; for (let i = 0; i < bpv; i++) v = 2 * v + nextBit(); return v; };
+}
+
+// ---------------- LCG: x -> (a x + c) mod m, output x ----------------
+function makeLCG(p) {
+  const seed = parseBig(p.seed, "seed"), a = parseBig(p.a, "a"), c = parseBig(p.c, "c"), m = parseBig(p.m, "m");
+  if (m <= 0n) throw new Error("m must be positive");
+  if (m > 2n ** 53n) throw new Error("m must be at most 2^53 in this page");
+  if (seed < 0n || seed >= m) throw new Error("seed must satisfy 0 <= seed < m");
+  let x = seed;
+  const g = { range: Number(m), trace: null, peek: () => ({ x, a, c, m }),
+    next() {
+      const prev = x, big = a * prev + c;
+      x = (big % m + m) % m;
+      g.trace = { prev, big, q: (big - x) / m, x, a, c, m };
+      return Number(x);
+    } };
+  return g;
+}
+
+// ---------------- LFSR (Fibonacci), output lowest bit ----------------
+function makeLFSR(p) {
+  const width = parseSmall(p.width, "width", 1, 256);
+  const seed = parseBig(p.seed, "seed");
+  const taps = String(p.taps).split(/[\s,]+/).filter(s => s).map(s => parseSmall(s, "each tap", 1, width));
+  const bpv = parseSmall(p.bpv, "bits per value", 1, 32);
+  if (!(seed > 0n && seed < 2n ** BigInt(width))) throw new Error("seed must satisfy 0 < seed < 2^width");
+  if (!taps.includes(width)) throw new Error("taps must include width");
+  const W = BigInt(width), shifts = taps.map(t => BigInt(width - t));
+  let state = seed, steps = [];
+  function nextBit() {
+    const before = state;
+    const out = Number(state & 1n);
+    let fb = 0n;
+    for (const s of shifts) fb ^= (state >> s) & 1n;
+    state = (state >> 1n) | (fb << (W - 1n));
+    steps.push({ before, after: state, out, fb: Number(fb) });
+    return out;
+  }
+  const pack = packer(nextBit, bpv);
+  const g = { range: 2 ** bpv, bpv, trace: null, peek: () => ({ state, width, taps }),
+    next() { steps = []; const v = pack(); g.trace = { steps, width, taps, value: v, bpv }; return v; } };
+  return g;
+}
+
+// ---------------- Mersenne Twister MT19937, init_genrand seeding ----------------
+function makeMT(p) {
+  const seed = parseBig(p.seed, "seed");
+  if (seed < 0n || seed >= 2n ** 32n) throw new Error("seed must satisfy 0 <= seed < 2^32");
+  const mt = new Uint32Array(624);
+  mt[0] = Number(seed);
+  for (let i = 1; i < 624; i++) {
+    const prev = mt[i - 1];
+    mt[i] = (Math.imul(1812433253, (prev ^ (prev >>> 30)) >>> 0) + i) >>> 0;
+  }
+  let index = 624, twists = 0;
+  const g = { range: 2 ** 32, trace: null, peek: () => ({ mt: Uint32Array.from(mt), index, twists }),
+    next() {
+    let before = null;
+    if (index === 624) {
+      if (g.tracing) before = Uint32Array.from(mt);
+      for (let i = 0; i < 624; i++) {
+        const y = ((mt[i] & 0x80000000) | (mt[(i + 1) % 624] & 0x7FFFFFFF)) >>> 0;
+        let v = (mt[(i + 397) % 624] ^ (y >>> 1)) >>> 0;
+        if (y & 1) v = (v ^ 0x9908B0DF) >>> 0;
+        mt[i] = v;
+      }
+      index = 0; twists++;
+    }
+    const at = index;
+    let y = mt[index++];
+    const temper = [y];
+    y = (y ^ (y >>> 11)) >>> 0; temper.push(y);
+    y = (y ^ ((y << 7) & 0x9D2C5680)) >>> 0; temper.push(y);
+    y = (y ^ ((y << 15) & 0xEFC60000)) >>> 0; temper.push(y);
+    y = (y ^ (y >>> 18)) >>> 0; temper.push(y);
+    g.trace = { before, after: before ? Uint32Array.from(mt) : null, mt, at, temper, twists };
+    return y;
+  } };
+  return g;
+}
+
+// ---------------- Blum Blum Shub: x -> x^2 mod pq, output lowest bit ----------------
+function makeBBS(p) {
+  const seed = parseBig(p.seed, "seed"), P = parseBig(p.p, "p"), Q = parseBig(p.q, "q");
+  const bpv = parseSmall(p.bpv, "bits per value", 1, 32);
+  if (P % 4n !== 3n || Q % 4n !== 3n) throw new Error("p and q must both be 3 mod 4");
+  if (P === Q) throw new Error("p and q must be different");
+  const M = P * Q;
+  if (!(seed > 1n && seed < M) || seed % P === 0n || seed % Q === 0n)
+    throw new Error("seed must satisfy 1 < seed < p*q, coprime to p*q");
+  let x = seed * seed % M, steps = [];
+  function nextBit() { const prev = x; x = x * x % M; steps.push({ prev, x, bit: Number(x & 1n) }); return Number(x & 1n); }
+  const pack = packer(nextBit, bpv);
+  const g = { range: 2 ** bpv, bpv, trace: null, peek: () => ({ x, M, P, Q }),
+    next() { steps = []; const v = pack(); g.trace = { steps, M, value: v, bpv }; return v; } };
+  return g;
+}
+
+// ---------------- SHA-256 (FIPS 180-4), for the hash-based generator ----------------
+const SHA_K = new Uint32Array([
+  0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+  0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+  0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+  0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+  0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+  0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+  0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+  0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
+function sha256(bytes) {
+  const len = bytes.length, total = Math.ceil((len + 9) / 64) * 64;
+  const m = new Uint8Array(total); m.set(bytes); m[len] = 0x80;
+  const bitLen = len * 8;
+  for (let i = 0; i < 4; i++) m[total - 1 - i] = (bitLen >>> (8 * i)) & 0xff;
+  const H = new Uint32Array([0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19]);
+  const w = new Uint32Array(64);
+  const rotr = (x, k) => (x >>> k) | (x << (32 - k));
+  for (let off = 0; off < total; off += 64) {
+    for (let i = 0; i < 16; i++)
+      w[i] = (m[off + 4*i] << 24) | (m[off + 4*i + 1] << 16) | (m[off + 4*i + 2] << 8) | m[off + 4*i + 3];
+    for (let i = 16; i < 64; i++) {
+      const s0 = rotr(w[i-15], 7) ^ rotr(w[i-15], 18) ^ (w[i-15] >>> 3);
+      const s1 = rotr(w[i-2], 17) ^ rotr(w[i-2], 19) ^ (w[i-2] >>> 10);
+      w[i] = (w[i-16] + s0 + w[i-7] + s1) | 0;
+    }
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+      const ch = (e & f) ^ (~e & g);
+      const t1 = (h + S1 + ch + SHA_K[i] + w[i]) | 0;
+      const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const t2 = (S0 + maj) | 0;
+      h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+    }
+    H[0] += a; H[1] += b; H[2] += c; H[3] += d; H[4] += e; H[5] += f; H[6] += g; H[7] += h;
+  }
+  const out = new Uint8Array(32);
+  for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) out[4*i + j] = (H[i] >>> (24 - 8*j)) & 0xff;
+  return out;
+}
+
+// ---------------- Hash-based: block i = SHA-256(seed || i), 8 bytes each, big-endian ----------------
+function makeHash(p) {
+  const seed = parseBig(p.seed, "seed");
+  const bpv = parseSmall(p.bpv, "bits per value", 1, 32);
+  if (seed < 0n || seed >= 2n ** 64n) throw new Error("seed must satisfy 0 <= seed < 2^64");
+  let counter = 0n, bits = [], pos = 0, used = 0, blocks = [];
+  function refill() {
+    const data = new Uint8Array(16);
+    for (let i = 0; i < 8; i++) {
+      data[7 - i] = Number((seed >> BigInt(8 * i)) & 0xffn);
+      data[15 - i] = Number((counter >> BigInt(8 * i)) & 0xffn);
+    }
+    const out = sha256(data);
+    blocks.push({ counter, input: data, output: out });
+    if (blocks.length > 2) blocks.shift();
+    counter++;
+    bits = bits.slice(pos); pos = 0;
+    for (const byte of out) for (let k = 7; k >= 0; k--) bits.push((byte >> k) & 1);
+  }
+  function nextBit() { if (pos >= bits.length) refill(); used++; return bits[pos++]; }
+  const pack = packer(nextBit, bpv);
+  const g = { range: 2 ** bpv, bpv, trace: null, peek: () => ({ seed, counter, used }),
+    next() { const start = used; const v = pack();
+      g.trace = { start, end: used, blocks: blocks.slice(), value: v, bpv }; return v; } };
+  return g;
+}
+
+// ---------------- ChaCha20 keystream words (RFC 8439 block function) ----------------
+function chachaBlock(keyWords, counter, nonceWords, record) {
+  const init = new Uint32Array(16);
+  init.set([0x61707865, 0x3320646E, 0x79622D32, 0x6B206574]);
+  init.set(keyWords, 4); init[12] = counter >>> 0; init.set(nonceWords, 13);
+  const s = new Uint32Array(init);
+  if (record) { record.init = Uint32Array.from(init); record.snaps = []; }
+  const rotl = (x, k) => ((x << k) | (x >>> (32 - k))) >>> 0;
+  function qr(a, b, c, d) {
+    s[a] += s[b]; s[d] = rotl(s[d] ^ s[a], 16);
+    s[c] += s[d]; s[b] = rotl(s[b] ^ s[c], 12);
+    s[a] += s[b]; s[d] = rotl(s[d] ^ s[a], 8);
+    s[c] += s[d]; s[b] = rotl(s[b] ^ s[c], 7);
+    if (record) record.snaps.push({ cells: [a, b, c, d], s: Uint32Array.from(s) });
+  }
+  for (let r = 0; r < 10; r++) {
+    qr(0, 4, 8, 12); qr(1, 5, 9, 13); qr(2, 6, 10, 14); qr(3, 7, 11, 15);
+    qr(0, 5, 10, 15); qr(1, 6, 11, 12); qr(2, 7, 8, 13); qr(3, 4, 9, 14);
+  }
+  for (let i = 0; i < 16; i++) s[i] += init[i];
+  return s;
+}
+function makeChaCha(p) {
+  const seed = parseBig(p.seed, "seed"), nonce = parseBig(p.nonce, "nonce");
+  if (seed < 0n || seed >= 2n ** 256n) throw new Error("seed must satisfy 0 <= seed < 2^256");
+  if (nonce < 0n || nonce >= 2n ** 96n) throw new Error("nonce must satisfy 0 <= nonce < 2^96");
+  // seed.to_bytes(32, "little") read as little-endian words: word i is bits 32i..32i+31.
+  const key = [], non = [];
+  for (let i = 0; i < 8; i++) key.push(Number((seed >> BigInt(32 * i)) & MASK32));
+  for (let i = 0; i < 3; i++) non.push(Number((nonce >> BigInt(32 * i)) & MASK32));
+  let counter = 0, block = null, idx = 16, rec = null;
+  const g = { range: 2 ** 32, trace: null,
+    peek: () => { const r = {}; chachaBlock(key, counter, non, r); return { init: r.init, counter }; },
+    next() {
+      let fresh = false;
+      if (idx === 16) { rec = { counter }; block = chachaBlock(key, counter++, non, g.tracing ? rec : null); rec.out = Uint32Array.from(block); idx = 0; fresh = true; }
+      g.trace = { rec, idx, fresh };
+      return block[idx++];
+    } };
+  return g;
+}
+
+const GENERATORS = {
+  lcg: { name: "Linear congruential (LCG)", py: "linear_congruential_generator", make: makeLCG,
+    params: [["seed", "seed", "1", "0 <= seed < m"], ["a", "a (multiplier)", "65539", ""],
+             ["c", "c (increment)", "0", ""], ["m", "m (modulus)", "2147483648", "at most 2^53 here"]],
+    presets: { "RANDU": { seed: "1", a: "65539", c: "0", m: "2147483648" },
+               "glibc-style": { seed: "1", a: "1103515245", c: "12345", m: "2147483648" },
+               "tiny m = 64": { seed: "1", a: "13", c: "1", m: "64" } },
+    blurb: "One multiply and add mod m per step. Each output is the whole state, so seeing one output tells you the next. The RANDU preset (an IBM generator from the 1960s) looks fine in 2D, then falls onto 15 planes in 3D." },
+  lfsr: { name: "Linear feedback shift register", py: "linear_feedback_shift_register", make: makeLFSR,
+    params: [["seed", "seed (register contents)", "0xACE1", "0 < seed < 2^width"],
+             ["taps", "taps", "16, 14, 13, 11", "must include width"],
+             ["width", "width (bits)", "16", ""], ["bpv", "bits per value", "8", "1 to 32"]],
+    blurb: "A register of bits. Each step outputs the lowest bit and shifts in the XOR of the tapped bits. The default taps give the maximal period 2^16 - 1 bits. Every bit is a linear function of the seed, so a few dozen output bits reveal the whole register." },
+  mt: { name: "Mersenne Twister (MT19937)", py: "mersenne_twister", make: makeMT,
+    params: [["seed", "seed", "5489", "0 <= seed < 2^32"]],
+    blurb: "624 words of state, regenerated in batches (the twist), and each word scrambled (tempered) before output. Period 2^19937 - 1 and excellent statistics, but the tempering can be undone, so 624 consecutive outputs give away the entire state." },
+  bbs: { name: "Blum Blum Shub", py: "blum_blum_shub", make: makeBBS,
+    presets: { "small enough to draw: 19 · 107": { seed: "2", p: "19", q: "107" }, "default: 499 · 547": { seed: "2026", p: "499", q: "547" } },
+    params: [["seed", "seed", "2026", "1 < seed < pq, coprime to pq"], ["p", "p (prime, 3 mod 4)", "499", ""],
+             ["q", "q (prime, 3 mod 4)", "547", ""], ["bpv", "bits per value", "8", "1 to 32"]],
+    blurb: "Square mod M = pq and output the lowest bit. Predicting the bits is as hard as factoring M, which makes it cryptographically secure when p and q are huge, and slow. With the small default primes the period is short enough to see. (Primality of p and q is not checked, as in prng.py.)" },
+  hash: { name: "SHA-256 counter mode", py: "hash_based_generator", make: makeHash,
+    params: [["seed", "seed", "0", "0 <= seed < 2^64"], ["bpv", "bits per value", "32", "1 to 32"]],
+    blurb: "Block i is SHA-256(seed || i), seed and i as 8 bytes each. The 256-bit blocks are joined and cut into values. Predicting the next output means inverting or breaking SHA-256." },
+  chacha: { name: "ChaCha20", py: "chacha20", make: makeChaCha,
+    params: [["seed", "seed (256-bit key)", "0", "0 <= seed < 2^256"], ["nonce", "nonce", "0", "0 <= nonce < 2^96"]],
+    blurb: "The seed is the key. Blocks 0, 1, 2, ... of the ChaCha20 keystream are output as 32-bit words, 16 per block. This is the generator behind /dev/urandom on Linux and arc4random on macOS." },
+};
+
+// ---------------- Statistics (cryspy/sequence_analysis.py) ----------------
+function shannonEntropy(values) {
+  if (!values.length) return 0;
+  const counts = new Map();
+  for (const v of values) counts.set(v, (counts.get(v) || 0) + 1);
+  let h = 0; const n = values.length;
+  for (const c of counts.values()) h -= (c / n) * Math.log2(c / n);
+  return h;
+}
+function distinctCount(values) { return new Set(values).size; }
+function findPeriod(values) {
+  const length = values.length; let best = null;
+  for (let period = 1; period <= Math.floor(length / 2); period++) {
+    let start = length - period;
+    while (start > 0 && values[start - 1] === values[start - 1 + period]) start--;
+    if (length - start >= 2 * period) {
+      if (best === null || start < best[0]) best = [start, period];
+      if (start === 0) break;
+    }
+  }
+  return best;
+}
+function autocorrelation(values, maxLag) {
+  const n = values.length;
+  if (n < 2) return null;
+  let mean = 0; for (const v of values) mean += v; mean /= n;
+  const x = Float64Array.from(values, v => v - mean);
+  let den = 0; for (const v of x) den += v * v;
+  if (den === 0) return null;
+  maxLag = Math.min(maxLag, n - 1);
+  const out = [];
+  for (let lag = 0; lag <= maxLag; lag++) {
+    let s = 0; for (let i = 0; i + lag < n; i++) s += x[i] * x[i + lag];
+    out.push(s / den);
+  }
+  return out;
+}
+</script>
+
+<!-- ============================================================
+     UI
+     ============================================================ -->
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+let N = 1000;
+let view = "seq";
+let tab = "inside";
+
+/* A Source is one generator with its parameters and the outputs so far. */
+class Source {
+  constructor(key, cardEl, viewEl, statusEl, color) {
+    this.cardEl = cardEl; this.viewEl = viewEl; this.statusEl = statusEl; this.color = color;
+    this.values = []; this.gen = null; this.error = ""; this.params = {};
+    this.plot = new Plot(viewEl, color);
+    this.setKind(key);
+  }
+  setKind(key) {
+    this.key = key;
+    const g = GENERATORS[key];
+    this.params = {}; for (const [k, , d] of g.params) this.params[k] = d;
+    this.buildCard();
+    this.rebuild(0);
+  }
+  buildCard() {
+    const g = GENERATORS[this.key];
+    const c = this.cardEl; c.innerHTML = "";
+    const sel = document.createElement("select");
+    for (const [k, gg] of Object.entries(GENERATORS)) {
+      const o = document.createElement("option"); o.value = k; o.textContent = gg.name; sel.appendChild(o);
+    }
+    sel.value = this.key;
+    sel.onchange = () => { const n = this.values.length; this.setKind(sel.value); this.rebuild(n); refresh(); };
+    c.appendChild(sel);
+    const py = document.createElement("div"); py.className = "phelp mono"; py.textContent = "prng." + g.py; c.appendChild(py);
+    if (g.presets) {
+      const pr = document.createElement("div"); pr.className = "presets";
+      for (const [name, vals] of Object.entries(g.presets)) {
+        const b = document.createElement("button"); b.textContent = name;
+        b.onclick = () => { Object.assign(this.params, vals); this.buildCard(); this.rebuild(this.values.length); refresh(); };
+        pr.appendChild(b);
+      }
+      c.appendChild(pr);
+    }
+    for (const [k, label, , help] of g.params) {
+      const l = document.createElement("label"); l.textContent = label; c.appendChild(l);
+      const inp = document.createElement("input"); inp.value = this.params[k]; inp.spellcheck = false;
+      inp.onchange = () => { this.params[k] = inp.value; this.rebuild(this.values.length); refresh(); };
+      c.appendChild(inp);
+      if (help) { const h = document.createElement("div"); h.className = "phelp"; h.textContent = help; c.appendChild(h); }
+    }
+    this.errEl = document.createElement("div"); this.errEl.className = "err"; c.appendChild(this.errEl);
+    const bl = document.createElement("div"); bl.className = "blurb"; bl.textContent = g.blurb; c.appendChild(bl);
+  }
+  rebuild(count) {
+    this.values = []; this.error = "";
+    try { this.gen = GENERATORS[this.key].make(this.params); }
+    catch (e) { this.gen = null; this.error = e.message; }
+    this.errEl.textContent = this.error;
+    this.advance(count);
+  }
+  advance(k) {
+    if (!this.gen) return;
+    k = Math.min(k, N - this.values.length);
+    for (let i = 0; i < k; i++) this.values.push(this.gen.next());
+  }
+  get range() { return this.gen ? this.gen.range : 1; }
+  get bitsOnly() { return this.gen && this.gen.bpv === 1; }
+  stats() {
+    if (this._statsFor === this.values.length + ":" + this.key) return this._stats;
+    const v = this.values, s = {};
+    s.n = v.length;
+    s.entropy = shannonEntropy(v);
+    s.maxEntropy = v.length ? Math.log2(Math.min(this.range, v.length)) : 0;
+    s.distinct = distinctCount(v);
+    s.period = v.length >= 2 ? findPeriod(v) : null;
+    s.auto = autocorrelation(v, 50);
+    let mean = 0; for (const x of v) mean += x / this.range; s.meanU = v.length ? mean / v.length : NaN;
+    this._statsFor = this.values.length + ":" + this.key; this._stats = s;
+    return s;
+  }
+  invalidate() { this._statsFor = null; }
+}
+
+// ---------------- Plot: sequence list, 2D, 3D ----------------
+class Plot {
+  constructor(host, color) {
+    this.host = host; this.color = color;
+    this.seq = document.createElement("div"); this.seq.className = "seqbox";
+    this.canvas = document.createElement("canvas"); this.canvas.className = "plot";
+    this.hint = document.createElement("div"); this.hint.className = "hint";
+    host.append(this.seq, this.canvas, this.hint);
+    this.resetCamera();
+    this.attach();
+  }
+  resetCamera() { this.zoom = 1; this.panX = 0; this.panY = 0; this.yaw = -0.6; this.pitch = 0.45; }
+  attach() {
+    const c = this.canvas; let drag = null;
+    c.addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY }; c.setPointerCapture(e.pointerId); });
+    c.addEventListener("pointermove", e => {
+      if (!drag) return;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag = { x: e.clientX, y: e.clientY };
+      if (this.mode === "3d") { this.yaw += dx * 0.01; this.pitch = Math.max(-1.5, Math.min(1.5, this.pitch + dy * 0.01)); }
+      else { this.panX += dx / (this.size * this.zoom); this.panY -= dy / (this.size * this.zoom); }
+      this.draw();
+    });
+    c.addEventListener("pointerup", () => drag = null);
+    c.addEventListener("dblclick", () => { this.resetCamera(); this.draw(); });
+    c.addEventListener("wheel", e => {
+      e.preventDefault();
+      const f = Math.exp(-e.deltaY * 0.0015);
+      if (this.mode === "2d") {
+        // keep the point under the mouse fixed
+        const r = c.getBoundingClientRect();
+        const [ux, uy] = this.toData2(e.clientX - r.left, e.clientY - r.top);
+        this.zoom = Math.max(1, Math.min(4000, this.zoom * f));
+        const [vx, vy] = this.toData2(e.clientX - r.left, e.clientY - r.top);
+        this.panX += vx - ux; this.panY += vy - uy;
+      } else this.zoom = Math.max(0.4, Math.min(20, this.zoom * f));
+      this.draw();
+    }, { passive: false });
+  }
+  render(src, mode, size) {
+    this.src = src; this.mode = mode; this.size = size;
+    this.seq.classList.toggle("hidden", mode !== "seq");
+    this.canvas.classList.toggle("hidden", mode === "seq");
+    this.hint.textContent = mode === "2d" ? "Points (xₙ, xₙ₊₁), each divided by the range. Scroll to zoom, drag to pan, double-click to reset."
+      : mode === "3d" ? "Points (xₙ, xₙ₊₁, xₙ₊₂), each divided by the range. Drag to rotate, scroll to zoom, double-click to reset."
+      : "";
+    if (mode === "seq") this.drawSeq(size); else this.draw();
+  }
+  drawSeq(size) {
+    const v = this.src.values, box = this.seq, LIMIT = 4000;
+    box.style.height = size + "px";
+    box.classList.toggle("bits", this.src.bitsOnly);
+    const start = Math.max(0, v.length - LIMIT);
+    const parts = [];
+    if (start > 0) parts.push(`<span class="more">(first ${start.toLocaleString()} outputs not shown) </span>`);
+    for (let i = start; i < v.length; i++)
+      parts.push(`<span title="x${i + 1}"${i === v.length - 1 ? ' class="newest"' : ""}>${v[i]}</span>`);
+    if (!v.length) parts.push(`<span class="more">${this.src.error ? "" : "Press Next to generate the first output."}</span>`);
+    box.innerHTML = parts.join(this.src.bitsOnly ? "" : " ");
+    box.scrollTop = box.scrollHeight;
+  }
+  setupCanvas() {
+    const c = this.canvas, dpr = window.devicePixelRatio || 1, s = this.size;
+    c.style.width = s + "px"; c.style.height = s + "px";
+    if (c.width !== s * dpr) { c.width = s * dpr; c.height = s * dpr; }
+    const ctx = c.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, s, s);
+    return ctx;
+  }
+  // 2D: data square [0,1]^2, margin for labels
+  toScreen2(x, y) { const m = 44, w = this.size - 2 * m;
+    return [m + ((x - 0.5 + this.panX) * this.zoom + 0.5) * w, m + (0.5 - (y - 0.5 + this.panY) * this.zoom) * w]; }
+  toData2(px, py) { const m = 44, w = this.size - 2 * m;
+    return [((px - m) / w - 0.5) / this.zoom + 0.5 - this.panX, (0.5 - (py - m) / w) / this.zoom + 0.5 - this.panY]; }
+  dotSize(n) { return n < 300 ? 5 : n < 3000 ? 3 : n < 30000 ? 2 : 1.3; }
+  draw() {
+    if (!this.src || this.mode === "seq") return;
+    const ctx = this.setupCanvas(), s = this.size, src = this.src, v = src.values, R = src.range;
+    ctx.font = "13px -apple-system, sans-serif"; ctx.fillStyle = "#6b6b70";
+    if (this.mode === "2d") {
+      const m = 44;
+      ctx.save(); ctx.beginPath(); ctx.rect(m, m, s - 2 * m, s - 2 * m); ctx.clip();
+      const [x0, y0] = this.toScreen2(0, 0), [x1, y1] = this.toScreen2(1, 1);
+      ctx.strokeStyle = "#d9d9de"; ctx.strokeRect(x0, y1, x1 - x0, y0 - y1);
+      const d = this.dotSize(v.length) * Math.min(4, Math.sqrt(this.zoom));
+      ctx.fillStyle = `rgba(${this.color}, ${v.length > 20000 ? 0.35 : 0.7})`;
+      for (let i = 0; i + 1 < v.length; i++) {
+        const [px, py] = this.toScreen2(v[i] / R, v[i + 1] / R);
+        ctx.fillRect(px - d / 2, py - d / 2, d, d);
+      }
+      if (v.length >= 2) {
+        const [px, py] = this.toScreen2(v[v.length - 2] / R, v[v.length - 1] / R);
+        ring(ctx, px, py);
+      }
+      ctx.restore();
+      ctx.fillStyle = "#6b6b70"; ctx.textAlign = "center";
+      ctx.fillText("xₙ", s / 2, s - 12);
+      ctx.save(); ctx.translate(14, s / 2); ctx.rotate(-Math.PI / 2); ctx.fillText("xₙ₊₁", 0, 0); ctx.restore();
+      const [ax0, ay0] = this.toData2(m, s - m), [ax1, ay1] = this.toData2(s - m, m);
+      ctx.textAlign = "left"; ctx.fillText(fmtAxis(ax0 * R), m, s - m + 16);
+      ctx.textAlign = "right"; ctx.fillText(fmtAxis(ax1 * R), s - m, s - m + 16);
+      ctx.fillText(fmtAxis(ay0 * R), m - 4, s - m); ctx.fillText(fmtAxis(ay1 * R), m - 4, m + 10);
+      if (v.length < 2) { ctx.textAlign = "center"; ctx.fillText("Needs at least 2 outputs.", s / 2, s / 2); }
+    } else {
+      const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
+      const scale = s * 0.52 * this.zoom;
+      const proj = (x, y, z) => {
+        x -= 0.5; y -= 0.5; z -= 0.5;
+        // data axes: x right, y into screen, z up
+        const X = cy * x - sy * y, Y1 = sy * x + cy * y;
+        const Y = cp * z - sp * Y1, depth = sp * z + cp * Y1;
+        const f = 1 / (1 + 0.35 * depth);
+        return [s / 2 + X * scale * f, s / 2 - Y * scale * f];
+      };
+      ctx.strokeStyle = "#c8c8ce"; ctx.lineWidth = 1;
+      const C = [[0,0,0],[1,0,0],[1,1,0],[0,1,0],[0,0,1],[1,0,1],[1,1,1],[0,1,1]];
+      for (const [a, b] of [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]]) {
+        const p = proj(...C[a]), q = proj(...C[b]);
+        ctx.beginPath(); ctx.moveTo(...p); ctx.lineTo(...q); ctx.stroke();
+      }
+      ctx.fillStyle = "#6b6b70"; ctx.textAlign = "center";
+      ctx.fillText("xₙ", ...proj(0.5, -0.12, 0)); ctx.fillText("xₙ₊₁", ...proj(1.12, 0.5, 0));
+      ctx.fillText("xₙ₊₂", ...proj(-0.1, -0.1, 0.5));
+      const d = this.dotSize(v.length);
+      ctx.fillStyle = `rgba(${this.color}, ${v.length > 20000 ? 0.3 : 0.65})`;
+      for (let i = 0; i + 2 < v.length; i++) {
+        const [px, py] = proj(v[i] / R, v[i + 1] / R, v[i + 2] / R);
+        ctx.fillRect(px - d / 2, py - d / 2, d, d);
+      }
+      if (v.length >= 3) ring(ctx, ...proj(v[v.length - 3] / R, v[v.length - 2] / R, v[v.length - 1] / R));
+      else { ctx.fillStyle = "#6b6b70"; ctx.fillText("Needs at least 3 outputs.", s / 2, s / 2); }
+    }
+  }
+}
+function ring(ctx, x, y) {
+  ctx.strokeStyle = "#c0392b"; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y, 8, 0, 2 * Math.PI); ctx.stroke();
+  ctx.fillStyle = "#c0392b"; ctx.beginPath(); ctx.arc(x, y, 3, 0, 2 * Math.PI); ctx.fill();
+}
+function fmtAxis(x) {
+  const a = Math.abs(x);
+  if (a >= 1e6) return x.toExponential(2);
+  return Number.isInteger(Math.round(x * 100) / 100) ? String(Math.round(x)) : x.toFixed(a < 10 ? 2 : 0);
+}
+
+// ---------------- Charts ----------------
+function chartCtx(canvas) {
+  const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  const ctx = canvas.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+  ctx.font = "12px -apple-system, sans-serif";
+  return [ctx, w, h];
+}
+function histogram(src) {
+  const R = src.range, bins = R <= 64 ? R : 32, counts = new Array(bins).fill(0);
+  for (const v of src.values) counts[Math.min(bins - 1, Math.floor(v / R * bins))]++;
+  return counts;
+}
+function drawHist(canvas, sources) {
+  const [ctx, w, h] = chartCtx(canvas), m = 22;
+  const hs = sources.map(histogram);
+  const maxFrac = Math.max(1e-9, ...hs.map((c, k) => Math.max(...c) / Math.max(1, sources[k].values.length)));
+  sources.forEach((src, k) => {
+    const c = hs[k], n = Math.max(1, src.values.length), bw = (w - 2 * m) / c.length;
+    const sub = bw / sources.length;
+    ctx.fillStyle = `rgba(${src.color}, 0.75)`;
+    c.forEach((cnt, i) => {
+      const bh = (cnt / n) / maxFrac * (h - 2 * m);
+      ctx.fillRect(m + i * bw + k * sub + 0.5, h - m - bh, Math.max(1, sub - 1), bh);
+    });
+    // ideal level: 1/bins
+    ctx.strokeStyle = `rgba(${src.color}, 0.9)`; ctx.setLineDash([5, 4]);
+    const y = h - m - (1 / c.length) / maxFrac * (h - 2 * m);
+    ctx.beginPath(); ctx.moveTo(m, y); ctx.lineTo(w - m, y); ctx.stroke(); ctx.setLineDash([]);
+  });
+  ctx.strokeStyle = "#999"; ctx.beginPath(); ctx.moveTo(m, h - m); ctx.lineTo(w - m, h - m); ctx.stroke();
+  ctx.fillStyle = "#6b6b70"; ctx.textAlign = "left"; ctx.fillText("0", m, h - 6);
+  ctx.textAlign = "right"; ctx.fillText("range", w - m, h - 6);
+}
+function drawAuto(canvas, sources) {
+  const [ctx, w, h] = chartCtx(canvas), m = 40;
+  const ys = sources.map(s => { const a = s.stats().auto; return a ? a.slice(1) : []; });
+  const lim = Math.max(0.1, ...ys.flat().map(Math.abs)) * 1.1;
+  const Y = v => h / 2 - v / lim * (h / 2 - m);
+  ctx.strokeStyle = "#999"; ctx.beginPath(); ctx.moveTo(m, Y(0)); ctx.lineTo(w - 6, Y(0)); ctx.stroke();
+  ctx.fillStyle = "#6b6b70"; ctx.textAlign = "right";
+  ctx.fillText(lim.toFixed(2), m - 2, Y(lim) + 10); ctx.fillText((-lim).toFixed(2), m - 2, Y(-lim) - 2);
+  ctx.textAlign = "left"; ctx.fillText("lag 1", m, h - 4); ctx.textAlign = "right"; ctx.fillText("50", w - 6, h - 4);
+  const step = (w - m - 10) / 50;
+  sources.forEach((src, k) => {
+    const n = src.values.length;
+    if (n > 1) {
+      const band = 2 / Math.sqrt(n);
+      ctx.strokeStyle = `rgba(${src.color}, 0.6)`; ctx.setLineDash([5, 4]);
+      for (const b of [band, -band]) if (Math.abs(b) < lim) { ctx.beginPath(); ctx.moveTo(m, Y(b)); ctx.lineTo(w - 6, Y(b)); ctx.stroke(); }
+      ctx.setLineDash([]);
+    }
+    ctx.strokeStyle = `rgba(${src.color}, 0.9)`; ctx.fillStyle = `rgb(${src.color})`; ctx.lineWidth = 2;
+    ys[k].forEach((v, i) => {
+      const x = m + (i + 0.5) * step + (k - (sources.length - 1) / 2) * 3;
+      ctx.beginPath(); ctx.moveTo(x, Y(0)); ctx.lineTo(x, Y(v)); ctx.stroke();
+      ctx.beginPath(); ctx.arc(x, Y(v), 2.2, 0, 2 * Math.PI); ctx.fill();
+    });
+    ctx.lineWidth = 1;
+  });
+}
+
+// ---------------- Text formatting ----------------
+const f3 = x => (x === undefined || Number.isNaN(x)) ? "-" : x.toFixed(3);
+function periodText(s) {
+  if (s.n < 2) return "-";
+  if (!s.period) return "none seen yet";
+  const [start, p] = s.period;
+  return `${p.toLocaleString()}` + (start ? ` (starts at output ${start + 1})` : "");
+}
+function lag1(s) { return s.auto && s.auto.length > 1 ? s.auto[1] : NaN; }
+function maxAuto(s) { return s.auto && s.auto.length > 1 ? Math.max(...s.auto.slice(1).map(Math.abs)) : NaN; }
+function statusLine(src) {
+  const v = src.values;
+  if (src.error) return `<span style="color:var(--bad)">Fix the parameters to generate.</span>`;
+  const last = v.length ? ` &nbsp; latest x<sub>${v.length}</sub> = <b class="mono">${v[v.length - 1]}</b>` : "";
+  return `<b>${v.length.toLocaleString()}</b> of ${N.toLocaleString()} outputs${last}`;
+}
+
+// ---------------- Explore tab ----------------
+const A = new Source("lcg", $("genA"), $("viewA"), $("statusA"), "30, 90, 160");
+const C1 = new Source("lcg", $("genC1"), $("viewC1"), $("statusC1"), "30, 90, 160");
+const C2 = new Source("chacha", $("genC2"), $("viewC2"), $("statusC2"), "200, 110, 20");
+
+$("statsA").innerHTML = `
+  <div class="card"><h3>Statistics</h3><div class="kv" id="kvA"></div>
+    <div class="small">Entropy: empirical Shannon entropy of the outputs. Its maximum is log<sub>2</sub> of
+    min(range, n). Period: from <span class="mono">find_period</span>, looking at outputs only.</div></div>
+  <div class="card"><h3>Frequency distribution</h3><canvas class="chart" id="histA"></canvas>
+    <div class="small">Dashed line: the level every bin would have if outputs were perfectly even.</div></div>
+  <div class="card"><h3>Autocorrelation, lags 1 to 50</h3><canvas class="chart" id="autoA"></canvas>
+    <div class="small">Dashed band: &plusmn;2/&radic;n.</div></div>`;
+
+function kvHTML(src) {
+  const s = src.stats();
+  return [
+    ["outputs", s.n.toLocaleString()], ["range", src.range.toLocaleString()],
+    ["distinct values", s.distinct.toLocaleString()],
+    ["entropy", `${f3(s.entropy)} bits <span style="color:var(--muted)">(max ${f3(s.maxEntropy)})</span>`],
+    ["period", periodText(s)],
+    ["mean / range", `${f3(s.meanU)} <span style="color:var(--muted)">(ideal 0.500)</span>`],
+    ["lag-1 autocorrelation", f3(lag1(s))],
+  ].map(([k, v]) => `<div class="k">${k}</div><div class="v">${v}</div>`).join("");
+}
+
+function plotSize(host, max) { return Math.max(300, Math.min(max, host.clientWidth || max)); }
+
+function refresh() {
+  $("tabSquare").disabled = A.key !== "bbs";
+  for (const b of document.querySelectorAll("[data-view]")) b.classList.toggle("on", b.dataset.view === view);
+  for (const b of document.querySelectorAll("[data-view]")) b.disabled = tab === "inside" || tab === "square";
+  if (A.gen) A.gen.tracing = tab === "inside";
+  $("viewA").classList.toggle("hidden", tab === "inside");
+  $("insideA").classList.toggle("hidden", tab !== "inside");
+  $("statsA").classList.toggle("hidden", tab === "inside");
+  if (tab === "inside") {
+    A.statusEl.innerHTML = statusLine(A);
+    if (!anim) drawInside(1);
+  } else if (tab === "explore") {
+    A.invalidate();
+    A.statusEl.innerHTML = statusLine(A);
+    A.plot.render(A, view, plotSize($("viewA"), 640));
+    $("kvA").innerHTML = kvHTML(A);
+    drawHist($("histA"), [A]); drawAuto($("autoA"), [A]);
+  } else {
+    for (const S of [C1, C2]) {
+      S.invalidate();
+      S.statusEl.innerHTML = statusLine(S);
+      S.plot.render(S, view, plotSize(S.viewEl, 460));
+    }
+    const s1 = C1.stats(), s2 = C2.stats();
+    const rows = [
+      ["generator", GENERATORS[C1.key].name, GENERATORS[C2.key].name],
+      ["outputs", s1.n.toLocaleString(), s2.n.toLocaleString()],
+      ["range", C1.range.toLocaleString(), C2.range.toLocaleString()],
+      ["distinct values", s1.distinct.toLocaleString(), s2.distinct.toLocaleString()],
+      ["entropy (max)", `${f3(s1.entropy)} (${f3(s1.maxEntropy)})`, `${f3(s2.entropy)} (${f3(s2.maxEntropy)})`],
+      ["period seen", periodText(s1), periodText(s2)],
+      ["mean / range (ideal 0.5)", f3(s1.meanU), f3(s2.meanU)],
+      ["lag-1 autocorrelation", f3(lag1(s1)), f3(lag1(s2))],
+      ["largest |autocorrelation|, lags 1-50", f3(maxAuto(s1)), f3(maxAuto(s2))],
+    ];
+    $("cmpTable").innerHTML = `<tr><th></th><th class="tagA">Left</th><th class="tagB">Right</th></tr>` +
+      rows.map(r => `<tr><th>${r[0]}</th><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("");
+    drawHist($("cmpHist"), [C1, C2]); drawAuto($("cmpAuto"), [C1, C2]);
+  }
+}
+
+// ---------------- Inside tab: how each output is made ----------------
+const hex32 = w => (w >>> 0).toString(16).padStart(8, "0");
+const bin32 = w => (w >>> 0).toString(2).padStart(32, "0");
+const big = x => x.toLocaleString();
+let anim = null;   // { t0, dur }
+
+function insideDuration(src) {
+  const tr = src.gen && src.gen.trace;
+  if (!tr) return 0;
+  switch (src.key) {
+    case "mt": return tr.before ? 6500 : 1400;
+    case "chacha": return tr.fresh && tr.rec.snaps ? 6500 : 700;
+    case "lfsr": return Math.min(5000, tr.steps.length * 420);
+    case "bbs": return Math.min(5000, tr.steps.length * 380);
+    default: return 1400;
+  }
+}
+let queued = 0;   // outputs still to play after this one (Next 10)
+function startInsideAnim(speed = 1) {
+  const dur = insideDuration(A) / speed;
+  anim = dur ? { t0: performance.now(), dur, speed } : null;
+  if (anim) requestAnimationFrame(frame); else playQueued(speed);
+}
+function frame(now) {
+  if (!anim || tab !== "inside") return;
+  const t = Math.min(1, (now - anim.t0) / anim.dur);
+  drawInside(t);
+  if (t < 1) requestAnimationFrame(frame);
+  else { const sp = anim.speed; anim = null; playQueued(sp); }
+}
+/* Next 10 on the walkthrough: play each output's steps quickly, one after another. */
+function playQueued(speed) {
+  if (queued <= 0 || tab !== "inside" || !A.gen || A.values.length >= N) { queued = 0; refresh(); return; }
+  queued--;
+  A.advance(1); refresh();
+  startInsideAnim(speed);
+}
+
+function drawInside(t) {
+  t = Math.max(0, Math.min(1, t));
+  const el = $("insideA"), src = A, g = src.gen;
+  if (!g) { el.innerHTML = ""; return; }
+  const tr = g.trace;
+  const fn = { lcg: insideLCG, lfsr: insideLFSR, mt: insideMT, bbs: insideBBS, hash: insideHash, chacha: insideChaCha }[src.key];
+  fn(el, g, tr, t, src);
+}
+const pressNext = n => n ? "" : `<div class="now">Press <b>Next</b> to watch the first output being made.</div>`;
+function stale(tr, src) { return src.values.length && !tr; }
+const staleNote = `<div class="now">Press <b>Next</b> to see the next output being made.</div>`;
+
+// LCG
+function insideLCG(el, g, tr, t, src) {
+  const p = g.peek();
+  let h = `<div class="cap">The whole state is one number x. Each step: multiply by a, add c, divide by m and keep the remainder.
+    The remainder is both the output and the new state.</div>`;
+  if (!tr) { el.innerHTML = h + `<div class="now">x = <b class="mono">${big(p.x)}</b></div>` + (src.values.length ? staleNote : pressNext(0)); return; }
+  const lines = [
+    ["state", `x<sub>n</sub> = ${big(tr.prev)}`],
+    ["multiply, add", `a·x<sub>n</sub> + c = ${big(tr.a)} · ${big(tr.prev)} + ${big(tr.c)} = ${big(tr.big)}`],
+    ["divide by m", `= ${big(tr.q)} · ${big(tr.m)} + <span class="chg">${big(tr.x)}</span>`],
+    ["output", `x<sub>n+1</sub> = <span class="chg">${big(tr.x)}</span>`]];
+  const k = Math.min(4, 1 + Math.floor(t * 4));
+  h += `<table class="ops">` + lines.slice(0, k).map(([a, b]) => `<tr><td class="lbl">${a}</td><td>${b}</td></tr>`).join("") + `</table>`;
+  if (k >= 3) {
+    const frac = Number(tr.x) / Number(tr.m);
+    h += `<div class="cap" style="margin-top:14px">a·x<sub>n</sub> + c went around 0 … m ${big(tr.q)} times and landed here:</div>
+      <div class="bar"><div class="mk" style="left:calc(${(frac * 100).toFixed(3)}% - 1px)"></div><span class="lo">0</span><span class="hi">m = ${big(tr.m)}</span></div>`;
+  }
+  el.innerHTML = h;
+}
+
+// LFSR
+function regHTML(state, width, taps, opts = {}) {
+  const W = BigInt(width), show = Math.min(width, 64), tapPos = new Set(taps.map(tp => width - tp));
+  let h = `<div class="reg">`;
+  for (let pos = width - 1; pos >= width - show; pos--) {
+    const bit = Number((state >> BigInt(pos)) & 1n);
+    const cls = [tapPos.has(pos) && opts.taps ? "tap" : "", pos === 0 ? "outbit" : "", pos === width - 1 && opts.newTop ? "inbit" : ""].join(" ");
+    h += `<b class="${cls}" title="bit ${pos}">${bit}</b>`;
+  }
+  if (show < width) h += `<span class="cap">&nbsp;… ${width - show} more bits</span>`;
+  return h + `</div>`;
+}
+function valueBits(bits, bpv, cur) {
+  let h = `<div class="reg">`;
+  for (let i = 0; i < bpv; i++)
+    h += i < bits.length ? `<b class="${i === cur ? "cur" : ""}">${bits[i]}</b>` : `<b class="empty">·</b>`;
+  return h + `</div>`;
+}
+function insideLFSR(el, g, tr, t, src) {
+  const p = g.peek();
+  let h = `<div class="cap">The register, top bit on the left, bit 0 on the right. Each step outputs bit 0 (red outline),
+    XORs the tapped bits (orange), shifts everything one place right, and puts the XOR in at the left (blue).
+    ${p.width > 64 ? "Only the top 64 bits are drawn." : ""}</div>`;
+  if (!tr) { el.innerHTML = h + regHTML(p.state, p.width, p.taps, { taps: true }) + (src.values.length ? staleNote : pressNext(0)); return; }
+  const n = tr.steps.length, k = Math.min(n - 1, Math.floor(t * n)), st = tr.steps[k], done = t >= 1;
+  const tapBits = tr.taps.map(tp => Number((st.before >> BigInt(tr.width - tp)) & 1n));
+  h += `<div class="now">Step ${k + 1} of ${n}: output bit <b>${st.out}</b>; taps ${tapBits.join(" ⊕ ")} = <b>${st.fb}</b> goes in on the left.</div>`;
+  h += `<div class="cap">before the step</div>` + regHTML(st.before, tr.width, tr.taps, { taps: true });
+  h += `<div class="cap">after the step</div>` + regHTML(st.after, tr.width, tr.taps, { newTop: true });
+  const bits = tr.steps.slice(0, k + 1).map(s => s.out);
+  h += `<div class="cap" style="margin-top:12px">Output bits so far, packed ${tr.bpv} per value${done ? ` → <b class="mono" style="color:var(--ink)">${tr.value}</b>` : ""}</div>` +
+    valueBits(bits, tr.bpv, done ? -1 : k);
+  el.innerHTML = h;
+}
+
+// BBS
+function insideBBS(el, g, tr, t, src) {
+  const p = g.peek();
+  let h = `<div class="cap">The state is x, a number mod M = p·q = ${big(p.M)}. Each step squares it mod M and outputs its lowest bit (odd → 1, even → 0).</div>`;
+  if (!tr) { el.innerHTML = h + `<div class="now">x = <b class="mono">${big(p.x)}</b></div>` + (src.values.length ? staleNote : pressNext(0)) + gotoMap; return; }
+  const n = tr.steps.length, k = Math.min(n - 1, Math.floor(t * n)), done = t >= 1;
+  const rows = tr.steps.slice(0, k + 1).slice(-12);
+  h += `<table class="ops">` + rows.map(s => `<tr><td>${big(s.prev)}² mod ${big(tr.M)}</td><td>= ${big(s.x)}</td><td class="lbl">lowest bit</td><td class="chg">${s.bit}</td></tr>`).join("") + `</table>`;
+  h += `<div class="cap" style="margin-top:12px">Output bits so far, packed ${tr.bpv} per value${done ? ` → <b class="mono" style="color:var(--ink)">${tr.value}</b>` : ""}</div>` +
+    valueBits(tr.steps.slice(0, k + 1).map(s => s.bit), tr.bpv, done ? -1 : k);
+  el.innerHTML = h + gotoMap;
+}
+const gotoMap = `<div class="gotomap"><button onclick="setTab('square')">See the whole squaring map ▸</button></div>`;
+
+// SHA-256 counter
+function insideHash(el, g, tr, t, src) {
+  let h = `<div class="cap">Block i is SHA-256 of 16 bytes: the seed (8 bytes, blue) then the counter i (8 bytes, green).
+    Its 256 output bits are read in order, ${src.gen.bpv} per value. Grey bits are already used; red bits are this output.</div>`;
+  if (!tr) { el.innerHTML = h + (src.values.length ? staleNote : pressNext(0)); return; }
+  const lastBit = tr.end - 1, blockNo = Math.floor(lastBit / 256);
+  const b = tr.blocks.find(x => Number(x.counter) === blockNo);
+  const base = blockNo * 256, shown = Math.ceil((tr.end - tr.start) * Math.min(1, t * 1.25));
+  const inp = Array.from(b.input, (x, i) => `<span style="background:${i < 8 ? "#d9e8f7" : "#dcefdc"};padding:0 2px">${x.toString(16).padStart(2, "0")}</span>`).join("");
+  h += `<div class="now">Block ${blockNo}: SHA-256( <span class="mono">${inp}</span> )</div>`;
+  const cell = 26, cv = document.createElement("canvas"), dpr = window.devicePixelRatio || 1, W = 16 * cell + 2, H = 16 * cell + 2;
+  cv.style.width = W + "px"; cv.style.height = H + "px"; cv.width = W * dpr; cv.height = H * dpr;
+  const ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.font = "13px ui-monospace, Menlo, monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  for (let i = 0; i < 256; i++) {
+    const bit = (b.output[i >> 3] >> (7 - (i & 7))) & 1, gi = base + i;
+    const x = 1 + (i % 16) * cell, y = 1 + Math.floor(i / 16) * cell;
+    const cur = gi >= tr.start && gi < tr.start + shown, used = gi < tr.start;
+    ctx.fillStyle = cur ? "#c0392b" : used ? "#e4e4e8" : "#fff"; ctx.fillRect(x, y, cell - 2, cell - 2);
+    ctx.strokeStyle = "#d9d9de"; ctx.strokeRect(x + .5, y + .5, cell - 3, cell - 3);
+    ctx.fillStyle = cur ? "#fff" : used ? "#a0a0a6" : "#1d1d1f"; ctx.fillText(bit, x + cell / 2 - 1, y + cell / 2);
+  }
+  el.innerHTML = h;
+  el.appendChild(cv);
+  const tail = document.createElement("div"); tail.className = "now";
+  tail.innerHTML = (tr.start < base ? `This value started in block ${blockNo - 1} and finishes here. ` : "") +
+    (t >= 1 ? `Output: <b class="mono">${tr.value}</b>` : "");
+  el.appendChild(tail);
+}
+
+// Mersenne Twister
+function mtColor(w) { return `hsl(${Math.floor((w >>> 0) / 4294967296 * 360)}, 62%, 62%)`; }
+function insideMT(el, g, tr, t, src) {
+  const COLS = 26, cell = 21;
+  let h = `<div class="cap">The state is 624 words of 32 bits, drawn as a 26 × 24 grid (word 0 top left, colour = the word's value).
+    Outputs read the words in order (grey = already read). When all 624 are used, the <b>twist</b> rebuilds every word:
+    word i is mixed from word i (top bit), word i+1 (low 31 bits) and word i+397. Then the word is <b>tempered</b> before it is output.</div>`;
+  const p = g.peek();
+  let words, at = -1, hl = null, msg = "";
+  if (!tr) { words = p.mt; msg = src.values.length ? "" : "Seeded state. The first Next twists the whole grid before reading word 0."; }
+  else {
+    at = tr.at;
+    if (tr.before && t < 0.8) {
+      const i = Math.min(623, Math.floor(t / 0.8 * 624));
+      words = new Uint32Array(624);
+      for (let j = 0; j < 624; j++) words[j] = j < i ? tr.after[j] : tr.before[j];
+      hl = { i, i1: (i + 1) % 624, i397: (i + 397) % 624 };
+      msg = `Twist ${tr.twists}: rebuilding word <b>${i}</b> from words <span style="color:#c0392b">${i}</span>, <span style="color:#1e5aa0">${(i + 1) % 624}</span> and <span style="color:#c86e14">${(i + 397) % 624}</span>.`;
+      at = -1;
+    } else { words = tr.mt; msg = `Reading word <b>${tr.at}</b> of 624 (twist ${tr.twists}).`; }
+  }
+  const cv = document.createElement("canvas"), dpr = window.devicePixelRatio || 1, W = COLS * cell + 2, H = 24 * cell + 2;
+  cv.style.width = W + "px"; cv.style.height = H + "px"; cv.width = W * dpr; cv.height = H * dpr;
+  const ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  for (let j = 0; j < 624; j++) {
+    const x = 1 + (j % COLS) * cell, y = 1 + Math.floor(j / COLS) * cell;
+    ctx.globalAlpha = (at >= 0 && j < at) ? 0.18 : 1;
+    ctx.fillStyle = mtColor(words[j]); ctx.fillRect(x, y, cell - 2, cell - 2);
+  }
+  ctx.globalAlpha = 1;
+  const box = (j, col, w) => { if (j < 0) return; const x = 1 + (j % COLS) * cell, y = 1 + Math.floor(j / COLS) * cell;
+    ctx.strokeStyle = col; ctx.lineWidth = w; ctx.strokeRect(x - 1, y - 1, cell, cell); };
+  if (hl) { box(hl.i397, "#c86e14", 3); box(hl.i1, "#1e5aa0", 3); box(hl.i, "#c0392b", 3.5); }
+  if (at >= 0) box(at, "#1d1d1f", 3.5);
+  el.innerHTML = h + `<div class="now">${msg || (src.values.length && !tr ? "" : "")}</div>`;
+  el.appendChild(cv);
+  if (!tr) { const d = document.createElement("div"); d.innerHTML = src.values.length ? staleNote : pressNext(0); el.appendChild(d); return; }
+  if (tr.before && t < 0.8) return;
+  const tt = tr.before ? (t - 0.8) / 0.2 : t, k = Math.min(4, Math.floor(tt * 5));
+  const names = ["word " + tr.at, "y ⊕= y >> 11", "y ⊕= (y << 7) & 9d2c5680", "y ⊕= (y << 15) & efc60000", "y ⊕= y >> 18"];
+  let tb = `<div class="cap" style="margin-top:12px">Tempering word ${tr.at} (changed bits in red):</div><table class="ops">`;
+  for (let r = 0; r <= k; r++) {
+    const b = bin32(tr.temper[r]), pb = r ? bin32(tr.temper[r - 1]) : b;
+    const bits = [...b].map((c, q) => c !== pb[q] ? `<span class="chg">${c}</span>` : c).join("");
+    tb += `<tr><td class="lbl">${names[r]}</td><td>${bits}</td><td>${r === 4 ? `→ output <b>${tr.temper[4] >>> 0}</b>` : ""}</td></tr>`;
+  }
+  const d = document.createElement("div"); d.innerHTML = tb + `</table>`; el.appendChild(d);
+}
+
+// ChaCha20
+const ROLE = i => i < 4 ? "c" : i < 12 ? "k" : i === 12 ? "t" : "n";
+function chachaGrid(words, opts = {}) {
+  let h = `<div class="igrid">`;
+  for (let i = 0; i < 16; i++) {
+    const cls = ["icell", opts.roles ? ROLE(i) : "", opts.qr && opts.qr.includes(i) ? "qr" : "",
+      opts.used !== undefined && i < opts.used ? "used" : "", opts.out === i ? "out" : ""].join(" ");
+    h += `<div class="${cls}"><span class="ix">${i}</span>${hex32(words[i])}</div>`;
+  }
+  return h + `</div>`;
+}
+function insideChaCha(el, g, tr, t, src) {
+  let h = `<div class="cap">One block is a 4 × 4 grid of 32-bit words: <span class="legend"><span style="background:#f6e7c8">constants</span><span style="background:#d9e8f7">key (the seed)</span><span style="background:#dcefdc">block counter</span><span style="background:#efdcef">nonce</span></span>
+    20 rounds of quarter rounds scramble it (each mixes the four outlined words with add, XOR and rotate), then the starting grid is added back.
+    The 16 resulting words are the next 16 outputs.</div>`;
+  if (!tr) { const p = g.peek(); el.innerHTML = h + `<div class="now">Block ${p.counter}, before any rounds:</div>` + chachaGrid(p.init, { roles: true }) + (src.values.length ? staleNote : pressNext(0)); return; }
+  const r = tr.rec;
+  if (tr.fresh && r.snaps && t < 0.85) {
+    const q = Math.min(79, Math.floor(t / 0.85 * 80)), rd = Math.floor(q / 4), state = q ? r.snaps[q - 1].s : r.init;
+    h += `<div class="now">Block ${r.counter}: round <b>${rd + 1}</b> of 20 (${rd % 2 ? "diagonal" : "column"} round), quarter round ${q % 4 + 1} of 4</div>`;
+    h += chachaGrid(state, { roles: q === 0, qr: r.snaps[q].cells });
+  } else if (tr.fresh && r.snaps && t < 1) {
+    h += `<div class="now">Block ${r.counter}: after 20 rounds, add the starting grid back, word by word (mod 2<sup>32</sup>).</div>` +
+      chachaGrid(r.snaps[79].s) + `<div class="cap">+ starting grid</div>` + chachaGrid(r.init, { roles: true });
+  } else {
+    h += `<div class="now">Block ${r.counter}: output word <b>${tr.idx}</b> of 16 = <b class="mono">${hex32(r.out[tr.idx])}</b> = <b>${r.out[tr.idx] >>> 0}</b></div>` +
+      chachaGrid(r.out, { used: tr.idx, out: tr.idx });
+  }
+  el.innerHTML = h;
+}
+
+function active() { return tab === "compare" ? [C1, C2] : [A]; }
+$("bNext").onclick = () => {
+  anim = null; queued = 0;
+  active().forEach(s => s.advance(1)); refresh();
+  if (tab === "inside") startInsideAnim();
+};
+$("bNext10").onclick = () => {
+  anim = null; queued = 0;
+  if (tab === "inside") { queued = 10; playQueued(4); return; }
+  active().forEach(s => s.advance(10)); refresh();
+};
+$("bAll").onclick = () => { anim = null; queued = 0; active().forEach(s => s.advance(N)); refresh(); };
+$("bReset").onclick = () => { anim = null; queued = 0; active().forEach(s => s.rebuild(0)); refresh(); };
+$("len").onchange = () => {
+  const v = Math.round(Number($("len").value));
+  N = Math.max(1, Math.min(200000, Number.isFinite(v) ? v : 1000)); $("len").value = N;
+  for (const s of [A, C1, C2]) if (s.values.length > N) s.values.length = N;
+  refresh();
+};
+for (const b of document.querySelectorAll("[data-view]")) b.onclick = () => { view = b.dataset.view; refresh(); };
+function setTab(name) {
+  tab = name; anim = null; queued = 0;
+  for (const [id, t] of [["tabInside", "inside"], ["tabExplore", "explore"], ["tabCompare", "compare"], ["tabSquare", "square"]]) $(id).classList.toggle("on", t === name);
+  $("explore").classList.toggle("hidden", name === "compare" || name === "square");
+  $("compare").classList.toggle("hidden", name !== "compare");
+  $("squaring").classList.toggle("hidden", name !== "square");
+  for (const id of ["bNext", "bNext10", "bAll", "bReset", "len"]) $(id).disabled = name === "square";
+  refresh();
+  if (name === "square") SQ.enter();
+}
+$("tabExplore").onclick = () => setTab("explore");
+$("tabCompare").onclick = () => setTab("compare");
+$("tabInside").onclick = () => setTab("inside");
+$("tabSquare").onclick = () => setTab("square");
+$("aboutBtn").onclick = e => { e.stopPropagation(); $("aboutPop").classList.toggle("open"); };
+document.addEventListener("click", e => { if (!$("aboutPop").contains(e.target)) $("aboutPop").classList.remove("open"); });
+/* ---------------- Squaring map: the whole graph of x -> x^2 mod N (Blum Blum Shub) ---------------- */
+const SQ = (() => {
+  const MAXN = 6000, NS = "http://www.w3.org/2000/svg";
+  const gcd = (a, b) => { while (b) [a, b] = [b, a % b]; return a; };
+  function factorize(n) {
+    const f = [];
+    for (let d = 2; d * d <= n; d++) while (n % d === 0) { f.push(d); n /= d; }
+    if (n > 1) f.push(n);
+    return f;
+  }
+  function analyze(m) {
+    const f = new Int32Array(m);
+    for (let x = 0; x < m; x++) f[x] = (x * x) % m;
+    const state = new Uint8Array(m), onCycle = new Uint8Array(m), cycles = [];
+    for (let s = 0; s < m; s++) {
+      if (state[s]) continue;
+      const path = [];
+      let x = s;
+      while (state[x] === 0) { state[x] = 1; path.push(x); x = f[x]; }
+      if (state[x] === 1) { const cyc = path.slice(path.indexOf(x)); cyc.forEach(v => onCycle[v] = 1); cycles.push(cyc); }
+      path.forEach(v => state[v] = 2);
+    }
+    const children = Array.from({ length: m }, () => []);
+    for (let x = 0; x < m; x++) if (!onCycle[x]) children[f[x]].push(x);
+    return { m, f, onCycle, cycles, children };
+  }
+  function cycleSummary(A) {
+    const c = {};
+    A.cycles.forEach(cy => c[cy.length] = (c[cy.length] || 0) + 1);
+    const parts = Object.keys(c).map(Number).sort((a, b) => a - b).map(L => `${c[L]} of length ${L}`);
+    return `${A.cycles.length} cycle${A.cycles.length > 1 ? "s" : ""}: ${parts.join(", ")}`;
+  }
+  function layout(A, nodeR, aspect) {
+    const S = nodeR * 2 * 1.45, step = S * 1.5;
+    const leaves = new Int32Array(A.m);
+    function countLeaves(v) {
+      let t = 0;
+      for (const c of A.children[v]) t += countLeaves(c);
+      leaves[v] = Math.max(1, t);
+      return t === 0 ? 1 : t;
+    }
+    const comps = A.cycles.map(cyc => {
+      const L = cyc.length;
+      const R = L === 1 ? 0 : Math.max(S * L / (2 * Math.PI), S * 0.75);
+      let need = 0;
+      cyc.forEach(c => { let t = 0; for (const ch of A.children[c]) t += countLeaves(ch); leaves[c] = Math.max(1, t); });
+      cyc.forEach(c => { if (A.children[c].length) need = Math.max(need, S * leaves[c] / (2 * Math.PI / L)); });
+      const pos = new Map();
+      const rows = Math.max(1, Math.min(4, Math.ceil(need / (R + step))));
+      const r1 = Math.max(R + step, need / rows);
+      let rMax = R;
+      function place(v, a0, a1, rParent, d) {
+        const kids = A.children[v];
+        if (!kids.length) return;
+        const tot = kids.reduce((s, k) => s + leaves[k], 0);
+        let a = a0;
+        kids.forEach((k, i) => {
+          const w = (a1 - a0) * leaves[k] / tot, mid = a + w / 2;
+          const r = d === 0 ? r1 + (i % rows) * step * 0.8 : rParent + step;
+          rMax = Math.max(rMax, r);
+          pos.set(k, [r * Math.cos(mid), r * Math.sin(mid)]);
+          place(k, a, a + w, r, d + 1);
+          a += w;
+        });
+      }
+      cyc.forEach((c, j) => {
+        const th = -Math.PI / 2 + 2 * Math.PI * j / L;
+        pos.set(c, [R * Math.cos(th), R * Math.sin(th)]);
+        const half = L === 1 ? Math.PI : Math.PI / L;
+        place(c, th - half, th + half, R, 0);
+      });
+      return { cyc, R, pos, rad: rMax + S * 0.9, L };
+    });
+    comps.sort((a, b) => b.rad - a.rad);
+    const area = comps.reduce((s, c) => s + 4 * c.rad * c.rad, 0);
+    const W = Math.max(2 * comps[0].rad, Math.sqrt(area * aspect) * 1.2);
+    let x = 0, y = 0, rowH = 0;
+    const gap = S * 0.8;
+    for (const c of comps) {
+      const d = 2 * c.rad;
+      if (x > 0 && x + d > W) { x = 0; y += rowH + gap; rowH = 0; }
+      c.cx = x + c.rad; c.cy = y + c.rad;
+      x += d + gap; rowH = Math.max(rowH, d);
+    }
+    const P = new Float64Array(2 * A.m);
+    for (const c of comps) for (const [v, [px, py]] of c.pos) { P[2 * v] = c.cx + px; P[2 * v + 1] = c.cy + py; }
+    return { comps, P, width: Math.max(...comps.map(c => c.cx + c.rad)), height: y + rowH, S };
+  }
+  const panels = {};
+  function el(name, attrs, parent) {
+    const e = document.createElementNS(NS, name);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function drawPanel(key, m) {
+    const svg = $("sqSvg-" + key);
+    svg.innerHTML = "";
+    const A = analyze(m);
+    const nodeR = m <= 40 ? 13 : m <= 160 ? 10 : m <= 700 ? 5 : 3.6;
+    const box = svg.getBoundingClientRect();
+    const aspect = box.width > 0 && box.height > 0 ? Math.min(3, Math.max(0.5, box.width / box.height)) : 1.4;
+    const Lo = layout(A, nodeR, aspect);
+    const pad = Lo.S, vb = [-pad, -pad, Lo.width + 2 * pad, Lo.height + 2 * pad];
+    const g = el("g", {}, svg);
+    const gE = el("g", {}, g), gW = el("g", {}, g), gN = el("g", {}, g), gL = el("g", {}, g);
+    for (const c of Lo.comps) {
+      if (c.L > 1) el("circle", { class: "ring", cx: c.cx, cy: c.cy, r: c.R }, gE);
+      else {
+        const v = c.cyc[0], x = Lo.P[2 * v], y = Lo.P[2 * v + 1], r = nodeR;
+        el("path", { class: "loop", d: `M ${x - r * 0.6} ${y - r * 0.8} C ${x - r * 1.6} ${y - r * 3}, ${x + r * 1.6} ${y - r * 3}, ${x + r * 0.6} ${y - r * 0.8}` }, gE);
+      }
+    }
+    for (let v = 0; v < m; v++) if (!A.onCycle[v]) {
+      const w = A.f[v];
+      el("line", { class: "e", x1: Lo.P[2 * v], y1: Lo.P[2 * v + 1], x2: Lo.P[2 * w], y2: Lo.P[2 * w + 1] }, gE);
+    }
+    const dots = new Array(m);
+    for (let v = 0; v < m; v++) {
+      const d = el("circle", { class: `n ${A.onCycle[v] ? "cyc" : "tail"} ${v % 2 ? "odd" : "even"}`, cx: Lo.P[2 * v], cy: Lo.P[2 * v + 1], r: nodeR }, gN);
+      d.dataset.v = v;
+      el("title", {}, d).textContent = `${v} → ${v}² mod ${m} = ${A.f[v]}`;
+      dots[v] = d;
+      if (nodeR >= 10) {
+        const tx = el("text", { class: "lbl" + (A.onCycle[v] ? " oncyc" : ""), x: Lo.P[2 * v], y: Lo.P[2 * v + 1] }, gL);
+        if (nodeR < 12) tx.style.fontSize = "9px";
+        tx.textContent = v;
+      }
+    }
+    const P = { key, m, A, Lo, svg, dots, walkPath: el("path", { class: "walk", d: "" }, gW), vb: vb.slice(), home: vb.slice(), lit: [] };
+    panels[key] = P;
+    svg.setAttribute("viewBox", P.vb.join(" "));
+    return P;
+  }
+  function attachPanZoom(svg, key) {
+    let drag = null;
+    const setVB = p => p.svg.setAttribute("viewBox", p.vb.join(" "));
+    svg.addEventListener("wheel", e => {
+      e.preventDefault();
+      const p = panels[key]; if (!p) return;
+      const r = svg.getBoundingClientRect(), s = Math.min(p.vb[2] / r.width, p.vb[3] / r.height);
+      const cx = p.vb[0] + p.vb[2] / 2 + (e.clientX - r.left - r.width / 2) * s;
+      const cy = p.vb[1] + p.vb[3] / 2 + (e.clientY - r.top - r.height / 2) * s;
+      const k = Math.exp(e.deltaY * 0.0015);
+      p.vb = [cx - (cx - p.vb[0]) * k, cy - (cy - p.vb[1]) * k, p.vb[2] * k, p.vb[3] * k];
+      setVB(p);
+    }, { passive: false });
+    svg.addEventListener("pointerdown", e => {
+      if (e.target.classList && e.target.classList.contains("n")) return;
+      const p = panels[key]; if (!p) return;
+      drag = { x: e.clientX, y: e.clientY, vb: p.vb.slice() };
+      svg.classList.add("drag"); svg.setPointerCapture(e.pointerId);
+    });
+    svg.addEventListener("pointermove", e => {
+      if (!drag) return;
+      const p = panels[key], r = svg.getBoundingClientRect();
+      const s = Math.max(drag.vb[2] / r.width, drag.vb[3] / r.height);
+      p.vb = [drag.vb[0] - (e.clientX - drag.x) * s, drag.vb[1] - (e.clientY - drag.y) * s, drag.vb[2], drag.vb[3]];
+      setVB(p);
+    });
+    const end = () => { drag = null; svg.classList.remove("drag"); };
+    svg.addEventListener("pointerup", end); svg.addEventListener("pointercancel", end);
+    svg.addEventListener("dblclick", () => { const p = panels[key]; if (p) { p.vb = p.home.slice(); setVB(p); } });
+    svg.addEventListener("click", e => {
+      if (e.target.classList && e.target.classList.contains("n")) { $("sqX0").value = e.target.dataset.v; resetWalk(); }
+    });
+  }
+  ["p", "q", "N"].forEach(k => attachPanZoom($("sqSvg-" + k), k));
+
+  let N = 2033, fac = [], walk = [], timer = null, built = false;
+  function orbitInfo(x, m) {
+    const seen = new Map();
+    let i = 0;
+    while (!seen.has(x)) { seen.set(x, i++); x = (x * x) % m; }
+    return { tail: seen.get(x), cycle: i - seen.get(x) };
+  }
+  function build() {
+    stop();
+    const n = parseInt($("sqN").value, 10);
+    if (!(n >= 2 && n <= MAXN)) { $("sqStatus").textContent = `Choose N from 2 to ${MAXN}.`; return; }
+    N = n; fac = factorize(N); built = true;
+    const two = fac.length === 2 && fac[0] !== fac[1];
+    $("sqFact").textContent = fac.length === 1 ? "prime" : "= " + fac.join(" · ");
+    $("sqPics").classList.toggle("one", !two);
+    $("sqPic-p").classList.toggle("hidden", !two);
+    $("sqPic-q").classList.toggle("hidden", !two);
+    for (const k in panels) delete panels[k];
+    if (two) for (const [k, m] of [["p", fac[0]], ["q", fac[1]]]) {
+      const P = drawPanel(k, m);
+      $("sqH-" + k).textContent = `x → x² mod ${m}`;
+      $("sqS-" + k).textContent = `${m} ≡ ${m % 4} mod 4 · ${cycleSummary(P.A)}`;
+    }
+    const P = drawPanel("N", N);
+    $("sqH-N").textContent = `x → x² mod ${N}`;
+    $("sqS-N").textContent = `${N} numbers · ${cycleSummary(P.A)}`;
+    resetWalk();
+  }
+  function resetWalk() {
+    stop();
+    let x0 = parseInt($("sqX0").value, 10);
+    if (!(x0 >= 0)) x0 = 2;
+    x0 %= N; $("sqX0").value = x0;
+    walk = [x0];
+    render();
+  }
+  const closed = () => walk.indexOf(walk[walk.length - 1]) < walk.length - 1;
+  function stepOnce() {
+    if (closed()) return false;
+    const x = walk[walk.length - 1];
+    walk.push((x * x) % N);
+    render();
+    return !closed();
+  }
+  function stop() { if (timer) { clearInterval(timer); timer = null; } $("sqRun").textContent = "Run"; }
+  function render() {
+    for (const k in panels) {
+      const P = panels[k];
+      P.lit.forEach(v => P.dots[v].classList.remove("on", "cur"));
+      P.lit = [];
+      const vals = walk.map(x => x % P.m);
+      let d = "";
+      vals.forEach((v, i) => {
+        d += (i ? " L " : "M ") + P.Lo.P[2 * v].toFixed(1) + " " + P.Lo.P[2 * v + 1].toFixed(1);
+        P.dots[v].classList.add("on"); P.lit.push(v);
+      });
+      P.walkPath.setAttribute("d", walk.length > 1 ? d : "");
+      P.dots[vals[vals.length - 1]].classList.add("cur");
+    }
+    const x0 = walk[0], o = orbitInfo(x0, N);
+    let s = `start <b>${x0}</b>: ${o.tail ? `a tail of ${o.tail}, then ` : ""}a cycle of length ${o.cycle}`;
+    if (panels.p) s += ` = lcm(${orbitInfo(x0 % fac[0], fac[0]).cycle}, ${orbitInfo(x0 % fac[1], fac[1]).cycle})`;
+    $("sqStatus").innerHTML = s + ` · step ${walk.length - 1}`;
+    const cols = walk.map((x, i) => `<span class="col${i === 0 ? " x0" : ""}${i === walk.length - 1 ? " cur" : ""}">x<sub>${i}</sub><br>${x}<br><span class="b">${i === 0 ? "·" : x % 2}</span></span>`).join("");
+    $("sqBitsStrip").innerHTML = `<span class="lab">walk<br>x<br>last bit</span>${cols}`;
+    $("sqBitsStrip").scrollLeft = $("sqBitsStrip").scrollWidth;
+  }
+  // Coming from Blum Blum Shub: draw its own p · q when it is small enough.
+  function enter() {
+    let note = "";
+    if (A.key === "bbs") {
+      const p = parseInt(A.params.p, 10), q = parseInt(A.params.q, 10), seed = parseInt(A.params.seed, 10);
+      if (p * q <= MAXN && p * q >= 2) {
+        $("sqN").value = p * q;
+        $("sqX0").value = (seed * seed) % (p * q);
+        note = `Blum Blum Shub's p = ${p}, q = ${q}, seed = ${seed}. Its first state is x₀ = seed² mod pq = ${(seed * seed) % (p * q)}; the last bits of x₁, x₂, … are its output bits.`;
+      } else {
+        note = `Blum Blum Shub's p · q = ${(BigInt(A.params.p) * BigInt(A.params.q)).toString()} has too many numbers to draw, so this shows ${$("sqN").value} instead. The preset "small enough to draw: 19 · 107" draws its own.`;
+      }
+    }
+    $("sqNote").textContent = note;
+    build();
+  }
+  $("sqN").addEventListener("change", build);
+  $("sqN").addEventListener("keydown", e => { if (e.key === "Enter") build(); });
+  $("sqEx").addEventListener("change", () => { if ($("sqEx").value) { $("sqN").value = $("sqEx").value; $("sqEx").value = ""; $("sqNote").textContent = ""; build(); } });
+  $("sqX0").addEventListener("change", resetWalk);
+  $("sqX0").addEventListener("keydown", e => { if (e.key === "Enter") resetWalk(); });
+  $("sqStep").onclick = () => { stop(); stepOnce(); };
+  $("sqReset").onclick = resetWalk;
+  $("sqRun").onclick = () => {
+    if (timer) { stop(); return; }
+    if (closed()) resetWalk();
+    $("sqRun").textContent = "Stop";
+    timer = setInterval(() => { if (!stepOnce()) stop(); }, N > 600 ? 90 : 220);
+  };
+  $("sqBits").onchange = () => $("squaring").classList.toggle("bitcolor", $("sqBits").checked);
+  return { enter };
+})();
+
+window.addEventListener("resize", refresh);
+refresh();
+</script>
+</body>
+</html>
