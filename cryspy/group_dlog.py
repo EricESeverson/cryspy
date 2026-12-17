@@ -25,6 +25,47 @@ import random
 from .number_theory import factorize, isqrt
 
 
+def dlog_slow(G, g, h, n: int | None = None) -> int | None:
+    """Brute force: walk g^0, g^1, g^2, ..., one op per step. About n steps.
+
+    Kept for timing comparisons, like dlog_slow mod p in discrete_log.py.
+
+    Args:
+        G: the group.
+        g, h: elements of G.
+        n: the order of g, or any multiple of it. Default |G|.
+
+    Returns:
+        The smallest x with g^x = h, or None if h is not a power of g.
+    """
+    n = n or G.order()
+    e = G.identity
+    for x in range(n):
+        if e == h:
+            return x
+        e = G.op(e, g)
+    return None
+
+
+def dlog_slowest(G, g, h, n: int | None = None) -> int | None:
+    """Brute force that computes each g^x from scratch with G.power.
+    Slower than dlog_slow: about n log n ops instead of n.
+
+    Args:
+        G: the group.
+        g, h: elements of G.
+        n: the order of g, or any multiple of it. Default |G|.
+
+    Returns:
+        The smallest x with g^x = h, or None if h is not a power of g.
+    """
+    n = n or G.order()
+    for x in range(n):
+        if G.power(g, x) == h:
+            return x
+    return None
+
+
 def dlog_bsgs(G, g, h, n: int | None = None) -> int | None:
     """Baby step giant step: about sqrt(n) steps and sqrt(n) memory.
 
