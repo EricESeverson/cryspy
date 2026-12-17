@@ -21,5 +21,8 @@ include = ["cryspy*"]
 version = { attr = "cryspy.__version__" }
 
 [tool.setuptools.package-data]
-cryspy = ["*.json"]
+"cryspy.profiling" = ["*.json"]
 "cryspy.unit1_test" = ["*.txt", "*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

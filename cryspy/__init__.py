@@ -1,9 +1,10 @@
 """cryspy: the class library for Mathematical Cryptography, Block 2, 2026."""
 
-__version__ = "0.7.0"
+__version__ = "0.8.0"
 
-from .ciphers import (AdditionCipher, AffineCipher, Cipher,
-                      ElGamalCipher, ExponentiationCipher, PowerCipher, RSACipher,
+from .ciphers import (AdditionCipher, AffineCipher, Cipher, ElGamalCipher,
+                      ExponentiationCipher, GroupCipher, GroupPowerCipher,
+                      MultiplicationCipher, PowerCipher, RSACipher,
                       find_key, find_key_from_factors)
 from .compression import CompressionEncoder, TextCompressionEncoder
 from .encoders import Encoder, TextEncoder
@@ -22,4 +23,9 @@ from .discrete_log import (dlog, dlog_index_calculus, dlog_pohlig_hellman_iterat
 from .speedups import (dlog_from_table, dlog_index_calculus_fast, factor_qs_fast, index_calculus_descent_fast,
                        index_calculus_table_fast, is_smooth_fast)
 from .stack import Blocker, CryptoStack
-from . import discrete_log, factoring, speedups
+# The group classes are flat (cp.ZpStar); the dlogs written for every group
+# stay in their module (cp.group_dlog.dlog_rho), since dlog_rho and friends
+# already name the versions mod p.
+from .groups import Element, Group, Zn, ZpStar
+from .spaces import Bytes, Pair, Space
+from . import discrete_log, factoring, group_dlog, group_protocols, groups, spaces, speedups

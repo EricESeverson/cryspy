@@ -1,206 +1,347 @@
-"""Ciphers on numbers: addition, affine, exponentiation, power, RSA and ElGamal."""
-from abc import ABC, abstractmethod
-import secrets
+"""Ciphers: addition, multiplication, affine, exponentiation, power, RSA and
+ElGamal, plus the two ciphers every group has.
 
+Every cipher names two spaces (spaces.py):
+
+    message_space       what encrypt takes: Zn(26) for the addition cipher mod 26
+    ciphertext_space    what encrypt gives back: pairs of elements for ElGamal
+
+That is all a CryptoStack needs to know about a cipher, so the same stack
+runs every cipher here, and any cipher written later.
+
+The old names still work: cipher.messages is the message space (iterate it,
+or ask `m in cipher.messages`), and cipher.mod is the modulus of ciphers on
+numbers mod n. A cipher written the old way, setting self.messages to a
+range(n) and self.mod, still works in a CryptoStack.
+"""
+from abc import ABC, abstractmethod
+
+from .group_protocols import elgamal_decrypt, elgamal_encrypt
+from .groups import Group, Zn, ZpStar
 from .number_theory import mult_inverse, totient
+from .spaces import Pair, Space
+
+
+def _space_from_range(r: range) -> Space:
+    """The space for an old-style `messages = range(n)`: Zn(n)."""
+    if r.start != 0 or r.step != 1:
+        raise ValueError("messages must be range(n); for anything else set message_space")
+    return Zn(r.stop)
 
 
 class Cipher(ABC):
-    """A cipher on numbers: encrypt and decrypt one message at a time.
+    """A cipher: encrypt and decrypt one message at a time.
 
-    Each cipher sets self.messages, the range of numbers it can encrypt, and
-    writes encrypt. A cipher that writes no decrypt gets a brute force one.
+    Each cipher sets self.message_space and self.ciphertext_space in
+    __init__ and writes encrypt. A cipher that writes no decrypt gets a
+    brute force one, which tries every message.
+
+    Attributes:
+        message_space: the messages (see spaces.py).
+        ciphertext_space: the ciphertexts.
+        messages: the old name for message_space. Setting it to range(n)
+            sets message_space to Zn(n).
     """
-    messages: range    # M, the set of messages; each cipher sets it in __init__
+    message_space: Space
+
+    # ---- the old names, so ciphers written before v0.8.0 keep working ----
+
+    @property
+    def messages(self):
+        """The message space. Iterate it, or test `m in cipher.messages`."""
+        return self.message_space
+
+    @messages.setter
+    def messages(self, r: range) -> None:
+        """An old cipher sets messages = range(n): that is Zn(n)."""
+        self.message_space = _space_from_range(r)
+
+    @property
+    def ciphertext_space(self) -> Space:
+        """The ciphertext space. An old cipher that only set self.mod has
+        ciphertexts 0, ..., mod - 1, which is Zn(mod)."""
+        if "_ciphertext_space" in self.__dict__:
+            return self.__dict__["_ciphertext_space"]
+        return Zn(self.mod)
+
+    @ciphertext_space.setter
+    def ciphertext_space(self, space: Space) -> None:
+        self.__dict__["_ciphertext_space"] = space
+
+    # ---- encrypting and decrypting ----
 
     @abstractmethod
-    def encrypt(self, num: int, key) -> int:
-        """Encrypts a singular number.
+    def encrypt(self, num, key):
+        """Encrypts one message.
 
         Args:
-            num: the number to encrypt.
+            num: the message, an element of message_space.
             key: the key.
 
         Returns:
-            The encrypted number.
+            The ciphertext, an element of ciphertext_space.
         """
 
-    # A cipher that writes no decrypt gets this brute force one.
-    def decrypt(self, num: int, key) -> int:
-        """Decrypts a singular number.
+    def decrypt(self, num, key):
+        """Decrypts one ciphertext. A cipher that writes no decrypt gets
+        this one, which tries every message (see brute_force_decrypt).
 
         Args:
-            num: the number to decrypt.
+            num: the ciphertext.
             key: the key.
 
         Returns:
-            The decrypted number.
+            The message.
         """
         return self.brute_force_decrypt(num, key)
 
-    # Tries every message, about len(messages) encryptions.
-    def brute_force_decrypt(self, num: int, key) -> int:
-        """Decrypts num by brute force testing all possible messages"""
-        for m in self.messages:
+    def brute_force_decrypt(self, num, key):
+        """Decrypts num by encrypting every message until one matches.
+
+        About len(messages) encryptions, so small message spaces only.
+        """
+        for m in self.message_space:
             if self.encrypt(m, key) == num:
                 return m
         raise ValueError(f"no message encrypts to {num}")
 
-    # decrypt undoes encrypt on every message, so encrypt is one-to-one.
-    # With the brute force decrypt this takes about len(messages)^2 steps.
     def is_valid(self, key) -> bool:
-        """
-        Tests to see if a cipher is a bijection
+        """Does decrypt undo encrypt on every message? Then encrypt is
+        one-to-one, and the key is a good key.
+
+        With the brute force decrypt this takes about len(messages)^2 steps.
 
         Args:
-            key: the key
+            key: the key.
 
         Returns:
-            True if cipher is valid, False otherwise
+            True if every message comes back, False otherwise.
         """
-        for m in self.messages:
+        for m in self.message_space:
             if self.decrypt(self.encrypt(m, key), key) != m:
                 return False
         return True
 
 
-class AdditionCipher(Cipher):
-    """Adds the key mod mod. Messages and keys are 0, ..., mod - 1.
+# The two ciphers every group has. In the two groups of numbers mod n:
+#
+#                      Zn(n), written +             ZpStar(p), written *
+#   GroupCipher        num + key  (Addition)        num * key
+#   GroupPowerCipher   key * num  (Multiplication)  num^key  (Power)
+#
+# so the addition, multiplication and power ciphers are these two ciphers
+# in Zn and ZpStar. (num * key in ZpStar is a multiplication cipher too,
+# but it leaves out 0, so MultiplicationCipher uses Zn.)
+
+class GroupCipher(Cipher):
+    """Encrypts num as num * key in a group: the key is an element.
+
+    Decrypts with the inverse: num * key^-1. In Zn this is num + key, the
+    addition cipher. Messages and ciphertexts are the group's elements.
 
     Args:
-        mod: the modulus.
+        group: the group (see groups.py).
     """
-    def __init__(self, mod: int) -> None:
+
+    def __init__(self, group: Group) -> None:
+        self.group = group
+        self.message_space = group
+        self.ciphertext_space = group
+
+    def encrypt(self, num, key):
+        """Returns num * key in the group."""
+        return self.group.op(num, key)
+
+    def decrypt(self, num, key):
+        """Returns num * key^-1 in the group. Undoes encrypt."""
+        return self.group.op(num, self.group.inv(key))
+
+
+class GroupPowerCipher(Cipher):
+    """Encrypts num as num^key in a group: the key is an exponent.
+
+    Decrypts by raising to key^-1 mod |G|, since num^|G| = 1; so key must
+    be relatively prime to |G|. In Zn, num^key is key * num, the
+    multiplication cipher. Messages and ciphertexts are the group's elements.
+
+    Args:
+        group: the group (see groups.py).
+    """
+
+    def __init__(self, group: Group) -> None:
+        self.group = group
+        self.message_space = group
+        self.ciphertext_space = group
+
+    def encrypt(self, num, key: int):
+        """Returns num^key in the group."""
+        return self.group.power(num, key)
+
+    def decrypt(self, num, key: int):
+        """Returns num^(key^-1 mod |G|). Undoes encrypt.
+
+        Raises:
+            ValueError: if key has no inverse mod |G|.
+        """
+        return self.group.power(num, mult_inverse(key, self.group.order()))
+
+
+class AdditionCipher(GroupCipher):
+    """Adds the key mod n: GroupCipher in Zn(n).
+
+    AdditionCipher(26) is the Unit 1 cipher on 0, ..., 25. Give it a group
+    instead, AdditionCipher(G), and it is GroupCipher in G.
+
+    Args:
+        mod: the modulus n, or a group.
+    """
+
+    def __init__(self, mod) -> None:
+        if isinstance(mod, Group):
+            super().__init__(mod)
+            return
+        super().__init__(Zn(mod))
         self.mod = mod
-        self.messages = range(mod)
-
-    def encrypt(self, num: int, key: int) -> int:
-        """Returns num + key mod self.mod."""
-        return (num + key) % self.mod
-
-    def decrypt(self, num: int, key: int) -> int:
-        """Returns num - key mod self.mod. Inverse of encrypt."""
-        return (num - key) % self.mod
 
 
-# Encrypt checks the inverse exists too, so nothing gets encrypted that
-# can't be decrypted.
+class MultiplicationCipher(GroupPowerCipher):
+    """Multiplies by the key mod n: GroupPowerCipher in Zn(n), since the
+    power key * num in Zn is num added to itself key times.
+
+    Messages are 0, ..., n - 1; the key must be relatively prime to n.
+
+    Args:
+        mod: the modulus n.
+    """
+
+    def __init__(self, mod: int) -> None:
+        super().__init__(Zn(mod))
+        self.mod = mod
+
+
 class AffineCipher(Cipher):
-    """Encrypts num as a * num + b mod mod, with key (a, b).
+    """Encrypts num as a * num + b mod n, with key (a, b).
 
-    a must have an inverse mod mod; encrypt raises ValueError if it does not.
-    Inverses are computed once and remembered.
+    a must have an inverse mod n; encrypt raises ValueError if it does not,
+    so nothing gets encrypted that cannot be decrypted. Inverses are
+    computed once and remembered. Messages and ciphertexts are Zn(n).
 
     Args:
-        mod: the modulus.
+        mod: the modulus n.
     """
 
     def __init__(self, mod: int) -> None:
         self.mod = mod
-        self.messages = range(mod)
+        self.message_space = Zn(mod)
+        self.ciphertext_space = Zn(mod)
         self.inverses = {}
 
     def _inverse(self, key_a):
-        """Returns inverse. If not already calculated, calculates it.
+        """The inverse of key_a mod n, computed the first time it is needed.
 
         Args:
-            key_a: the multiplicative number in the key tuple
+            key_a: the multiplier a in the key (a, b).
 
         Returns:
-            The multiplicative inverse of `key_a` mod `self.mod`
+            a^-1 mod n.
         """
         if key_a not in self.inverses:
             self.inverses[key_a] = mult_inverse(key_a, self.mod)
-
         return self.inverses[key_a]
 
     def encrypt(self, num: int, key: tuple[int, int]) -> int:
-        """Returns the num encrypted using the key
+        """Returns a * num + b mod n.
 
         Args:
-            num: the integer to encrypt
-            key: a tuple (a, b)
+            num: the message.
+            key: a tuple (a, b).
 
         Returns:
-            encrypted num with affine cipher applied
+            The ciphertext.
         """
         a, b = key
+        # checks that a has an inverse, so the ciphertext can be decrypted
         self._inverse(a)
         return (a * num + b) % self.mod
 
     def decrypt(self, num: int, key: tuple[int, int]) -> int:
-        """Returns the decrypted num using the key
+        """Returns (num - b) * a^-1 mod n. Undoes encrypt.
 
         Args:
-            num: integer to decrypt
-            key: a tuple (a, b)
+            num: the ciphertext.
+            key: a tuple (a, b).
 
         Returns:
-            decrypted num using affine cipher
+            The message.
         """
         a, b = key
         return ((num - b) * self._inverse(a)) % self.mod
 
 
-# The key g is the base; messages are exponents 0, ..., mod - 2.
-# When mod is a prime p, is_valid(g) exactly when g is a primitive root
-# mod p.
 class ExponentiationCipher(Cipher):
-    """Encrypts num as key^num mod mod: the key is the base.
+    """Encrypts num as key^num mod n: the key is the base.
 
-    Messages are the exponents 0, ..., mod - 2.
+    Messages are the exponents 0, ..., n - 2 (Zn(n - 1)); ciphertexts are
+    numbers mod n (Zn(n)). When n is a prime p, is_valid(g) exactly when g
+    is a primitive root mod p. There is no decrypt to write here that is
+    faster than a discrete log, so decrypt is the brute force one.
 
     Args:
-        mod: the modulus.
+        mod: the modulus n.
     """
+
     def __init__(self, mod: int) -> None:
         self.mod = mod
-        self.messages = range(mod - 1)
+        self.message_space = Zn(mod - 1)
+        self.ciphertext_space = Zn(mod)
 
     def encrypt(self, num: int, key: int) -> int:
-        """Returns key^num mod self.mod."""
+        """Returns key^num mod n."""
         return pow(key, num, self.mod)
 
 
-# The key k is the exponent; messages are bases 0, ..., mod - 1.
-class PowerCipher(Cipher):
-    """Encrypts num as num^key mod mod: the key is the exponent.
+class PowerCipher(GroupPowerCipher):
+    """Encrypts num as num^key mod p: GroupPowerCipher in ZpStar(p).
 
-    Messages are the bases 0, ..., mod - 1.
+    PowerCipher(p): messages are 0, ..., p - 1 (Zn(p)). 0 is not in ZpStar,
+    but 0^key = 0 still encrypts and decrypts, and keeping it means the
+    messages are the same as before v0.8.0. The key must be relatively
+    prime to p - 1.
+
+    Give it a group instead, PowerCipher(G), and it is GroupPowerCipher in G.
 
     Args:
-        mod: the modulus, a prime p.
+        mod: the prime p, or a group.
     """
-    def __init__(self, mod: int) -> None:
+
+    def __init__(self, mod) -> None:
+        if isinstance(mod, Group):
+            super().__init__(mod)
+            return
+        # the arithmetic is ZpStar's (Python's pow); the messages also
+        # include 0, so the spaces are Zn(p)
+        super().__init__(ZpStar(mod))
         self.mod = mod
-        self.messages = range(mod)
-
-    def encrypt(self, num: int, key: int) -> int:
-        """Returns num^key mod self.mod."""
-        return pow(num, key, self.mod)
-
-    def decrypt(self, num: int, key: int) -> int:
-        """Undo encrypt: raise to the inverse of key mod p - 1.
-
-        mod is a prime p, and key must be relatively prime to p - 1.
-        """
-        return pow(num, mult_inverse(key, self.mod - 1), self.mod)
+        self.message_space = Zn(mod)
+        self.ciphertext_space = Zn(mod)
 
 
-# The public key is (n, e): encrypt with e, decrypt with d.
 class RSACipher(Cipher):
-    """RSA encryption: encrypts num as num^key mod n, where n = p * q.
+    """RSA: encrypts num as num^key mod n, where n = p * q.
 
-    Messages are 0, ..., n - 1. block_size is the largest block size a
-    CryptoStack can use with this cipher.
+    The public key is (n, e): encrypt with e, decrypt with d. Messages and
+    ciphertexts are 0, ..., n - 1 (Zn(n)). block_size is the largest block
+    size a CryptoStack can use with this cipher.
 
     Args:
         n: the modulus, a product of two primes.
     """
+
     def __init__(self, n: int) -> None:
         self.mod = n
-        self.messages = range(n)
-        self.block_size = n.bit_length() - 1
+        self.message_space = Zn(n)
+        self.ciphertext_space = Zn(n)
+        self.block_size = self.message_space.bits
 
     def encrypt(self, num: int, key: int) -> int:
         """Returns num^key mod n; the key is e."""
@@ -227,30 +368,44 @@ def find_key_from_factors(e, mod, factors: list[int]):
 
 
 class ElGamalCipher(Cipher):
-    """ElGamal encryption mod a prime p, with base g.
+    """ElGamal encryption in any group, with base g.
 
-    The key is the receiver's public key A = g^a mod p. Each encryption
-    picks a fresh random k and makes the pair c1 = g^k, c2 = num * A^k
-    (mod p). The pair is sent as the single number c1 * p + c2, so it
-    fits in a CryptoStack: ciphertexts are 0, ..., p^2 - 1.
+    The key to encrypt is the receiver's public key A = g^a; the key to
+    decrypt is their secret a. Each encryption picks a fresh random k and
+    makes the pair (c1, c2) = (g^k, m A^k), so the same message encrypts
+    differently each time.
 
-    Messages are 0, ..., p - 1. block_size is the largest block size a CryptoStack can use with this
-    cipher.
+    Messages are the group's elements, and ciphertexts are pairs of them
+    (Pair(G, G)). In a CryptoStack a block number n is carried as the
+    element G.embed(n): in ZpStar(p) that is n + 1, since 0 is not in the
+    group.
+
+    ElGamalCipher(p, g) means ElGamalCipher(ZpStar(p), g).
+
+    Before v0.8.0 the pair was sent as the single number c1 * p + c2 and
+    0 was a message. Both changed: the pair is now a pair.
 
     Args:
-        p: the prime modulus.
-        g: the base.
+        group: the group, or a prime p for ZpStar(p).
+        g: the base, an element of the group.
     """
-    def __init__(self, p: int, g: int) -> None:
-        self.p = p
-        self.g = g
-        self.mod = p * p
-        self.messages = range(p)
-        self.block_size = p.bit_length() - 1
 
-    def encrypt(self, num: int, key: int) -> int:
-        """Returns c1 * p + c2; the key is the public key A."""
-        k = secrets.randbelow(self.p - 2) + 1
-        c1 = pow(self.g, k, self.p)
-        c2 = num * pow(key, k, self.p) % self.p
-        return c1 * self.p + c2
+    def __init__(self, group, g) -> None:
+        if not isinstance(group, Group):
+            group = ZpStar(group)
+            # the old attribute, for code that reads cipher.p
+            self.p = group.p
+        self.group = group
+        self.g = g
+        self.message_space = group
+        self.ciphertext_space = Pair(group, group)
+        # the largest block size a CryptoStack can use with this cipher
+        self.block_size = group.bits
+
+    def encrypt(self, num, key) -> tuple:
+        """Returns (g^k, num * A^k) for a fresh random k; the key is A."""
+        return elgamal_encrypt(self.group, self.g, key, num)
+
+    def decrypt(self, num: tuple, key: int):
+        """Returns c2 / c1^a for the pair num = (c1, c2); the key is a."""
+        return elgamal_decrypt(self.group, key, num)

@@ -1,42 +1,43 @@
-"""Factoring profiler: checks and times factoring functions side by side.
+"""Discrete log profiler: checks and times dlog functions side by side.
 
-    factor(n) -> a factor d of n with 1 < d < n
+    dlog(g, h, p) -> some x with pow(g, x, p) == h
 
-Also accepted: a list or tuple of factors whose product is n, like [p, q],
-or a dict {prime: exponent} like cp.factorize gives. None means "I found no
-factor" and shows as "no factor", which is not the same as a wrong answer.
-Answers are checked by multiplying and dividing, so there is no answer key.
+Any such x counts, negative or bigger than p included, and g need not
+generate everything mod p. None means "I found no log" and shows as "no log",
+which is not the same as a wrong answer, except on the one case where h is
+not a power of g: there None is the right answer. Answers are checked with
+pow, so there is no answer key.
 
 The cases come in families, each a ladder from easy to hard:
-    small and odd shapes   tiny n, even n, prime powers, three primes
-    one small factor       a small p times a 200-bit q
-    balanced               two random primes of the same size
-    close primes           p and q close together
-    smooth p - 1           every prime in p - 1 is small
-    puzzles                the six 2.2.A puzzle n
+    small and odd shapes   tiny p, h = 1, h = g, g of order 2, g a square
+    safe primes            p = 2q + 1 with q prime, p of 12 to 44 bits
+    index calculus         safe primes of 48, 52 and 56 bits
+    smooth p - 1           every prime in p - 1 is small, or all but one
+    g of small order       a 256-bit p, but g has a much smaller order
+    short exponent         a 256-bit safe prime, but x is small
 Inside a family, a function that runs out of time give_up times in a row
-skips the rest of that family, then starts fresh on the next family. The
-puzzles are never skipped and get a longer time limit (puzzle_time, 10 s).
+skips the rest of that family, then starts fresh on the next family. Cases
+in a family named "puzzles" are never skipped and get a longer time limit
+(puzzle_time, 10 s).
 
 In Colab (after the usual setup cell):
     !pip install -q line_profiler
-    from cryspy.factor_profile import test_factor, line_profile
-    test_factor(team.factor_rho, team.factor_fermat)    # every family
-    test_factor(team.factor_rho, families=["balanced"])
-    test_factor(team.factor_rho, numbers=[8051, n6])     # your own n
-    test_factor(team.factor_rho, time_limit=5, give_up=None)   # everything
-    line_profile(team.factor_rho, 8051)
+    from cryspy.profiling.dlog_profile import test_dlog, line_profile
+    test_dlog(team.dlog_bsgs, team.dlog_rho)             # every family
+    test_dlog(team.dlog_bsgs, families=["safe"])
+    test_dlog(team.dlog_bsgs, problems=[(2, 67, 101)])     # your own (g, h, p)
+    test_dlog(team.dlog_bsgs, time_limit=5, give_up=None)  # everything
+    line_profile(team.dlog_bsgs, 2, 67, 101)
 
 From the command line (this is what the GitHub Action runs):
-    python -m cryspy.factor_profile 2.2.A/alice.py --markdown
-which tests every function in that file whose name starts with "factor".
+    python -m cryspy.profiling.dlog_profile alice.py --markdown
+which tests every function in that file whose name starts with "dlog".
 """
 
 import argparse
 import importlib.util
 import inspect
 import json
-import math
 import os
 import sys
 import time
@@ -60,54 +61,42 @@ def fmt_time(s):
     return f"{v:.{d}f} {unit}"
 
 
-with open(os.path.join(HERE, "factor_cases.json")) as f:
-    CASES = [dict(c, n=int(c["n"])) for c in json.load(f)]
+with open(os.path.join(HERE, "dlog_cases.json")) as f:
+    CASES = [dict(c, g=int(c["g"]), h=int(c["h"]), p=int(c["p"]))
+             for c in json.load(f)]
 FAMILIES = list(dict.fromkeys(c["family"] for c in CASES))
 
 
-def judge(x, n):
-    """Is x a correct answer for n? Returns (status, text)."""
+def judge(x, g, h, p, no_log=False):
+    """Is x a correct answer for g^x = h mod p? Returns (status, text).
+    no_log=True marks a case where h is not a power of g."""
     if x is None:
-        return "none", "no factor"
-    if isinstance(x, bool):
-        return "wrong", f"gave {x}"
-    if isinstance(x, int):
-        if 1 < x < n and n % x == 0:
-            return "ok", ""
-        if x in (1, n, -1, -n):
-            return "wrong", f"gave {'1' if abs(x) == 1 else 'n'}"
-        return "wrong", f"gave {short(x)}"
-    if isinstance(x, dict):
-        parts = [p ** e for p, e in x.items()] if all(
-            isinstance(p, int) and isinstance(e, int) and e > 0
-            for p, e in x.items()) else None
-        trivial = len(x) == 1 and next(iter(x.values())) == 1
-    elif isinstance(x, (list, tuple, set)):
-        parts = list(x) if all(isinstance(p, int) for p in x) else None
-        trivial = len(parts or []) < 2
-    else:
+        return ("ok", "") if no_log else ("none", "no log")
+    if isinstance(x, bool) or not isinstance(x, int):
         return "wrong", f"gave a {type(x).__name__}"
-    if parts is None or any(p < 2 for p in parts):
-        return "wrong", f"gave {short(x)}"
-    if math.prod(parts) != n:
-        return "wrong", "product is not n"
-    if trivial:
-        return "wrong", "gave n"
-    return "ok", ""
+    if no_log:
+        return "wrong", "there is no log"
+    try:
+        if pow(g, x, p) == h % p:
+            return "ok", ""
+    except ValueError:              # negative x and g with no inverse
+        pass
+    return "wrong", f"gave {short(x)}"
 
 
-def check_cell(f, n, time_limit):
-    """Runs f(n) once: returns (status, text, seconds, error or None, answer)."""
-    status, x, seconds = run(f, (n,), time_limit)
+def check_cell(f, c, time_limit):
+    """Runs f(g, h, p) once: returns (status, text, seconds, error, answer)."""
+    g, h, p = c["g"], c["h"], c["p"]
+    status, x, seconds = run(f, (g, h, p), time_limit)
     if status == "slow":
         return "slow", f"over {time_limit:g} s", seconds, None, None
     if status == "error":
         return "error", x, seconds, None, None
-    status, text = judge(x, n)
+    status, text = judge(x, g, h, p, c.get("no_log", False))
     if status == "ok":
         return "ok", fmt_time(seconds), seconds, None, x
     if status == "none":
-        return "none", f"no factor {fmt_time(seconds)}", seconds, None, None
+        return "none", f"no log {fmt_time(seconds)}", seconds, None, None
     return "wrong", text, seconds, None, None
 
 
@@ -119,10 +108,10 @@ class _Catch:
         self.__wrapped__ = f
         self.error = None
 
-    def __call__(self, n):
+    def __call__(self, g, h, p):
         from cryspy.profiling import TooSlow
         try:
-            return self.f(n)
+            return self.f(g, h, p)
         except TooSlow:
             raise
         except Exception as e:
@@ -130,11 +119,13 @@ class _Catch:
             raise
 
 
-def _rows(families=None, cases=None, numbers=None):
-    """The cases to run, as dicts with id, family, label, n."""
-    if numbers is not None:
-        return [dict(id=k, family="your numbers", label="", n=int(x))
-                for k, x in enumerate(numbers, 1)]
+def _rows(families=None, cases=None, problems=None):
+    """The cases to run, as dicts with id, family, label, size, g, h, p."""
+    if problems is not None:
+        return [dict(id=k, family="your problems", label="",
+                     size=f"p {int(p).bit_length()} bits",
+                     g=int(g), h=int(h), p=int(p))
+                for k, (g, h, p) in enumerate(problems, 1)]
     rows = CASES
     if families is not None:
         if isinstance(families, str):
@@ -160,6 +151,23 @@ def _limits(c, time_limit, puzzle_time, give_up):
     return time_limit, give_up
 
 
+def _one(f, c, streak, time_limit, give_up, puzzle_time):
+    """One cell, with the give-up rule. Returns (row entry, new streak)."""
+    lim, gu = _limits(c, time_limit, puzzle_time, give_up)
+    if gu and streak >= gu:
+        cell = check_cell(f, c, QUICK_TRY)
+        if cell[0] == "slow":
+            cell = ("skip", "skipped", cell[2], None, None)
+        else:
+            streak = 0          # a quick success earns full time again
+    else:
+        cell = check_cell(f, c, lim)
+        streak = streak + 1 if cell[0] == "slow" else 0
+    status, text, sec, _, x = cell
+    err = f.error if status == "error" else None
+    return (c["id"], status, text, sec, err), streak
+
+
 def _column(j, rows, time_limit, give_up, puzzle_time=None):
     """Function number j on every row: one column of the table."""
     f = _Catch(_FS[j])
@@ -167,19 +175,8 @@ def _column(j, rows, time_limit, give_up, puzzle_time=None):
     for c in rows:
         if c["family"] != family:
             family, streak = c["family"], 0
-        lim, gu = _limits(c, time_limit, puzzle_time, give_up)
-        if gu and streak >= gu:
-            cell = check_cell(f, c["n"], QUICK_TRY)
-            if cell[0] == "slow":
-                cell = ("skip", "skipped", cell[2], None, None)
-            else:
-                streak = 0          # a quick success earns full time again
-        else:
-            cell = check_cell(f, c["n"], lim)
-            streak = streak + 1 if cell[0] == "slow" else 0
-        status, text, sec, _, x = cell
-        err = f.error if status == "error" else None
-        col.append((c["id"], status, text, sec, err))
+        cell, streak = _one(f, c, streak, time_limit, give_up, puzzle_time)
+        col.append(cell)
     return col
 
 
@@ -188,8 +185,8 @@ MARK = {"ok": "✓", "slow": "·", "skip": "·", "none": "–", "wrong": "✗",
 
 
 def _family_summary(names, rows, cols):
-    """For each function and family: 'k of m' right, plus the biggest n it
-    factored. Returns (header, rows of cells)."""
+    """For each function and family: 'k of m' right, plus the hardest case
+    it solved. Returns (header, rows of cells)."""
     fams = list(dict.fromkeys(c["family"] for c in rows))
     head = ["function", "right"] + fams
     out = []
@@ -198,9 +195,8 @@ def _family_summary(names, rows, cols):
         for fam in fams:
             idx = [k for k, c in enumerate(rows) if c["family"] == fam]
             ok = [k for k in idx if col[k][1] == "ok"]
-            big = max((rows[k]["n"].bit_length() for k in ok), default=None)
             cells.append(f"{len(ok)} of {len(idx)}"
-                         + (f", to {big} bits" if big else ""))
+                         + (f", to {rows[ok[-1]]['size']}" if ok else ""))
         out.append(cells)
     return head, out
 
@@ -217,30 +213,27 @@ def _errors(names, cols):
 
 def _describe(c):
     return [str(c["id"]), c["family"], c["label"],
-            str(c["n"].bit_length()), short(c["n"])]
+            str(c["p"].bit_length()), short(c["p"])]
 
 
-DESCRIBE_HEAD = ["#", "family", "case", "bits", "n"]
+DESCRIBE_HEAD = ["#", "family", "case", "bits", "p"]
 
 
-def test_factor(*fs, families=None, cases=None, numbers=None, time_limit=1.0,
-                give_up=3, puzzle_time=10.0, markdown=False, out=None,
-                parallel=False):
+def test_dlog(*fs, families=None, cases=None, problems=None, time_limit=1.0,
+              give_up=3, puzzle_time=10.0, markdown=False, out=None,
+              parallel=False):
     """Run every function on every case, family by family.
 
-        test_factor(f, g)                          every family
-        test_factor(f, families=["balanced", "close"])
-        test_factor(f, numbers=[8051, 2**64 + 1])  your own n
-        test_factor(f, time_limit=5, give_up=None) no skipping, 5 s each
-        test_factor(f, families=["puzzles"], puzzle_time=30)
-
-    The puzzles are never skipped and get puzzle_time seconds each.
+        test_dlog(f, g)                           every family
+        test_dlog(f, families=["safe", "smooth"])
+        test_dlog(f, problems=[(2, 67, 101)])     your own (g, h, p)
+        test_dlog(f, time_limit=5, give_up=None)  no skipping, 5 s each
 
     In a notebook, rows print as they finish, then a colored table."""
     out = out or sys.stdout
     fs = _named(fs)
     names = [f.__name__ for f in fs]
-    rows = _rows(families, cases, numbers)
+    rows = _rows(families, cases, problems)
     if not markdown and not parallel:
         cols = _stream(fs, names, rows, time_limit, give_up, out, puzzle_time)
     else:
@@ -255,7 +248,7 @@ def test_factor(*fs, families=None, cases=None, numbers=None, time_limit=1.0,
             cols = [_column(j, rows, time_limit, give_up, puzzle_time)
                     for j in range(len(fs))]
         _report(names, rows, cols, time_limit, give_up, markdown, out)
-    test_factor.last = dict(names=names, rows=rows, cols=cols)
+    test_dlog.last = dict(names=names, rows=rows, cols=cols)
     if out is sys.stdout and not markdown:
         _show_html(names, rows, cols, time_limit)
         return None
@@ -276,22 +269,12 @@ def _stream(fs, names, rows, time_limit, give_up, out, puzzle_time=None):
             family, streak = c["family"], [0] * len(fs)
             print(f"\n  {family}", file=out, flush=True)
         cells = []
-        lim, gu = _limits(c, time_limit, puzzle_time, give_up)
         for j, f in enumerate(catch):
-            if gu and streak[j] >= gu:
-                cell = check_cell(f, c["n"], QUICK_TRY)
-                if cell[0] == "slow":
-                    cell = ("skip", "skipped", cell[2], None, None)
-                else:
-                    streak[j] = 0
-            else:
-                cell = check_cell(f, c["n"], lim)
-                streak[j] = streak[j] + 1 if cell[0] == "slow" else 0
-            status, text, sec, _, x = cell
-            err = f.error if status == "error" else None
-            cols[j].append((c["id"], status, text, sec, err))
-            cells.append(f"{MARK[status]} {text}")
-        label = c["label"] or short(c["n"])
+            cell, streak[j] = _one(f, c, streak[j], time_limit, give_up,
+                                   puzzle_time)
+            cols[j].append(cell)
+            cells.append(f"{MARK[cell[1]]} {cell[2]}")
+        label = c["label"] or f"g = {short(c['g'])}, p = {short(c['p'])}"
         print("  ".join([str(c["id"]).rjust(3), label[:34].ljust(34)]
                         + [x.rjust(max(len(n), 18))
                            for x, n in zip(cells, names)]),
@@ -321,14 +304,14 @@ def _report(names, rows, cols, time_limit, give_up, markdown, out):
                 print("  " + "  ".join(x.ljust(wk) for x, wk in zip(r, w)),
                       file=out)
 
-    print("### By family: how many it factored, and the biggest n\n"
+    print("### By family: how many it solved, and the hardest one\n"
           if markdown else "By family", file=out)
     table(head, [[q(r[0])] + r[1:] for r in srows])
     errs = _errors(names, cols)
     if errs:
         print("\n**First error from each function that raised one** (the "
-              "profiler calls `f(n)` with one int):\n" if markdown else
-              "\nFirst errors:", file=out)
+              "profiler calls `f(g, h, p)` with three ints):\n" if markdown
+              else "\nFirst errors:", file=out)
         for nm, e in errs:
             print(f"- `{nm}`: `{e}`" if markdown else f"  {nm}: {e}", file=out)
     h = DESCRIBE_HEAD + [q(n) for n in names]
@@ -337,14 +320,14 @@ def _report(names, rows, cols, time_limit, give_up, markdown, out):
     bad = [r for k, r in enumerate(allrows)
            if any(col[k][1] in ("wrong", "error") for col in cols)]
     if markdown:
-        print("\n✓ factored, with its time · stopped at the time limit "
+        print("\n✓ solved, with its time · stopped at the time limit "
               "or skipped – returned None ✗ wrong answer or error\n",
               file=out)
         if any(col[k][1] == "skip" for col in cols for k in range(len(rows))):
             print(f"Inside a family, a function that ran out of time on "
                   f"{give_up} cases in a row gets only a {QUICK_TRY:g} s try "
                   "on the rest; \"skipped\" means that try ran out too. For "
-                  "the full run: Actions tab, Factoring profile, Run "
+                  "the full run: Actions tab, Discrete log profile, Run "
                   "workflow, tick full.\n", file=out)
     if bad and len(bad) <= len(allrows) // 2:
         print(f"\n### Wrong answers and errors ({len(bad)} cases)\n"
@@ -386,10 +369,10 @@ def _show_html(names, rows, cols, time_limit):
     h += [f"<th>{e(x)}</th>" for x in head] + ["</tr>"]
     for r in srows:
         h.append("<tr>" + "".join(f"<td>{e(x)}</td>" for x in r) + "</tr>")
-    h.append(f'</table><div class="cap">Every case (✓ factored, ✗ wrong, '
-             f'– no factor, · over {time_limit:g} s or skipped; hover n to '
-             f'see all of it)</div><table><tr>')
-    h += [f"<th>{e(x)}</th>" for x in ["#", "case", "bits", "n", *names]]
+    h.append(f'</table><div class="cap">Every case (✓ solved, ✗ wrong, '
+             f'– no log, · over {time_limit:g} s or skipped; hover p to '
+             f'see g, h and p)</div><table><tr>')
+    h += [f"<th>{e(x)}</th>" for x in ["#", "case", "bits", "p", *names]]
     h.append("</tr>")
     family = None
     for k, c in enumerate(rows):
@@ -399,16 +382,18 @@ def _show_html(names, rows, cols, time_limit):
                      f'{e(family)}</td></tr>')
         cells = "".join(f'<td class="{col[k][1]}">{e(MARK[col[k][1]])} '
                         f'{e(col[k][2])}</td>' for col in cols)
+        tip = f"g = {c['g']}&#10;h = {c['h']}&#10;p = {c['p']}"
         h.append(f'<tr><td>{c["id"]}</td><td class="l">{e(c["label"])}</td>'
-                 f'<td>{c["n"].bit_length()}</td>'
-                 f'<td title="{c["n"]}">{e(short(c["n"]))}</td>{cells}</tr>')
+                 f'<td>{c["p"].bit_length()}</td>'
+                 f'<td title="{tip}">{e(short(c["p"]))}</td>{cells}</tr>')
     h.append("</table></div>")
     display(HTML("".join(h)))
 
 
-def line_profile(f, n, extra=(), markdown=False, out=None, time_limit=30.0):
-    """Hit counts, line by line, for one call f(n), any n you like:
-        line_profile(factor_rho, 8051)
+def line_profile(f, g, h, p, extra=(), markdown=False, out=None,
+                 time_limit=30.0):
+    """Hit counts, line by line, for one call f(g, h, p), any g, h, p:
+        line_profile(dlog_bsgs, 2, 67, 101)
     Also profiles every function defined next to f (helpers) and the cryspy
     number theory functions; shows only lines that ran."""
     out = out or sys.stdout
@@ -429,10 +414,11 @@ def line_profile(f, n, extra=(), markdown=False, out=None, time_limit=30.0):
     lp = LineProfiler()
     for m in funcs:
         lp.add_function(m)
-    status, x, seconds = run(lp(f), (n,), time_limit)
+    status, x, seconds = run(lp(f), (g, h, p), time_limit)
     said = f" = {short(x)}" if status == "ok" else f": {status}"
-    title = (f"{f.__name__}({short(n)}){said}   [{n.bit_length()} bits, "
-             f"{fmt_time(seconds)} with the profiler on]")
+    title = (f"{f.__name__}({short(g)}, {short(h)}, {short(p)}){said}   "
+             f"[p {p.bit_length()} bits, {fmt_time(seconds)} with the "
+             f"profiler on]")
     print(f"\n<details><summary><b>{title}</b></summary>\n" if markdown
           else f"\n{title}", file=out)
     stats = lp.get_stats()
@@ -467,7 +453,7 @@ def line_profile(f, n, extra=(), markdown=False, out=None, time_limit=30.0):
 
 def load_file(path):
     """Imports the file at path; returns it and its functions whose names
-    start with factor, in file order."""
+    start with dlog, in file order."""
     spec = importlib.util.spec_from_file_location(
         os.path.splitext(os.path.basename(path))[0], path)
     mod = importlib.util.module_from_spec(spec)
@@ -476,7 +462,7 @@ def load_file(path):
     with contextlib.redirect_stdout(sys.stderr):   # prints in the file
         spec.loader.exec_module(mod)               # stay out of the report
     fs = [m for n, m in inspect.getmembers(mod, inspect.isfunction)
-          if n.startswith("factor") and m.__module__ == mod.__name__]
+          if n.startswith("dlog") and m.__module__ == mod.__name__]
     return mod, sorted(fs, key=lambda m: m.__code__.co_firstlineno)
 
 
@@ -488,7 +474,7 @@ if __name__ == "__main__":
                     help="skip the rest of a family after this many "
                          "time-outs in a row; 0 runs everything")
     ap.add_argument("--puzzle-time", type=float, default=10.0,
-                    help="time limit for each of the six puzzles")
+                    help="time limit for each case in a puzzles family")
     ap.add_argument("--markdown", action="store_true")
     ap.add_argument("--no-lines", action="store_true")
     a = ap.parse_args()
@@ -498,22 +484,21 @@ if __name__ == "__main__":
     md = a.markdown
     if not fs:
         print(f"No functions yet: this tests every function in "
-              f"`{os.path.basename(a.file)}` whose name starts with `factor`.")
+              f"`{os.path.basename(a.file)}` whose name starts with `dlog`.")
         sys.exit(0)
     if md:
-        print(f"## Factoring profile: `{os.path.basename(a.file)}`\n")
+        print(f"## Discrete log profile: `{os.path.basename(a.file)}`\n")
         print(f"Functions found: {', '.join(f'`{f.__name__}`' for f in fs)}. "
-              f"Each call is `f(n)` and is stopped after {a.time_limit:g} s"
-              + (f" ({a.puzzle_time:g} s on the puzzles). " if a.puzzle_time
-                 else ". ") +
+              f"Each call is `f(g, h, p)` and is stopped after "
+              f"{a.time_limit:g} s. "
               f"{len(CASES)} cases in {len(FAMILIES)} families.\n")
     t0 = time.time()
-    cols = test_factor(*fs, time_limit=a.time_limit, markdown=md, out=sys.stdout,
-                       parallel=True, give_up=a.give_up or None,
-                       puzzle_time=a.puzzle_time)
+    cols = test_dlog(*fs, time_limit=a.time_limit, markdown=md, out=sys.stdout,
+                     parallel=True, give_up=a.give_up or None,
+                     puzzle_time=a.puzzle_time)
     if not a.no_lines:
         print("\n### Line by line (click to open)\n" if md else "\nLine by line")
-        print("Each function once, on the case it took longest to factor "
+        print("Each function once, on the case it took longest to solve "
               "in under "
               f"{a.time_limit / 10:g} s. Hits are exact and the same on every "
               "computer; % is the share of that function's own time.\n"
@@ -523,6 +508,7 @@ if __name__ == "__main__":
             quick = [(sec, i) for i, s, t, sec, e in col
                      if s == "ok" and sec < a.time_limit / 10]
             if quick:
-                line_profile(f, byid[max(quick)[1]]["n"], markdown=md)
+                c = byid[max(quick)[1]]
+                line_profile(f, c["g"], c["h"], c["p"], markdown=md)
     print(f"\n_Total {time.time() - t0:.0f} s._" if md
           else f"\nTotal {time.time() - t0:.0f} s")
