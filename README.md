@@ -107,7 +107,7 @@ The same ciphers take any group. `Zn(n)` is the numbers mod n under addition, wh
 ### More
 
 - [Factoring and discrete logs](examples/factoring-and-discrete-logs.ipynb): every method, the front doors `cp.factor`, `cp.factorize`, `cp.dlog`, and index calculus in two steps. [Open in Colab](https://colab.research.google.com/github/EricESeverson/cryspy/blob/main/examples/factoring-and-discrete-logs.ipynb)
-- [Visualizers](visualizers/): the interactive pages from the [course website](https://eric-severson.netlify.app/cryptography/), one folder per page.
+- [Visualizers](visualizers/): the interactive pages from the [course website](https://eric-severson.netlify.app/cryptography/), one folder per page, plus three pages from the projects.
 - [Assessments](assessments/): the Unit 1 and Unit 2 tests, with solutions notebooks and the code behind their figures.
 - [Daily summaries](daily-summaries/): one PDF per class day.
 

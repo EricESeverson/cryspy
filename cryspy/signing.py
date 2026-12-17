@@ -1,0 +1,434 @@
+from abc import ABC, abstractmethod
+import secrets
+
+from .elliptic import (SECP256K1, SECP256K1_A, SECP256K1_B, SECP256K1_G,
+                       SECP256K1_N, SECP256K1_P, EllipticCurve, EllipticPoint)
+from .groups import Group, ZpStar
+from .hashes import sha256
+from .number_theory import gcd, is_prime_miller_rabin, mult_inverse
+from .stack import from_text, to_text
+
+
+def sign_RSA(message, secret_key: int, mod: int) -> int:
+    """Signs a message with RSA: sha256(message)^d mod n.
+
+    Args:
+        message: the message to sign (int, bytes, or str).
+        secret_key: the private exponent d.
+        mod: the RSA modulus n = p * q.
+
+    Returns:
+        The signature, an integer in [0, mod).
+    """
+    # The hash is 256 bits, so it is reduced mod n when n is smaller.
+    return pow(sha256(message) % mod, secret_key, mod)
+
+
+def verify_RSA(message, signature: int, public_key: int, mod: int) -> bool:
+    """Verifies an RSA signature: checks signature^e == sha256(message) mod n.
+
+    Args:
+        message: the signed message (int, bytes, or str).
+        signature: the signature from sign_RSA.
+        public_key: the public exponent e.
+        mod: the RSA modulus n = p * q.
+
+    Returns:
+        True if the signature is valid, False otherwise.
+    """
+    if not 0 <= signature < mod:
+        return False
+    return pow(signature, public_key, mod) == sha256(message) % mod
+
+
+def sign_ElGamal(message, secret_key: int, p: int, g: int) -> tuple[int, int]:
+    """Signs a message with ElGamal.
+
+    Picks a random k with gcd(k, p-1) = 1, then
+        r = g^k mod p
+        s = (H - a*r) * k^-1 mod (p-1)
+    where H = sha256(message) mod (p-1) and a is the secret key.
+
+    Args:
+        message: the message to sign (int, bytes, or str).
+        secret_key: the secret exponent a.
+        p: the prime modulus.
+        g: a generator mod p.
+
+    Returns:
+        The signature (r, s).
+    """
+    h = sha256(message) % (p - 1)
+    while True:
+        k = secrets.randbelow(p - 3) + 2   # k in [2, p-2]
+        if gcd(k, p - 1) != 1:
+            continue
+        r = pow(g, k, p)
+        s = (h - secret_key * r) * mult_inverse(k, p - 1) % (p - 1)
+        if s != 0:   # s = 0 would leak the secret key
+            return r, s
+
+
+def verify_ElGamal(message, signature: tuple[int, int], public_key: int,
+                   p: int, g: int) -> bool:
+    """Verifies an ElGamal signature: checks A^r * r^s == g^H mod p.
+
+    Args:
+        message: the signed message (int, bytes, or str).
+        signature: the pair (r, s) from sign_ElGamal.
+        public_key: A = g^a mod p.
+        p: the prime modulus.
+        g: a generator mod p.
+
+    Returns:
+        True if the signature is valid, False otherwise.
+    """
+    r, s = signature
+    if not (0 < r < p and 0 < s < p - 1):
+        return False
+    h = sha256(message) % (p - 1)
+    return pow(public_key, r, p) * pow(r, s, p) % p == pow(g, h, p)
+
+
+# DSA and ECDSA are the same algorithm in two different groups. Each signs
+# with a point g of prime order n: r comes from g^k turned into a number,
+# and s = k^-1 * (H + x*r) mod n. Only the group, and the way an element
+# becomes a number, change: mod p, g^k is already a number; on a curve,
+# kG is a point, and its x-coordinate is used.
+
+def sign_DSA_group(message, secret_key: int, G: Group, g, n: int,
+                   to_int=int) -> tuple[int, int]:
+    """Signs a message with DSA in any group.
+
+    Picks a random k in [1, n-1], then
+        r = to_int(g^k) mod n
+        s = k^-1 * (H + x*r) mod n
+    where H = sha256(message) mod n and x is the secret key.
+
+    Args:
+        message: the message to sign (int, bytes, or str).
+        secret_key: the secret exponent x, in [1, n-1].
+        G: the group, e.g. ZpStar(p) or an EllipticCurve.
+        g: an element of G of prime order n.
+        n: the order of g.
+        to_int: turns an element of G into a number.
+
+    Returns:
+        The signature (r, s).
+    """
+    h = sha256(message) % n
+    while True:
+        k = secrets.randbelow(n - 1) + 1   # k in [1, n-1]
+        r = to_int(G.power(g, k)) % n
+        if r == 0:
+            continue
+        s = mult_inverse(k, n) * (h + secret_key * r) % n
+        if s != 0:
+            return r, s
+
+
+def verify_DSA_group(message, signature: tuple[int, int], public_key,
+                     G: Group, g, n: int, to_int=int) -> bool:
+    """Verifies a DSA signature in any group.
+
+    With w = s^-1 mod n, u1 = H*w mod n, u2 = r*w mod n, checks
+        to_int(g^u1 * y^u2) mod n == r.
+    A public key that is not in G is rejected: on a curve, a point off
+    the curve could fake signatures (the invalid curve attack).
+
+    Args:
+        message: the signed message (int, bytes, or str).
+        signature: the pair (r, s) from sign_DSA_group.
+        public_key: y = g^x.
+        G, g, n, to_int: as in sign_DSA_group.
+
+    Returns:
+        True if the signature is valid, False otherwise.
+    """
+    r, s = signature
+    if not (0 < r < n and 0 < s < n) or public_key not in G:
+        return False
+    h = sha256(message) % n
+    w = mult_inverse(s, n)
+    X = G(g) ** (h * w % n) * G(public_key) ** (r * w % n)
+    if not X:   # the identity: only happens for a forged signature
+        return False
+    return to_int(X.value) % n == r
+
+
+def x_coordinate(P: EllipticPoint) -> int:
+    """The x-coordinate of a curve point: how ECDSA turns kG into r."""
+    return P.X
+
+
+def sign_DSA(message, secret_key: int, p: int, q: int, g: int) -> tuple[int, int]:
+    """Signs a message with DSA mod p: r = (g^k mod p) mod q.
+
+    Args:
+        message: the message to sign (int, bytes, or str).
+        secret_key: the secret exponent x, in [1, q-1].
+        p: the prime modulus.
+        q: a prime dividing p-1; the order of g.
+        g: an element of order q mod p.
+
+    Returns:
+        The signature (r, s).
+    """
+    return sign_DSA_group(message, secret_key, ZpStar(p), g, q)
+
+
+def verify_DSA(message, signature: tuple[int, int], public_key: int,
+               p: int, q: int, g: int) -> bool:
+    """Verifies a DSA signature mod p: (g^u1 * y^u2 mod p) mod q == r.
+
+    Args:
+        message: the signed message (int, bytes, or str).
+        signature: the pair (r, s) from sign_DSA.
+        public_key: y = g^x mod p.
+        p: the prime modulus.
+        q: the order of g.
+        g: an element of order q mod p.
+
+    Returns:
+        True if the signature is valid, False otherwise.
+    """
+    return verify_DSA_group(message, signature, public_key, ZpStar(p), g, q)
+
+
+def sign_ECDSA(message, secret_key: int, E: EllipticCurve,
+               G: EllipticPoint, n: int) -> tuple[int, int]:
+    """Signs a message with ECDSA: r = x-coordinate of kG, mod n.
+
+    Args:
+        message: the message to sign (int, bytes, or str).
+        secret_key: the secret scalar d, in [1, n-1].
+        E: the curve.
+        G: the base point.
+        n: the (prime) order of G.
+
+    Returns:
+        The signature (r, s).
+    """
+    return sign_DSA_group(message, secret_key, E, G, n, x_coordinate)
+
+
+def verify_ECDSA(message, signature: tuple[int, int], public_key,
+                 E: EllipticCurve, G: EllipticPoint, n: int) -> bool:
+    """Verifies an ECDSA signature: x-coordinate of (u1 G + u2 Q), mod n, == r.
+
+    Args:
+        message: the signed message (int, bytes, or str).
+        signature: the pair (r, s) from sign_ECDSA.
+        public_key: the point Q = dG.
+        E: the curve.
+        G: the base point.
+        n: the (prime) order of G.
+
+    Returns:
+        True if the signature is valid, False otherwise.
+    """
+    return verify_DSA_group(message, signature, public_key, E, G, n, x_coordinate)
+
+
+def random_prime(bits: int) -> int:
+    """A random prime with exactly this many bits (Miller-Rabin, 40 rounds)."""
+    while True:
+        # top bit set so it has the full length, bottom bit set so it is odd
+        n = secrets.randbits(bits) | (1 << (bits - 1)) | 1
+        if is_prime_miller_rabin(n, 40):
+            return n
+
+
+class SignatureStack(ABC):
+    """Signs messages and writes the signature as text (hex or base64).
+
+    A signature is one or more ints, each less than self.mod. Every int
+    takes the same number of bytes, so verify can cut the text back up:
+    for a two-int signature the first half is one int, the second half
+    the other (like CryptoStack.send and receive).
+
+    Subclasses set self.mod, self.text_format and self.num_ints, and
+    write sign_ints and verify_ints.
+    """
+    mod: int          # every signature int is less than this
+    text_format: str  # "hex" or "base64"
+    num_ints: int     # how many ints make up one signature
+
+    @property
+    def bytes_per_int(self) -> int:
+        return ((self.mod - 1).bit_length() + 7) // 8
+
+    @abstractmethod
+    def sign_ints(self, message, key) -> tuple[int, ...]:
+        """Signs message, returning the signature as a tuple of ints."""
+
+    @abstractmethod
+    def verify_ints(self, message, ints: tuple[int, ...], key) -> bool:
+        """Checks a signature given as a tuple of ints."""
+
+    def sign(self, message: str, key) -> str:
+        """Signs message with the secret key and returns the signature as text."""
+        ints = self.sign_ints(message, key)
+        data = b"".join(num.to_bytes(self.bytes_per_int, "big") for num in ints)
+        return to_text(data, self.text_format)
+
+    def verify(self, message: str, signature: str, key) -> bool:
+        """Reads signature text made by sign and checks it with the public key."""
+        try:
+            data = from_text(signature, self.text_format)
+        except ValueError:
+            return False
+        n = self.bytes_per_int
+        if len(data) != n * self.num_ints:
+            return False
+        ints = tuple(int.from_bytes(data[k:k + n], "big")
+                     for k in range(0, len(data), n))
+        return self.verify_ints(message, ints, key)
+
+
+class RSASignatureStack(SignatureStack):
+    """RSA signatures mod n. Sign with d, verify with e."""
+    def __init__(self, mod: int, text_format: str = "hex") -> None:
+        self.mod = mod
+        self.text_format = text_format
+        self.num_ints = 1
+
+    @staticmethod
+    def generate_keys(bits: int = 2048, e: int = 65537) -> tuple[int, int, int]:
+        """Makes a new RSA key pair.
+
+        Args:
+            bits: the size of n; p and q get bits // 2 bits each.
+            e: the public exponent.
+
+        Returns:
+            (n, d, e): the modulus, the secret key and the public key.
+            Make the stack with RSASignatureStack(n).
+        """
+        while True:
+            p = random_prime(bits // 2)
+            q = random_prime(bits - bits // 2)
+            phi = (p - 1) * (q - 1)
+            if p != q and gcd(e, phi) == 1:
+                return p * q, mult_inverse(e, phi), e
+
+    def sign_ints(self, message, key: int) -> tuple[int]:
+        return (sign_RSA(message, key, self.mod),)
+
+    def verify_ints(self, message, ints, key: int) -> bool:
+        return verify_RSA(message, ints[0], key, self.mod)
+
+
+class ElGamalSignatureStack(SignatureStack):
+    """ElGamal signatures mod the prime p with generator g.
+    Sign with a, verify with A = g^a mod p."""
+    def __init__(self, p: int, g: int, text_format: str = "hex") -> None:
+        self.p = p
+        self.g = g
+        self.mod = p   # r < p and s < p-1
+        self.text_format = text_format
+        self.num_ints = 2
+
+    @staticmethod
+    def generate_params(bits: int = 256) -> tuple[int, int]:
+        """Makes a safe prime p = 2q + 1 (q prime) and a generator g mod p.
+
+        With p - 1 = 2q, g generates iff g^2 != 1 and g^q != 1 mod p.
+        Safe primes are slow to find: a few seconds at 256 bits, much
+        longer at 1024+.
+
+        Returns:
+            (p, g). Make the stack with ElGamalSignatureStack(p, g).
+        """
+        while True:
+            q = random_prime(bits - 1)
+            p = 2 * q + 1
+            if is_prime_miller_rabin(p, 40):
+                break
+        for g in range(2, p):
+            if pow(g, 2, p) != 1 and pow(g, q, p) != 1:
+                return p, g
+
+    def generate_keys(self) -> tuple[int, int]:
+        """Makes a new key pair (a, A = g^a mod p): (secret, public)."""
+        a = secrets.randbelow(self.p - 3) + 2   # a in [2, p-2]
+        return a, pow(self.g, a, self.p)
+
+    def sign_ints(self, message, key: int) -> tuple[int, int]:
+        return sign_ElGamal(message, key, self.p, self.g)
+
+    def verify_ints(self, message, ints, key: int) -> bool:
+        return verify_ElGamal(message, ints, key, self.p, self.g)
+
+
+class DSASignatureStack(SignatureStack):
+    """DSA signatures with prime p, g of order q, q a prime dividing p-1.
+    Sign with x, verify with y = g^x mod p."""
+    def __init__(self, p: int, g: int, q: int, text_format: str = "hex") -> None:
+        self.p = p
+        self.g = g
+        self.q = q
+        self.mod = q   # r, s < q
+        self.text_format = text_format
+        self.num_ints = 2
+
+    @staticmethod
+    def generate_params(p_bits: int = 1024, q_bits: int = 160) -> tuple[int, int, int]:
+        """Makes DSA parameters: primes p and q with q | p - 1, and g of order q.
+
+        Returns:
+            (p, g, q), in the order DSASignatureStack takes them.
+        """
+        q = random_prime(q_bits)
+        while True:
+            # p = k*q + 1 with p_bits bits
+            k = secrets.randbits(p_bits - q_bits) | (1 << (p_bits - q_bits - 1))
+            k += k % 2   # k even, so p is odd
+            p = k * q + 1
+            if p.bit_length() == p_bits and is_prime_miller_rabin(p, 40):
+                break
+        h = 2
+        while True:
+            g = pow(h, (p - 1) // q, p)   # g^q = h^(p-1) = 1, so order q
+            if g != 1:
+                return p, g, q
+            h += 1
+
+    def generate_keys(self) -> tuple[int, int]:
+        """Makes a new key pair (x, y = g^x mod p): (secret, public)."""
+        x = secrets.randbelow(self.q - 1) + 1   # x in [1, q-1]
+        return x, pow(self.g, x, self.p)
+
+    def sign_ints(self, message, key: int) -> tuple[int, int]:
+        return sign_DSA(message, key, self.p, self.q, self.g)
+
+    def verify_ints(self, message, ints, key: int) -> bool:
+        return verify_DSA(message, ints, key, self.p, self.q, self.g)
+
+
+class ECDSASignatureStack(SignatureStack):
+    """ECDSA signatures on y^2 = x^3 + a*x + b mod p, base point G of
+    prime order n. Defaults to secp256k1, Bitcoin's curve.
+    Sign with d, verify with the point Q = d*G."""
+    def __init__(self, a: int = SECP256K1_A, b: int = SECP256K1_B,
+                 p: int = SECP256K1_P, G: EllipticPoint = SECP256K1_G,
+                 n: int = SECP256K1_N, text_format: str = "hex") -> None:
+        self.E = EllipticCurve(a, b, p)
+        if G not in self.E:
+            raise ValueError("G is not on the curve")
+        self.G = G
+        self.n = n
+        self.mod = n   # r, s < n
+        self.text_format = text_format
+        self.num_ints = 2
+
+    def generate_keys(self) -> tuple[int, EllipticPoint]:
+        """Makes a new key pair (d, Q = dG): (secret, public)."""
+        d = secrets.randbelow(self.n - 1) + 1   # d in [1, n-1]
+        return d, self.E.power(self.G, d)
+
+    def sign_ints(self, message, key: int) -> tuple[int, int]:
+        return sign_ECDSA(message, key, self.E, self.G, self.n)
+
+    def verify_ints(self, message, ints, key) -> bool:
+        return verify_ECDSA(message, ints, key, self.E, self.G, self.n)

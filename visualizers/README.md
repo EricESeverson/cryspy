@@ -36,3 +36,16 @@ KaTeX or fonts from a CDN.
 | [smooth-rows](https://eric-severson.netlify.app/cryptography/smooth-rows/) | Smooth Rows v13 | no card (tab or linked page) |
 | [times-a-cycles](https://eric-severson.netlify.app/cryptography/times-a-cycles/) | Times-a Cycles | no card (tab or linked page) |
 | [year-wall](https://eric-severson.netlify.app/cryptography/year-wall/) | Year Wall 1–2100 | in misc |
+
+## From the projects
+
+These pages are not on the course site. Each is one self-contained file
+(its CSS and scripts inlined) that runs from disk with no network.
+
+| Page | Title | By | Live |
+|---|---|---|---|
+| [sha256](sha256/index.html) | SHA-256 Flow | Cris, project 2 | [crypto.labs.crischai.com/sha256](https://crypto.labs.crischai.com/sha256/) |
+| [zk-coloring](zk-coloring/index.html) | Zero Knowledge: 3-Coloring | Cris, project 2 | [crypto.labs.crischai.com/zk-coloring](https://crypto.labs.crischai.com/zk-coloring/) |
+| [zk-sudoku](zk-sudoku/index.html) | Zero Knowledge: Sudoku | Cris, project 2 | [crypto.labs.crischai.com/zk-sudoku](https://crypto.labs.crischai.com/zk-sudoku/) |
+
+Source: [crischai1/cryptography-widgets](https://github.com/crischai1/cryptography-widgets) (commit `fc5b1da`). Live site: <https://crypto.labs.crischai.com/>
