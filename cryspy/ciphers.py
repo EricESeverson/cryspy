@@ -254,3 +254,64 @@ class ElGamalCipher(Cipher):
         c1 = pow(self.g, k, self.p)
         c2 = num * pow(key, k, self.p) % self.p
         return c1 * self.p + c2
+
+
+
+
+class GGH(Cipher):
+    def __init__(self, dim: int) -> None:
+        self.good_basis = self.mk_good_basis(dim)
+        self.bad_basis = self.mk_bad_basis(self.good_basis)
+
+    def encrypt(self, vec, error_bound):
+        # Generate a small random error
+        error = self.mk_error(len(vec), error_bound)
+
+        # Move to the lattice and add error
+        return self.bad_basis @ vec + error
+
+    def decrypt(self, vec, good_basis):
+        # Express ciphertext in good basis coordinates
+        vec = np.linalg.inv(good_basis) @ vec
+
+        # Remove error by rounding
+        vec = np.round(vec)
+
+        # Recover the original lattice point
+        vec = good_basis @ vec
+
+        # Express the lattice point in the bad basis
+        vec = np.linalg.solve(self.bad_basis, vec)
+
+        return np.round(vec).astype(int)
+
+    @staticmethod
+    def mk_good_basis(dim: int):
+        # Make a scaled identity matrix
+        basis = 10 * dim * np.eye(dim, dtype=int)
+
+        # Add a matrix with relatively small random values
+        basis += np.random.randint(-2, 3, size=(dim, dim))
+
+        return basis
+
+    @staticmethod
+    def mk_bad_basis(good_basis):
+        # Copy the good basis so we don't modify it
+        basis = good_basis.copy()
+        dim = basis.shape[1]
+
+        # Scramble using random integer column operations
+        for _ in range(10 * dim):
+            i, j = np.random.choice(dim, 2, replace=False)
+            k = np.random.choice([-2, -1, 1, 2])
+
+            basis[:, i] += k * basis[:, j]
+
+        return basis
+
+    @staticmethod
+    def mk_error(dim, bound):
+        return np.random.randint(-bound, bound + 1, size=dim)
+
+        
