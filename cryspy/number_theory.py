@@ -3,9 +3,28 @@ import random
 
 
 def _gcd(a: int, b: int) -> int:
-    """gcd of two integers, by the Euclidean algorithm."""
+    """gcd of two integers, by the Euclidean algorithm (a loop)."""
+    while b != 0:
+        a, b = b, a % b
+    return a
+
+
+def gcd_recursive(a: int, b: int) -> int:
+    """gcd of two integers, by the Euclidean algorithm, written recursively.
+
+    The board version, kept as example code. Nothing else in cryspy calls it:
+    Python stops a recursion after about 1000 calls, and the Euclidean
+    algorithm takes about 0.58 steps per bit, so this raises RecursionError
+    on numbers of roughly 1700 bits and up. gcd() uses the loop instead.
+
+    Args:
+        a, b: nonnegative integers.
+
+    Returns:
+        The gcd of a and b.
+    """
     if b == 0: return a
-    return _gcd(b, a % b)
+    return gcd_recursive(b, a % b)
 
 
 # gcd() = 0 and lcm() = 1.
@@ -81,10 +100,29 @@ def vgcd(u: tuple[int, int], v: tuple[int, int]) -> tuple[int, int]:
         The last pair whose second entry is not 0. Its second entry is the
         gcd of the starting second entries.
     """
+    while v[1] != 0:
+        q, r = divmod(u[1], v[1])
+        u, v = v, (u[0] - q*v[0], r)    # w = u - q v
+    return u
+
+
+def vgcd_recursive(u: tuple[int, int], v: tuple[int, int]) -> tuple[int, int]:
+    """vgcd, written recursively: the board version, kept as example code.
+
+    Same steps and answer as vgcd(). Nothing else in cryspy calls it, because
+    it raises RecursionError on numbers of roughly 1700 bits and up (see
+    gcd_recursive).
+
+    Args:
+        u, v: pairs (c, r).
+
+    Returns:
+        The last pair whose second entry is not 0.
+    """
     if v[1] == 0: return u
     q, r = divmod(u[1], v[1])
     w = (u[0] - q*v[0], r)    # w = u - q v
-    return vgcd(v, w)
+    return vgcd_recursive(v, w)
 
 
 def mult_inverse(a: int, n: int) -> int:
@@ -103,8 +141,13 @@ def mult_inverse(a: int, n: int) -> int:
 # Possible improvement for huge n: Newton's method takes far fewer steps
 # (each one a big division).
 def isqrt(n: int) -> int:
-    """
-    returns floor(n ** 0.5), but without float artifacts
+    """The integer square root: floor(sqrt(n)), with no floats.
+
+    Args:
+        n: a nonnegative integer
+
+    Returns:
+        The biggest r with r^2 <= n.
     """
     # if n has L bits, floor(sqrt(n)) has (L + 1) // 2 bits, so it lies in
     # [2^(new_len - 1), 2^new_len)
@@ -127,14 +170,14 @@ def isqrt(n: int) -> int:
 
 # Trial division, stopping at isqrt(n) (computed once, not squaring d
 # every step). When n is prime it returns n itself.
-def factor(n: int) -> int:
-    """Find a factor of n.
+def factor_trial(n: int) -> int:
+    """Find a factor of n by trial division: the smallest prime factor.
 
     Args:
-        n: an integer
+        n: an integer, at least 2
 
     Returns:
-        A factor of n.
+        The smallest prime factor of n (so n itself when n is prime).
     """
     r = isqrt(n)
     d = 2
@@ -178,8 +221,13 @@ def factorize_trial(n: int) -> dict[int, int]:
 
 
 def totient(n: int) -> int:
-    """
-    returns totient value of n
+    """Euler's totient: how many of 1, ..., n are relatively prime to n.
+
+    Args:
+        n: a positive integer
+
+    Returns:
+        The product of p^(e - 1) (p - 1) over the prime powers p^e of n.
     """
     factorization = factorize(n)
     # n * (1 - 1/p_1) * ... * (1 - 1/p_k)
@@ -195,8 +243,15 @@ def totient(n: int) -> int:
 
 # Pass factorize(p - 1) as factorization to avoid factoring it again.
 def is_gen(g: int, p: int, factorization: dict[int, int] | None = None) -> bool:
-    """
-    returns true iff g is a generator mod p
+    """Is g a generator mod p, so that its powers give every nonzero number mod p?
+
+    Args:
+        g: the candidate
+        p: a prime
+        factorization: factorize(p - 1), if already known
+
+    Returns:
+        True when g^((p - 1)/q) is not 1 mod p for every prime q of p - 1.
     """
     if pow(g, p - 1, p) != 1:
         return False
@@ -259,8 +314,13 @@ def find_gens(p: int) -> list[int]:
 # Possible improvement: the list takes n entries of memory. A segmented sieve
 # (n numbers at a time), as an iterator, would not.
 def primes_under(n: int) -> list[int]:
-    """
-    returns all primes less than or equal to n
+    """The primes up to n, by the sieve of Eratosthenes.
+
+    Args:
+        n: an integer, at least 1
+
+    Returns:
+        Every prime p with p <= n, smallest first.
     """
     max = isqrt(n)
     primes = []
@@ -379,7 +439,13 @@ def factor_rho(n: int) -> int:
     """Finds a factor of n by Pollard rho, iterating x -> x^2 + c mod n.
 
     Retries with a new c and seed when the tortoise meets the hare.
-    When n is prime it returns n itself.
+
+    Args:
+        n: a composite number (on a prime, rho can keep retrying for a long
+            time; factor() checks is_prime first)
+
+    Returns:
+        A factor of n bigger than 1.
     """
     add = 1
     seed = random.randint(0, n)
@@ -416,6 +482,13 @@ def factor_diff_squares(n: int) -> int:
 
     Starts at x = isqrt(n) and counts x up until x^2 - n is a square, so it
     is fast when n has two factors close to sqrt(n).
+
+    Args:
+        n: an odd composite number (see the comment above for what happens
+            otherwise)
+
+    Returns:
+        x - y, a factor of n.
     """
     x = isqrt(n)
     while not (isqrt(x**2 - n)**2 == x**2 - n):
@@ -424,7 +497,74 @@ def factor_diff_squares(n: int) -> int:
     return x - y
 
 
-# Small primes by trial division, then split what is left with rho,
+def _iroot(n: int, k: int) -> int:
+    """The integer k-th root of n: the biggest r with r^k <= n."""
+    lo, hi = 0, 1 << (n.bit_length() // k + 1)
+    while lo < hi:
+        mid = (lo + hi + 1) // 2
+        if mid ** k <= n:
+            lo = mid
+        else:
+            hi = mid - 1
+    return lo
+
+
+def _rho_steps(n: int, steps: int) -> int | None:
+    """Pollard rho (x -> x^2 + 1), giving up after this many steps."""
+    tortoise = hare = 2
+    for _ in range(steps):
+        tortoise = (tortoise * tortoise + 1) % n
+        hare = (hare * hare + 1) % n
+        hare = (hare * hare + 1) % n
+        d = gcd(tortoise - hare, n)
+        if d == n:
+            return None
+        if d > 1:
+            return d
+    return None
+
+
+def factor(n: int) -> int:
+    """Find a factor of n, choosing the method by the size of n.
+
+    In order: trial division by the primes below 10000; if what is left is
+    prime, n is prime; a perfect power m^k gives m; below 10^20, Pollard rho;
+    above that, a short run of p - 1 and of rho (quick when n has a smooth
+    or small factor), then the quadratic sieve (factor_qs_fast).
+
+    Every method also has its own name: factor_trial, factor_rho,
+    factor_p_minus_1, factor_quadratic_sieve, factor_qs_fast, ...
+
+    Args:
+        n: an integer, at least 2
+
+    Returns:
+        A factor d of n with 1 < d < n, or n itself when n is prime.
+
+    Raises:
+        ValueError: if n is too big for the quadratic sieve (see
+            cryspy.speedups.MAX_B)
+    """
+    for p in SMALL_PRIMES:
+        if n % p == 0:
+            return p
+    if is_prime(n):
+        return n
+    for k in range(2, n.bit_length()):
+        r = _iroot(n, k)
+        if r < 2:
+            break
+        if r ** k == n:
+            return r
+    if n < 10 ** 20:
+        return factor_rho(n)
+    from .factoring import factor_p_minus_1
+    from .speedups import factor_qs_fast
+    d = factor_p_minus_1(n, bound=10 ** 4) or _rho_steps(n, 10 ** 5) or factor_qs_fast(n)
+    return d if d else factor_rho(n)
+
+
+# Small primes by trial division, then split what is left with factor(),
 # checking each piece with Miller-Rabin.
 def factorize(n: int) -> dict[int, int]:
     """Find the prime factorization of n.
@@ -451,15 +591,20 @@ def factorize(n: int) -> dict[int, int]:
         if is_prime(m):
             factors[m] = factors.get(m, 0) + 1
         else:
-            d = factor_rho(m)
+            d = factor(m)
             pieces += [d, m // d]
     return dict(sorted(factors.items()))
 
 
 # Possible improvement: a faster version (for example, skip even numbers).
 def next_prime(n: int) -> int:
-    """
-    Returns the next prime larger than n
+    """The smallest prime bigger than n.
+
+    Args:
+        n: an integer
+
+    Returns:
+        The first of n + 1, n + 2, ... that is_prime accepts.
     """
     i = n+1
     while not is_prime(i):

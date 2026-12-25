@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rho Walk v8</title>
+<style>
+:root{
+  --bg:#ffffff; --fg:#1d1b2e; --muted:#6b6880; --line:#d9d6e8; --panel:#f6f5fb;
+  --accent:#3b397b; --slow:#2a7fd4; --fast:#d9480f; --hit:#2b9348; --node:#ffffff; --loop:#ffe08a;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#16151f; --fg:#ecebf5; --muted:#a19eb8; --line:#3a3850; --panel:#1f1e2b;
+    --accent:#a9a6ff; --slow:#5aa9ff; --fast:#ff8a50; --hit:#5fd38d; --node:#16151f; --loop:#6b5a1e;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#16151f; --fg:#ecebf5; --muted:#a19eb8; --line:#3a3850; --panel:#1f1e2b;
+  --accent:#a9a6ff; --slow:#5aa9ff; --fast:#ff8a50; --hit:#5fd38d; --node:#16151f; --loop:#6b5a1e;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:18px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:5}
+.bar label{display:flex;align-items:center;gap:6px;font-size:18px}
+.bar input[type=text]{font:inherit;font-variant-numeric:tabular-nums;width:9em;padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)}
+.bar input.short{width:4em}
+button{font:inherit;padding:5px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);cursor:pointer}
+button.primary{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.sp{flex:1}
+.ver{color:var(--muted);font-size:14px}
+.pop{position:relative}
+.popbody{display:none;position:absolute;right:0;top:110%;min-width:270px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.pop.open .popbody{display:block}
+.popbody label{display:flex;gap:8px;align-items:center;margin:6px 0}
+.popbody select{font:inherit}
+main{padding:12px 16px 32px}
+.status{font-size:26px;font-variant-numeric:tabular-nums;margin:6px 0 10px;min-height:1.5em}
+.status .x{color:var(--slow);font-weight:600}.status .y{color:var(--fast);font-weight:600}.status .g{font-weight:700}
+.status .hit{color:var(--hit)}
+.pics{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(420px,1fr))}
+.pic{border:1px solid var(--line);border-radius:12px;padding:8px;background:var(--panel)}
+.pic h3{margin:2px 6px 4px;font-size:20px;font-weight:600}
+.pic .sub{margin:0 6px 4px;color:var(--muted);font-size:16px}
+body.fourmode{height:100vh;display:flex;flex-direction:column;overflow:hidden}
+body.fourmode main{flex:1;display:flex;flex-direction:column;min-height:0;padding:8px 12px}
+body.fourmode .status{font-size:20px;margin:2px 0 6px}
+#pics.four{flex:1;min-height:0;grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:8px}
+#pics.four .pic{display:flex;flex-direction:column;min-height:0;overflow:hidden;padding:4px 6px}
+#pics.four .pic h3{font-size:16px;margin:0 4px}
+#pics.four .pic .sub{font-size:13px;margin:0 4px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pics.four svg{flex:1;min-height:0;height:100%;max-height:none!important}
+body.fourmode .tablewrap{max-height:28vh;flex:none}
+.panes{display:none;gap:4px}
+.mtools{float:right;display:inline-flex;gap:4px}
+button.mini{font-size:13px;padding:1px 8px;border-radius:6px}
+button.mini.on{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+body.fourmode .panes{display:flex}
+.panes button{font-size:15px;padding:3px 9px}
+.panes button[aria-pressed="false"]{opacity:.45;text-decoration:line-through}
+svg{width:100%;height:auto;max-height:72vh;display:block;margin:0 auto}
+.tablewrap{margin-top:14px;max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:18px}
+th,td{padding:4px 10px;text-align:right;border-bottom:1px solid var(--line)}
+th{position:sticky;top:0;background:var(--panel)}
+td.x{color:var(--slow)}td.y{color:var(--fast)}tr.hit td{color:var(--hit);font-weight:700}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<div class="bar">
+  <label>N <input id="N" type="text" value="1081"></label>
+  <label>x² + <input id="c" class="short" type="text" value="1"></label>
+  <label>start <input id="x0" class="short" type="text" value="2"></label>
+  <button id="step" class="primary">Step</button>
+  <button id="run">Run</button>
+  <button id="reset">Reset</button>
+  <span class="panes" id="panes"><button data-k="p" aria-pressed="true">mod p</button><button data-k="q" aria-pressed="true">mod q</button><button data-k="N" aria-pressed="true">mod N</button><button data-k="crt" aria-pressed="true">CRT</button><button data-k="table" aria-pressed="false">table</button></span>
+  <span class="sp"></span>
+  <div class="pop" id="viewpop">
+    <button id="viewbtn">View</button>
+    <div class="popbody">
+      <label><input type="checkbox" id="algo"> slow / fast markers and gcd</label>
+      <label><input type="checkbox" id="split"> split by prime factor</label>
+      <label><input type="checkbox" id="four"> four views: mod p, mod q, mod N, CRT grid (N &lt; 1000)</label>
+      <label><input type="checkbox" id="labels" checked> number labels</label>
+      <label><input type="checkbox" id="whole"> whole map (modulus up to 400; labels up to 150)</label>
+      <label><input type="checkbox" id="table" checked> table</label>
+      <label>examples
+        <select id="ex">
+          <option value="">choose</option>
+          <option>697</option><option>323</option><option>23</option><option>47</option><option>61</option><option>1081</option><option>1769</option><option>16873</option><option>2201</option><option>8051</option><option>10403</option>
+          <option>455459</option><option>9409613</option><option>1782886219</option>
+        </select></label>
+      <label>theme
+        <select id="theme"><option value="">auto</option><option>light</option><option>dark</option></select></label>
+    </div>
+  </div>
+  <span class="ver">v8</span>
+</div>
+<main>
+  <div class="status" id="status"></div>
+  <div class="pics" id="pics"></div>
+  <div class="tablewrap" id="tablewrap"><table><thead id="thead"><tr><th>i</th><th>x = xᵢ</th><th>y = x₂ᵢ</th><th>gcd(|x − y|, N)</th></tr></thead><tbody id="tbody"></tbody></table></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const MAXDRAW = 260;      // nodes drawn per picture
+let st = null;
+
+function bg(s){ s = String(s).trim(); if(!/^\d+$/.test(s)) return null; return BigInt(s); }
+function gcd(a,b){ a = a<0n?-a:a; b = b<0n?-b:b; while(b){ [a,b]=[b,a%b]; } return a; }
+function smallestFactor(n){
+  if(n%2n===0n) return 2n;
+  for(let d=3n; d*d<=n; d+=2n){ if(n%d===0n) return d; if(d>2000000n) return null; }
+  return n;
+}
+// walk mod m from x0 until a value repeats: returns {vals, mu, lam} or capped
+function walk(m, c, x0){
+  const seen = new Map(); const vals = [];
+  let x = x0 % m;
+  while(!seen.has(x)){
+    seen.set(x, vals.length); vals.push(x);
+    if(vals.length > MAXDRAW) return {vals, mu:null, lam:null, capped:true};
+    x = (x*x + c) % m;
+  }
+  const mu = seen.get(x);
+  return {vals, mu, lam: vals.length - mu, capped:false};
+}
+function nodeIndex(w, k){ if(w.capped) return k < w.vals.length ? k : null; return k < w.mu ? k : w.mu + (k - w.mu) % w.lam; }
+
+function init(){
+  const N = bg($('N').value), c = bg($('c').value), x0 = bg($('x0').value);
+  if(N===null || c===null || x0===null || N < 4n){ $('status').textContent = 'N, c and start must be whole numbers, N ≥ 4.'; return; }
+  if(N > 10000000000n){ st = null; $('status').textContent = 'N up to 10,000,000,000 on this page.'; $('pics').innerHTML = ''; $('tbody').innerHTML = ''; return; }
+  const p = smallestFactor(N);
+  st = {N, c, x0, i:0, x:x0%N, y:x0%N, g:1n, rows:[], done:false, p, q: p ? N/p : null};
+  st.wN = walk(N, c, x0);
+  if(p && p !== N){ st.wp = walk(p, c, x0); st.wq = walk(st.q, c, x0); }
+  render();
+}
+function f(v){ return (v*v + st.c) % st.N; }
+const algo = () => $('algo').checked;
+const PANES = {p:true, q:true, N:true, crt:true, table:false};
+const VIEW = {}, FOLLOW = {}, LASTVB = {}, TARGET = {};
+function animateViews(){
+  document.querySelectorAll('#pics svg[data-key]').forEach(svg => {
+    const k = svg.dataset.key, to = TARGET[k]; if(!to) return;
+    const from = LASTVB[k] || to, t0 = performance.now(), dur = (LASTVB[k] && from.join() !== to.join()) ? 350 : 0;
+    const tick = now => { const u = dur ? Math.min(1, (now - t0)/dur) : 1, e = u < .5 ? 2*u*u : 1 - Math.pow(-2*u + 2, 2)/2;
+      const vb = from.map((f,i) => f + (to[i] - f)*e); svg.setAttribute('viewBox', vb.join(' ')); LASTVB[k] = vb;
+      if(u < 1) requestAnimationFrame(tick); };
+    if(!dur){ svg.setAttribute('viewBox', to.join(' ')); LASTVB[k] = to.slice(); } else requestAnimationFrame(tick);
+  });
+}
+function svgPoint(svg, ev){ const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); }
+function setVB(svg, vb){ const k = svg.dataset.key; VIEW[k] = vb; LASTVB[k] = vb; TARGET[k] = vb; FOLLOW[k] = false; svg.setAttribute('viewBox', vb.join(' '));
+  const b = svg.closest('.pic').querySelector('[data-act="follow"]'); if(b) b.classList.remove('on'); }
+function shownWalks(){ if($('four').checked && st.wp) return [st.wp, st.wq, st.wN]; return ($('split').checked && st.wp) ? [st.wp, st.wq] : [st.wN]; }
+function walkDone(){ return shownWalks().every(w => w.capped ? st.i >= w.vals.length - 1 : st.i >= w.vals.length); }
+function step(){
+  if(!st) return;
+  if(!algo()){ if(!walkDone()){ st.i++; render(); } return; }
+  if(st.done) return;
+  st.i++; st.x = f(st.x); st.y = f(f(st.y));
+  st.g = gcd(st.x - st.y, st.N);
+  st.rows.push([st.i, st.x, st.y, st.g]);
+  if(st.g !== 1n) st.done = true;
+  render();
+}
+function run(){ let k = 0; if(st && !algo()){ while(!walkDone() && k < 100000){ st.i++; k++; } render(); return; }
+  while(st && !st.done && k < 100000){ step(); k++; } }
+
+function markerRings(s, pos, a, b, rad, meet){
+  if(b !== null && pos[b]) s += `<circle cx="${pos[b][0]}" cy="${pos[b][1]}" r="${rad+9}" fill="none" stroke="${meet?'var(--hit)':'var(--fast)'}" stroke-width="5"/>`;
+  if(a !== null && pos[a]) s += `<circle cx="${pos[a][0]}" cy="${pos[a][1]}" r="${rad+4}" fill="none" stroke="${meet?'var(--hit)':'var(--slow)'}" stroke-width="5"/>`;
+  return s;
+}
+function node(s, x, y, v, rad, label, strong){
+  s += `<circle cx="${x}" cy="${y}" r="${rad}" fill="var(--node)" stroke="var(--accent)" stroke-width="${strong?2.5:1.5}"><title>${v}</title></circle>`;
+  if(label){ const L = String(v).length, fs = L <= 2 ? 16 : L === 3 ? 14 : L === 4 ? 12 : 10;
+    s += `<text x="${x}" y="${y + fs*0.36}" text-anchor="middle" font-size="${fs}" fill="var(--fg)">${v}</text>`; }
+  return s;
+}
+function rhoSVG(w, mod, title, sub, iSlow, iFast, reveal){
+  const n = w.vals.length, W = 640, H = 560, want = $('labels').checked;
+  const pos = []; let spLoop = 40, spTail = 40;
+  if(w.capped){
+    for(let k=0;k<n;k++){ const t = k/n*6*Math.PI, r = 40 + 220*k/n; pos.push([W/2 + r*Math.cos(t), H/2 + r*Math.sin(t)]); }
+    spLoop = spTail = 6;
+  } else {
+    const mu = w.mu, lam = w.lam;
+    const R = lam === 1 ? 0 : Math.max(45, Math.min(210, lam*40/(2*Math.PI)));
+    spLoop = lam === 1 ? 40 : 2*Math.PI*R/lam;
+    const cx = W/2, cy = 30 + R + 22;
+    const tailTop = cy + R, tailLen = Math.max(0, H - 24 - tailTop);
+    spTail = mu ? Math.min(42, tailLen / mu) : 42;
+    for(let k=0;k<mu;k++) pos.push([cx, tailTop + (mu - k)*spTail]);
+    for(let j=0;j<lam;j++){ const t = Math.PI/2 + 2*Math.PI*j/lam; pos.push([cx + R*Math.cos(t), cy + R*Math.sin(t)]); }
+  }
+  const labTail = want && spTail >= 30, labLoop = want && spLoop >= 30;
+  const radOf = k => { const inTail = !w.capped && k < w.mu; const lab = inTail ? labTail : labLoop;
+    const sp = inTail ? spTail : spLoop; return lab ? 17 : Math.max(2.5, Math.min(6, sp/2 - 1)); };
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title}">`;
+  const R_ = reveal == null ? Infinity : reveal;
+  for(let k=0;k<n-1;k++) if(k+1 <= R_) s += `<line x1="${pos[k][0]}" y1="${pos[k][1]}" x2="${pos[k+1][0]}" y2="${pos[k+1][1]}" stroke="var(--line)" stroke-width="3"/>`;
+  const closed = !w.capped && n && R_ >= n;
+  if(closed){ const A = pos[n-1], B = pos[w.mu]; s += `<line x1="${A[0]}" y1="${A[1]}" x2="${B[0]}" y2="${B[1]}" stroke="${reveal==null?'var(--line)':'var(--hit)'}" stroke-width="${reveal==null?3:5}"/>`; }
+  const a = reveal == null ? nodeIndex(w, iSlow) : null, b = reveal == null ? nodeIndex(w, iFast) : null;
+  const cur = reveal == null ? null : nodeIndex(w, Math.min(reveal, w.capped ? n - 1 : reveal));
+  for(let k=0;k<n;k++){ if(k > R_) continue; const inTail = !w.capped && k < w.mu;
+    const lab = (inTail ? labTail : labLoop) || k === a || k === b || k === 0;
+    s = node(s, pos[k][0], pos[k][1], w.vals[k], lab ? 17 : radOf(k), lab, k === 0); }
+  const meet = a !== null && a === b && iSlow > 0;
+  if(reveal == null) s = markerRings(s, pos, a, b, 17, meet);
+  else if(cur !== null && pos[cur]) s += `<circle cx="${pos[cur][0]}" cy="${pos[cur][1]}" r="22" fill="none" stroke="${closed?'var(--hit)':'var(--accent)'}" stroke-width="5"/>`;
+  s += `</svg>`;
+  let info = w.capped ? `more than ${MAXDRAW} values before a repeat` : `tail ${w.mu}, loop ${w.lam}`;
+  if(reveal != null) info = closed ? `x<sub>${n}</sub> = x<sub>${w.mu}</sub> = ${w.vals[w.mu]}: back to an old value after ${n} steps` : `x<sub>0</sub> … x<sub>${Math.min(reveal, n-1)}</sub>, no repeat yet`;
+  return `<div class="pic"><h3>${title}</h3><div class="sub">${sub} · ${info}${meet?' · <b style="color:var(--hit)">same spot</b>':''}</div>${s}</div>`;
+}
+// the whole map x -> x^2 + c mod m: every component is a loop with trees feeding into it
+function wholeMapSVG(m, title, sub, iSlow, iFast, reveal){
+  const M = Number(m), c = st.c, W = 900;
+  const f = new Array(M), pre = Array.from({length:M}, () => []);
+  for(let v=0; v<M; v++){ f[v] = Number((BigInt(v)*BigInt(v) + c) % m); pre[f[v]].push(v); }
+  // loop nodes: v is on a loop when iterating M times from v comes back to v's orbit; use colouring
+  const state = new Uint8Array(M), onLoop = new Uint8Array(M);
+  for(let v=0; v<M; v++){ if(state[v]) continue; const path = []; let u = v;
+    while(!state[u]){ state[u] = 1; path.push(u); u = f[u]; }
+    if(state[u] === 1){ let k = path.indexOf(u); for(; k<path.length; k++) onLoop[path[k]] = 1; }
+    for(const t of path) state[t] = 2; }
+  const seenLoop = new Uint8Array(M), comps = [];
+  for(let v=0; v<M; v++){ if(!onLoop[v] || seenLoop[v]) continue;
+    const loop = []; let u = v; do { loop.push(u); seenLoop[u] = 1; u = f[u]; } while(u !== v);
+    comps.push({loop}); }
+  const leaves = v => { const ch = pre[v].filter(t => !onLoop[t]); return ch.length ? ch.reduce((s,t) => s + leaves(t), 0) : 1; };
+  const depthOf = v => { const ch = pre[v].filter(t => !onLoop[t]); return ch.length ? 1 + Math.max(...ch.map(depthOf)) : 0; };
+  const label = $('labels').checked && M <= 150, nr = label ? 13 : (M <= 250 ? 5 : 4), Dmin = label ? 36 : 18, gap = 2*nr + (label ? 8 : 5);
+  for(const C of comps){ C.size = 0; C.depth = 0;
+    for(const v of C.loop){ C.size += leaves(v); C.depth = Math.max(C.depth, depthOf(v)); }
+    C.r0 = C.loop.length === 1 ? 0 : Math.max(label ? 26 : 12, C.loop.length * gap / (2*Math.PI));
+    const rOut = Math.max(C.r0 + C.depth * Dmin, C.size * gap / (2*Math.PI));
+    C.D = C.depth ? (rOut - C.r0) / C.depth : 0;
+    C.R = (C.depth ? rOut : C.r0) + nr + 10; }
+  comps.sort((A,B) => B.size + B.loop.length - A.size - A.loop.length);
+  // pack components in rows
+  const Wp = Math.max(W, 2*Math.max(...comps.map(C => C.R))); let x = 0, y = 0, rowH = 0; const pad = 10;
+  for(const C of comps){ const d = 2*C.R; if(x + d > Wp && x > 0){ x = 0; y += rowH + pad; rowH = 0; }
+    C.cx = x + C.R; C.cy = y + C.R; x += d + pad; rowH = Math.max(rowH, d); }
+  const H = Math.max(200, y + rowH);
+  const pos = new Array(M);
+  for(const C of comps){
+    const L = C.loop.length, tot = C.size; let ang = -Math.PI/2;
+    C.loop.forEach(v => {
+      const share = 2*Math.PI * leaves(v) / tot, mid = ang + share/2;
+      pos[v] = [C.cx + C.r0*Math.cos(mid), C.cy + C.r0*Math.sin(mid)];
+      const place = (u, a0, a1, depth) => { const ch = pre[u].filter(t => !onLoop[t]); let a = a0;
+        for(const t of ch){ const sh = (a1 - a0) * leaves(t) / leaves(u), am = a + sh/2, r = C.r0 + depth*C.D;
+          pos[t] = [C.cx + r*Math.cos(am), C.cy + r*Math.sin(am)]; place(t, a, a + sh, depth + 1); a += sh; } };
+      place(v, ang, ang + share, 1); ang += share; });
+  }
+  const w = walk(m, c, st.x0);
+  const lim = reveal == null ? w.vals.length : Math.min(reveal, w.vals.length);
+  const bold = new Set(); for(let k=0;k<lim;k++){ const v = Number(w.vals[k]); bold.add(v); }
+  const walkSet = new Set(w.vals.slice(0, lim + 1).map(Number));
+  let mnx = Infinity, mxx = -Infinity; for(const q of pos){ mnx = Math.min(mnx, q[0]); mxx = Math.max(mxx, q[0]); }
+  const vx = mnx - nr - 12, vw = (mxx - mnx) + 2*nr + 24;
+  const key = 'm' + M, defVB = [vx, -4, vw, H + 8];
+  let sv = `<svg data-key="${key}" data-def="${defVB.join(' ')}" viewBox="${(LASTVB[key] || defVB).join(' ')}" role="img" aria-label="${title}" style="max-height:80vh;touch-action:none;cursor:grab"><defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--muted)"/></marker>
+    <marker id="ahw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--accent)"/></marker></defs>`;
+  for(const pass of [0, 1]) for(let v=0; v<M; v++){
+    const u = f[v], isB = bold.has(v) && walkSet.has(u); if((pass === 1) !== isB) continue;
+    const [x1,y1] = pos[v], [x2,y2] = pos[u];
+    if(u === v){ sv += `<circle cx="${x1}" cy="${y1 - nr - 7}" r="7" fill="none" stroke="${isB?'var(--accent)':'var(--muted)'}" stroke-width="${isB?2.5:1}"/>`; continue; }
+    const dx = x2-x1, dy = y2-y1, Lh = Math.hypot(dx,dy) || 1, ex = x2 - dx/Lh*(nr+1), ey = y2 - dy/Lh*(nr+1);
+    sv += `<line x1="${x1}" y1="${y1}" x2="${ex}" y2="${ey}" stroke="${isB?'var(--accent)':'var(--muted)'}" stroke-opacity="${isB?1:.55}" stroke-width="${isB?3:1}" marker-end="url(#${isB?'ahw':'ah'})"/>`;
+  }
+  for(let v=0; v<M; v++){
+    const [px,py] = pos[v], inW = walkSet.has(v);
+    sv += `<circle cx="${px}" cy="${py}" r="${nr}" fill="${onLoop[v] ? 'var(--loop)' : 'var(--node)'}" stroke="${inW ? 'var(--accent)' : 'var(--muted)'}" stroke-width="${inW ? 2.5 : 1}"><title>${v} → ${f[v]}</title></circle>`;
+    if(label) sv += `<text x="${px}" y="${py + 4.5}" text-anchor="middle" font-size="${v >= 100 ? 10 : 12}" fill="var(--fg)">${v}</text>`;
+    else sv += `<text x="${px}" y="${py + nr*0.38}" text-anchor="middle" font-size="${nr*(v >= 100 ? 0.95 : 1.15)}" fill="var(--fg)" pointer-events="none">${v}</text>`;
+  }
+  const a = nodeIndex(w, reveal == null ? iSlow : reveal), b = reveal == null ? nodeIndex(w, iFast) : null;
+  const pa = a !== null ? pos[Number(w.vals[a])] : null, pb = b !== null ? pos[Number(w.vals[b])] : null;
+  const meet = reveal == null && a !== null && a === b && iSlow > 0;
+  if(pb) sv += `<circle cx="${pb[0]}" cy="${pb[1]}" r="${nr+8}" fill="none" stroke="${meet?'var(--hit)':'var(--fast)'}" stroke-width="4"/>`;
+  if(pa) sv += `<circle cx="${pa[0]}" cy="${pa[1]}" r="${nr+4}" fill="none" stroke="${meet?'var(--hit)':(reveal==null?'var(--slow)':'var(--accent)')}" stroke-width="4"/>`;
+  sv += `</svg>`;
+  let target = VIEW[key] || defVB;
+  if(FOLLOW[key] && pa){ const zw = Math.max(nr*36, vw*0.12), zh = zw*0.62; target = [pa[0] - zw/2, pa[1] - zh/2, zw, zh]; }
+  TARGET[key] = target;
+  const loops = comps.map(C => C.loop.length).sort((x,y) => y-x);
+  const tools = `<span class="mtools"><button class="mini${FOLLOW[key]?' on':''}" data-act="follow" data-key="${key}">follow</button><button class="mini" data-act="reset" data-key="${key}">reset</button></span>`;
+  return `<div class="pic"><h3>${title}${tools}</h3><div class="sub">${sub} · all ${M} values, arrow x → x² + ${c} · ${comps.length} loop${comps.length>1?'s':''} (lengths ${loops.join(', ')}, loop values shaded)${meet?' · <b style="color:var(--hit)">same spot</b>':''}</div>${sv}</div>`;
+}
+
+// CRT coordinates: row = x mod p, column = x mod q; every value mod N is one cell
+function crtSVG(title, sub, upto, iSlow, iFast){
+  const P = Number(st.p), Q = Number(st.q), N = st.N;
+  const seq = []; let v = st.x0 % N; for(let k=0;k<=upto;k++){ seq.push(v); v = (v*v + st.c) % N; }
+  const cs = Math.max(12, Math.min(40, Math.floor(560 / Math.max(P, Q)))), L = 34, T = 30;
+  const W = L + Q*cs + 10, H = T + P*cs + 10;
+  const rc = u => [Number(u % st.p), Number(u % st.q)];
+  const cur = seq[seq.length-1], [cr, cc] = rc(cur);
+  const prev = seq.slice(0, -1).map(rc);
+  const rowHit = prev.some(([r]) => r === cr), colHit = prev.some(([,c]) => c === cc), cellHit = prev.some(([r,c]) => r === cr && c === cc);
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title}" style="max-height:80vh">`;
+  if(rowHit) s += `<rect x="${L}" y="${T + cr*cs}" width="${Q*cs}" height="${cs}" fill="var(--hit)" opacity=".22"/>`;
+  if(colHit) s += `<rect x="${L + cc*cs}" y="${T}" width="${cs}" height="${P*cs}" fill="var(--fast)" opacity=".18"/>`;
+  for(let r=0;r<=P;r++) s += `<line x1="${L}" y1="${T+r*cs}" x2="${L+Q*cs}" y2="${T+r*cs}" stroke="var(--line)" stroke-width="1"/>`;
+  for(let c=0;c<=Q;c++) s += `<line x1="${L+c*cs}" y1="${T}" x2="${L+c*cs}" y2="${T+P*cs}" stroke="var(--line)" stroke-width="1"/>`;
+  const fs = Math.min(13, cs*0.55);
+  for(let r=0;r<P;r++) s += `<text x="${L-6}" y="${T+r*cs+cs/2+fs*0.35}" text-anchor="end" font-size="${fs}" fill="var(--muted)">${r}</text>`;
+  for(let c=0;c<Q;c++) s += `<text x="${L+c*cs+cs/2}" y="${T-8}" text-anchor="middle" font-size="${fs}" fill="var(--muted)">${c}</text>`;
+  const ctr = u => { const [r,c] = rc(u); return [L + c*cs + cs/2, T + r*cs + cs/2]; };
+  for(let k=1;k<seq.length;k++){ const [x1,y1] = ctr(seq[k-1]), [x2,y2] = ctr(seq[k]);
+    s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--accent)" stroke-opacity=".55" stroke-width="2"/>`; }
+  seq.forEach((u,k) => { const [x,y] = ctr(u);
+    s += `<circle cx="${x}" cy="${y}" r="${cs*0.32}" fill="var(--node)" stroke="var(--accent)" stroke-width="2"><title>x${k} = ${u}: (${u % st.p}, ${u % st.q})</title></circle>`;
+    if(cs >= 24) s += `<text x="${x}" y="${y+4}" text-anchor="middle" font-size="${Math.min(11, cs*0.34)}" fill="var(--fg)">${k}</text>`; });
+  const ring = (u, col, rr) => { const [x,y] = ctr(u); return `<circle cx="${x}" cy="${y}" r="${rr}" fill="none" stroke="${col}" stroke-width="4"/>`; };
+  if(iSlow != null){ const a = seq[iSlow], b = seq[iFast]; const meet = a % st.p === b % st.p;
+    s += ring(b, meet ? 'var(--hit)' : 'var(--fast)', cs*0.5) + ring(a, meet ? 'var(--hit)' : 'var(--slow)', cs*0.42);
+  } else s += ring(cur, cellHit ? 'var(--hit)' : 'var(--accent)', cs*0.48);
+  s += `</svg>`;
+  let note = `x<sub>${seq.length-1}</sub> = ${cur} = (${cr}, ${cc})`;
+  if(iSlow == null){
+    if(cellHit) note += ' · <b style="color:var(--hit)">same cell as before: repeat mod ' + N + '</b>';
+    else if(rowHit) note += ' · <b style="color:var(--hit)">same row as before: repeat mod ' + st.p + ' only</b>';
+    else if(colHit) note += ' · <b style="color:var(--fast)">same column as before: repeat mod ' + st.q + ' only</b>';
+  }
+  return `<div class="pic"><h3>${title}</h3><div class="sub">${sub} · ${note}</div>${s}</div>`;
+}
+
+function render(){
+  if(!st) return;
+  const split = $('split').checked && st.wp;
+  let html = '';
+  const four = $('four').checked && st.wp && st.N < 1000n;
+  const whole = $('whole').checked || four;
+  const rv = algo() ? null : st.i;
+  const pic = (w, m, t, sub) => (whole && m <= (four ? 1000n : 400n)) ? wholeMapSVG(m, t, sub, st.i, 2*st.i, rv) : rhoSVG(w, m, t, sub, st.i, 2*st.i, rv);
+  if(four){
+    if(PANES.p) html += pic(st.wp, st.p, `x mod ${st.p}`, 'p');
+    if(PANES.q) html += pic(st.wq, st.q, `x mod ${st.q}`, 'q');
+    if(PANES.N) html += pic(st.wN, st.N, `x mod ${st.N}`, 'N = p·q');
+    if(PANES.crt) html += algo() ? crtSVG(`(x mod ${st.p}, x mod ${st.q})`, 'CRT coordinates', 2*st.i, st.i, 2*st.i)
+                   : crtSVG(`(x mod ${st.p}, x mod ${st.q})`, 'CRT coordinates', st.i, null, null);
+  } else if(split){
+    html += pic(st.wp, st.p, `x mod ${st.p}`, 'smallest prime factor');
+    html += pic(st.wq, st.q, `x mod ${st.q}`, 'N divided by it');
+  } else {
+    html += pic(st.wN, st.N, `x mod ${st.N}`, 'the walk');
+  }
+  $('pics').innerHTML = html;
+  animateViews();
+  const isFour = !!($('four').checked && st.wp && st.N < 1000n);
+  $('pics').classList.toggle('four', isFour);
+  document.body.classList.toggle('fourmode', isFour);
+  if(isFour){ const nv = ['p','q','N','crt'].filter(k => PANES[k]).length; $('pics').style.setProperty('--cols', nv <= 2 ? nv || 1 : nv === 3 ? 3 : 2); }
+  if(!algo()){
+    const seq = []; let v = st.x0 % st.N; for(let k=0;k<=st.i;k++){ seq.push(v); v = (v*v + st.c) % st.N; }
+    const shown = seq.length > 12 ? ['…', ...seq.slice(-11)] : seq;
+    $('status').innerHTML = `x ↦ x² + ${st.c} mod ${st.N}: ` + shown.map((u,j) => j === shown.length-1 ? `<b>${u}</b>` : u).join(' → ');
+    const sp = ($('split').checked || $('four').checked) && st.wp;
+    $('thead').innerHTML = `<tr><th>i</th><th>xᵢ mod ${st.N}</th>${sp ? `<th>mod ${st.p}</th><th>mod ${st.q}</th>` : ''}</tr>`;
+    $('tbody').innerHTML = seq.map((u,k) => `<tr><td>${k}</td><td>${u}</td>${sp ? `<td>${u % st.p}</td><td>${u % st.q}</td>` : ''}</tr>`).slice(-400).join('');
+    $('tablewrap').classList.toggle('hidden', document.body.classList.contains('fourmode') ? !PANES.table : !$('table').checked);
+    const tw0 = $('tablewrap'); tw0.scrollTop = tw0.scrollHeight;
+    return;
+  }
+  $('thead').innerHTML = '<tr><th>i</th><th>x = xᵢ</th><th>y = x₂ᵢ</th><th>gcd(|x − y|, N)</th></tr>';
+  let msg = `i = ${st.i}: <span class="x">x = ${st.x}</span>, <span class="y">y = ${st.y}</span>, <span class="g">gcd = ${st.g}</span>`;
+  if(st.done) msg += st.g === st.N ? ` · <span class="hit">gcd is N itself: try another x² + c or start</span>` : ` · <span class="hit">${st.N} = ${st.g} × ${st.N/st.g}</span>`;
+  $('status').innerHTML = msg;
+  $('tbody').innerHTML = st.rows.slice(-400).map(r => `<tr class="${r[3]!==1n?'hit':''}"><td>${r[0]}</td><td class="x">${r[1]}</td><td class="y">${r[2]}</td><td>${r[3]}</td></tr>`).join('');
+  $('tablewrap').classList.toggle('hidden', document.body.classList.contains('fourmode') ? !PANES.table : !$('table').checked);
+  const tw = $('tablewrap'); tw.scrollTop = tw.scrollHeight;
+}
+
+document.querySelectorAll('#panes button').forEach(b => b.onclick = () => {
+  const k = b.dataset.k; PANES[k] = !PANES[k]; b.setAttribute('aria-pressed', PANES[k]); render(); });
+$('four').addEventListener('change', () => { if($('four').checked && $('N').value === '1081'){ $('N').value = '697'; $('x0').value = '4'; init(); } });
+$('pics').addEventListener('click', e => { const b = e.target.closest('button[data-act]'); if(!b) return; const k = b.dataset.key;
+  if(b.dataset.act === 'follow'){ FOLLOW[k] = !FOLLOW[k]; if(!FOLLOW[k]) VIEW[k] = TARGET[k]; }
+  else { delete VIEW[k]; FOLLOW[k] = false; }
+  render(); });
+$('pics').addEventListener('wheel', e => { const svg = e.target.closest('svg[data-key]'); if(!svg) return; e.preventDefault();
+  const vb = svg.getAttribute('viewBox').split(/[ ,]+/).map(Number), P = svgPoint(svg, e), f = Math.exp(e.deltaY * 0.0015);
+  setVB(svg, [P.x - (P.x - vb[0])*f, P.y - (P.y - vb[1])*f, vb[2]*f, vb[3]*f]); }, {passive:false});
+let drag = null;
+$('pics').addEventListener('pointerdown', e => { const svg = e.target.closest('svg[data-key]'); if(!svg) return;
+  drag = {svg, P: svgPoint(svg, e), vb: svg.getAttribute('viewBox').split(/[ ,]+/).map(Number)}; svg.setPointerCapture(e.pointerId); svg.style.cursor = 'grabbing'; });
+$('pics').addEventListener('pointermove', e => { if(!drag) return; const Q = svgPoint(drag.svg, e), cur = drag.svg.getAttribute('viewBox').split(/[ ,]+/).map(Number);
+  const dx = Q.x - drag.P.x, dy = Q.y - drag.P.y; setVB(drag.svg, [cur[0] - dx, cur[1] - dy, cur[2], cur[3]]); });
+$('pics').addEventListener('pointerup', () => { if(drag){ drag.svg.style.cursor = 'grab'; drag = null; } });
+$('pics').addEventListener('dblclick', e => { const svg = e.target.closest('svg[data-key]'); if(!svg) return; const k = svg.dataset.key; delete VIEW[k]; FOLLOW[k] = false; render(); });
+$('step').onclick = step; $('run').onclick = run; $('reset').onclick = init;
+['N','c','x0'].forEach(id => $(id).addEventListener('change', init));
+['split','labels','table','whole','four'].forEach(id => $(id).addEventListener('change', render));
+$('algo').addEventListener('change', init);
+$('ex').onchange = e => { if(e.target.value){ $('N').value = e.target.value; init(); } };
+$('theme').onchange = e => { if(e.target.value) document.documentElement.dataset.theme = e.target.value; else delete document.documentElement.dataset.theme; };
+$('viewbtn').onclick = e => { e.stopPropagation(); $('viewpop').classList.toggle('open'); };
+document.addEventListener('click', e => { if(!$('viewpop').contains(e.target)) $('viewpop').classList.remove('open'); });
+document.addEventListener('keydown', e => { if(e.key === 'ArrowRight' && e.target.tagName !== 'INPUT') step(); });
+if(location.hash.includes('split')) $('split').checked = true;
+if(location.hash.includes('whole')) $('whole').checked = true;
+if(location.hash.includes('algo')) $('algo').checked = true;
+if(location.hash.includes('four')) $('four').checked = true;
+const hx = location.hash.match(/x0=(\d+)/); if(hx) $('x0').value = hx[1];
+const hs = location.hash.match(/steps=(\d+)/);
+const hn = location.hash.match(/N=(\d+)/); if(hn) $('N').value = hn[1];
+if(location.hash.includes('follow')) FOLLOW['m' + $('N').value] = true;
+if(location.hash.includes('run')) { init(); run(); } else init();
+if(hs && st){ for(let k=0;k<+hs[1];k++) step(); }
+</script>
+<script>/* Website copy: no version label (Eric, Dec 5 2026); local file: keeps it. */
+if (location.protocol !== 'file:') { document.title = document.title.replace(/\s+v\d+$/, ''); document.querySelectorAll('.ver').forEach(e => e.remove()); }</script>
+</body>
+</html>
