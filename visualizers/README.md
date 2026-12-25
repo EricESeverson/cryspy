@@ -53,5 +53,6 @@ Visualizers from the Unit 3 projects, also on the site in the
 | 4, finite fields | [aes](aes/index.html) | AES Explorer v4 |
 | 5, pseudorandomness | [prng-explorer](prng-explorer/index.html) | PRNG Explorer v5 |
 | 6, number field sieve | [number-field-sieve](number-field-sieve/index.html) | Number Field Sieve v2 |
+| 7, lattices | [lattice-reduction](lattice-reduction/index.html) | Lattice Reduction v3 |
 
 The project 2 pages come from [crischai1/cryptography-widgets](https://github.com/crischai1/cryptography-widgets).
